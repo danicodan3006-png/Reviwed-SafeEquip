@@ -1,14 +1,35 @@
 "use client";
 
+import { useState } from "react";
 import { X } from "lucide-react";
+
+interface NewSessionData {
+    title: string;
+    date: string;
+    instructor: string;
+}
 
 interface NewSessionModalProps {
     isOpen: boolean;
     onClose: () => void;
+    onSave: (data: NewSessionData) => void;
 }
 
-export default function NewSessionModal({ isOpen, onClose }: NewSessionModalProps) {
+export default function NewSessionModal({ isOpen, onClose, onSave }: NewSessionModalProps) {
+    const [title, setTitle] = useState("");
+    const [date, setDate] = useState("");
+    const [instructor, setInstructor] = useState("");
+
     if (!isOpen) return null;
+
+    const handleSave = () => {
+        onSave({ title, date, instructor });
+        // Reset and close
+        setTitle("");
+        setDate("");
+        setInstructor("");
+        onClose();
+    };
 
     return (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-sm">
@@ -32,6 +53,8 @@ export default function NewSessionModal({ isOpen, onClose }: NewSessionModalProp
                         </label>
                         <input
                             type="text"
+                            value={title}
+                            onChange={(e) => setTitle(e.target.value)}
                             placeholder="Ex: Habilitation Électrique B1V"
                             className="w-full px-3 py-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
                         />
@@ -43,6 +66,8 @@ export default function NewSessionModal({ isOpen, onClose }: NewSessionModalProp
                         </label>
                         <input
                             type="date"
+                            value={date}
+                            onChange={(e) => setDate(e.target.value)}
                             className="w-full px-3 py-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent text-slate-600"
                         />
                     </div>
@@ -53,6 +78,8 @@ export default function NewSessionModal({ isOpen, onClose }: NewSessionModalProp
                         </label>
                         <input
                             type="text"
+                            value={instructor}
+                            onChange={(e) => setInstructor(e.target.value)}
                             placeholder="Nom de l'instructeur"
                             className="w-full px-3 py-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
                         />
@@ -68,6 +95,7 @@ export default function NewSessionModal({ isOpen, onClose }: NewSessionModalProp
                         Annuler
                     </button>
                     <button
+                        onClick={handleSave}
                         className="px-4 py-2 text-sm font-medium text-white bg-indigo-600 hover:bg-indigo-700 rounded-lg shadow-sm transition-colors"
                     >
                         Sauvegarder

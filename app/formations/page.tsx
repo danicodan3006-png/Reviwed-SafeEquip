@@ -3,17 +3,33 @@
 import { useState } from 'react';
 import { Plus, Search, Filter, Calendar, Users, CheckCircle, Clock } from 'lucide-react';
 import Link from 'next/link';
-import { sessions } from '@/lib/mockData';
+import { sessions, Session } from '@/lib/mockData';
 import NewSessionModal from '@/components/NewSessionModal';
 
 export default function FormationsPage() {
     const [isModalOpen, setIsModalOpen] = useState(false);
+    const [sessionsList, setSessionsList] = useState<Session[]>(sessions);
+
+    const handleAddSession = (data: { title: string; date: string; instructor: string }) => {
+        const newSession: Session = {
+            id: String(sessionsList.length + 1),
+            title: data.title,
+            date: data.date,
+            instructor: data.instructor,
+            participants: 0,
+            status: 'Planifié',
+            type: 'Formation' // Default type
+        };
+        setSessionsList([...sessionsList, newSession]);
+        setIsModalOpen(false);
+    };
 
     return (
         <div className="space-y-6">
             <NewSessionModal
                 isOpen={isModalOpen}
                 onClose={() => setIsModalOpen(false)}
+                onSave={handleAddSession}
             />
 
             {/* Page Header */}
@@ -62,7 +78,7 @@ export default function FormationsPage() {
                             </tr>
                         </thead>
                         <tbody className="divide-y divide-slate-100">
-                            {sessions.map((session) => (
+                            {sessionsList.map((session) => (
                                 <tr key={session.id} className="hover:bg-slate-50 transition-colors group">
                                     <td className="px-6 py-4">
                                         <div className="font-medium text-slate-900">{session.title}</div>
@@ -112,13 +128,13 @@ export default function FormationsPage() {
                 </div>
 
                 {/* Empty State / Pagination Placeholder */}
-                {sessions.length === 0 && (
+                {sessionsList.length === 0 && (
                     <div className="p-8 text-center text-slate-500">
                         Aucune session trouvée.
                     </div>
                 )}
                 <div className="px-6 py-4 border-t border-slate-100 bg-slate-50 flex items-center justify-between text-sm text-slate-500">
-                    <span>Affichage de 1 à {sessions.length} sur {sessions.length} résultats</span>
+                    <span>Affichage de 1 à {sessionsList.length} sur {sessionsList.length} résultats</span>
                     <div className="flex gap-2">
                         <button disabled className="px-3 py-1 border border-slate-200 rounded bg-white opacity-50 cursor-not-allowed">Précédent</button>
                         <button disabled className="px-3 py-1 border border-slate-200 rounded bg-white opacity-50 cursor-not-allowed">Suivant</button>
