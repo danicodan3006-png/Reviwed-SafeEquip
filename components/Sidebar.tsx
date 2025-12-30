@@ -20,6 +20,10 @@ const Sidebar = () => {
                     <FileBarChart size={20} />
                     <span>Rapports</span>
                 </Link>
+                <Link href="/attendance" className="flex items-center gap-3 p-3 rounded-lg hover:bg-slate-800 transition-colors text-slate-400 hover:text-white">
+                    <FileBarChart size={20} />
+                    <span>Attendance</span>
+                </Link>
             </nav>
             <div className="pt-4 border-t border-slate-700 text-xs text-slate-500">
                 v1.0.0

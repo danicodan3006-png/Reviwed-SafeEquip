@@ -109,10 +109,10 @@ export default function FormationsPage() {
                                     </td>
                                     <td className="px-6 py-4">
                                         <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium border
-                      ${session.status === 'Terminé' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' :
-                                                session.status === 'En cours' ? 'bg-amber-50 text-amber-700 border-amber-200' :
+                      ${['Terminé', 'Réussi'].includes(session.status) ? 'bg-emerald-50 text-emerald-700 border-emerald-200' :
+                                                ['Planifié', 'En cours'].includes(session.status) ? 'bg-amber-50 text-amber-700 border-amber-200' :
                                                     'bg-slate-50 text-slate-700 border-slate-200'}`}>
-                                            {session.status === 'Terminé' && <CheckCircle size={12} />}
+                                            {['Terminé', 'Réussi'].includes(session.status) && <CheckCircle size={12} />}
                                             {session.status === 'Planifié' && <Clock size={12} />}
                                             {session.status === 'En cours' && <Users size={12} />}
                                             {session.status}
