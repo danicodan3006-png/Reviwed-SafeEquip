@@ -1,17 +1,31 @@
+"use client";
+
+import { useState } from 'react';
 import { Plus, Search, Filter, Calendar, Users, CheckCircle, Clock } from 'lucide-react';
 import Link from 'next/link';
 import { sessions } from '@/lib/mockData';
+import NewSessionModal from '@/components/NewSessionModal';
 
 export default function FormationsPage() {
+    const [isModalOpen, setIsModalOpen] = useState(false);
+
     return (
         <div className="space-y-6">
+            <NewSessionModal
+                isOpen={isModalOpen}
+                onClose={() => setIsModalOpen(false)}
+            />
+
             {/* Page Header */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div>
                     <h1 className="text-2xl font-bold text-slate-900">Gestion des Formations</h1>
                     <p className="text-sm text-slate-500 mt-1">Gérez le planning et le suivi des sessions de formation.</p>
                 </div>
-                <button className="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg flex items-center gap-2 transition-colors shadow-sm font-medium">
+                <button
+                    onClick={() => setIsModalOpen(true)}
+                    className="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg flex items-center gap-2 transition-colors shadow-sm font-medium"
+                >
                     <Plus size={20} />
                     Nouvelle Session
                 </button>
