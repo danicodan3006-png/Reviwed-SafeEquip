@@ -4,10 +4,11 @@ import { useState } from 'react';
 import { Plus, Search, Filter, Calendar, User, FileText, CheckCircle, AlertTriangle, Monitor, Award } from 'lucide-react';
 import AttendanceModal from '@/components/AttendanceModal';
 import { AttendanceRecord } from '@/lib/types';
+import { generateMockData } from '@/lib/dataGenerator';
 
 export default function AttendancePage() {
     const [isModalOpen, setIsModalOpen] = useState(false);
-    const [records, setRecords] = useState<AttendanceRecord[]>([]);
+    const [records, setRecords] = useState<AttendanceRecord[]>(() => generateMockData(300));
 
     const handleAddRecord = (data: Omit<AttendanceRecord, 'id'>) => {
         const newRecord: AttendanceRecord = {
