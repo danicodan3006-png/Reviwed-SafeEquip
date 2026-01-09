@@ -83,14 +83,13 @@ const sidebarSections = [
         items: [
             { icon: Database, label: 'Master Data', href: '/master-data' },
             { icon: Archive, label: 'Archive Master', href: '/archive-master' },
-            { icon: FileText, label: 'Internal Details', href: '/internal-details' },
+            { icon: Users, label: 'Ressources Humaines', href: '/ressources-humaines' },
             { icon: Settings, label: 'Settings', href: '/settings' },
         ]
     },
     {
         title: 'Administration',
         items: [
-            { icon: Building2, label: 'Super Admin', href: '/super-admin' },
             { icon: Briefcase, label: 'Watchtower', href: '/watchtower' },
             { icon: Loader2, label: 'AssetForce', href: '/watchtower/assetforce' },
             { icon: FileText, label: 'Handover', href: '/watchtower/handover' },

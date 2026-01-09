@@ -196,8 +196,8 @@ export default function MasterDataPage() {
             <div className="bg-white border-b px-8 py-5 shadow-sm sticky top-0 z-30">
                 <div className="flex justify-between items-center">
                     <div>
-                        <h1 className="text-2xl font-bold text-slate-800 flex items-center gap-3"><Database className="text-blue-600" /> Master Data Management</h1>
-                        <p className="text-slate-500 text-sm mt-1">Plateforme de gestion centralisée (SaaS Admin).</p>
+                        <h1 className="text-2xl font-bold text-slate-800 flex items-center gap-3"><Users className="text-blue-600" /> Ressources Humaines</h1>
+                        <p className="text-slate-500 text-sm mt-1">Gestion RH centralisée : Organisation, Personnel, Catalogue & Accès.</p>
                     </div>
                     <button onClick={() => triggerImport('GLOBAL')} className="flex items-center gap-2 px-4 py-2 bg-slate-900 text-white rounded-lg hover:bg-slate-800 font-medium transition shadow-lg shadow-slate-200">
                         <UploadCloud size={18} /> Import Massif
