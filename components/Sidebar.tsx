@@ -121,7 +121,7 @@ export default function Sidebar() {
                     className="text-xl font-bold text-blue-400 cursor-default select-none"
                     data-zeus-portal
                 >
-                    SafeEquip Manager
+                    SafeEquip Demo
                 </h1>
                 <p className="text-xs text-slate-500 mt-1">Cockpit de Gestion</p>
             </div>
@@ -137,8 +137,8 @@ export default function Sidebar() {
                             <button
                                 onClick={() => toggleSection(section.title)}
                                 className={`w-full flex items-center justify-between px-3 py-2 text-xs font-semibold uppercase tracking-wider rounded-lg transition-colors ${hasActiveItem
-                                        ? 'text-blue-400 bg-slate-800/50'
-                                        : 'text-slate-500 hover:text-slate-300 hover:bg-slate-800/30'
+                                    ? 'text-blue-400 bg-slate-800/50'
+                                    : 'text-slate-500 hover:text-slate-300 hover:bg-slate-800/30'
                                     }`}
                             >
                                 <span>{section.title}</span>
@@ -159,8 +159,8 @@ export default function Sidebar() {
                                                 key={item.href}
                                                 href={item.href}
                                                 className={`flex items-center gap-3 px-3 py-2 rounded-lg transition-all duration-200 ${active
-                                                        ? 'bg-blue-600 text-white shadow-lg shadow-blue-600/20'
-                                                        : 'text-slate-400 hover:bg-slate-800 hover:text-white'
+                                                    ? 'bg-blue-600 text-white shadow-lg shadow-blue-600/20'
+                                                    : 'text-slate-400 hover:bg-slate-800 hover:text-white'
                                                     }`}
                                             >
                                                 <item.icon size={18} />

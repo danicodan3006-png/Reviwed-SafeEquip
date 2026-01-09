@@ -133,7 +133,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <aside className="w-72 bg-[#0f172a] text-white flex flex-col fixed h-full z-40 border-r border-slate-800">
             <div className="p-8">
               <h1 className="text-2xl font-black bg-gradient-to-r from-blue-400 to-indigo-500 bg-clip-text text-transparent tracking-tighter">
-                SafeEquip<span className="text-white/20 font-light">.</span>
+                SafeEquip Demo<span className="text-white/20 font-light">.</span>
               </h1>
               <p className="text-[10px] text-slate-500 font-bold uppercase tracking-[0.3em] mt-1">Mining Management</p>
             </div>
