@@ -1,67 +1,85 @@
-import { AttendanceRecord } from "@/lib/types";
+// FICHIER : lib/dataGenerator.ts
 
-export function generateMockData(count: number): AttendanceRecord[] {
-    const departments = ['Mining', 'Maintenance', 'HSSEC', 'Supply Chain', 'Admin'];
-    const machines = ['Land Cruiser', 'Volvo Loader', 'CAT Dozer', 'Yutong Bus', 'Grove Crane'];
-    const equipmentTypes = ['LV', 'HV', 'BUS', 'LIFTING'];
-    const trainers = ['Louis', 'Jordan', 'Patrick'];
-    const permitStatuses: ('DELIVERED' | 'NYD')[] = ['DELIVERED', 'NYD'];
-    const topics = ['Safe Operation', 'Defensive Driving', 'Lifting Procedures', 'Emergency Response'];
+import { TRAINING_CATEGORIES, EQUIPMENT_TYPES } from './masterData';
 
-    const records: AttendanceRecord[] = [];
+// On reprend la structure EXACTE du Modal pour éviter les bugs
+export interface AttendanceRecord {
+    id: number;
+    date: string;
+    name: string;
+    company: string;
+    department?: string;
+    employeeId?: string;
+    gender?: string;
 
-    const now = new Date();
+    trainingCourse: string;
+    trainingCategory: string;
+    equipmentType: string;
+    equipmentSpecs: string;
+    startTime: string;
+    endTime: string;
 
-    for (let i = 0; i < count; i++) {
-        // Random date in last 90 days
-        const daysAgo = Math.floor(Math.random() * 90);
-        const date = new Date(now.getTime() - daysAgo * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
+    participants: number;
+    theoryScore: number;
+    practicalScore: number;
+    result: string;
+    permitStatus: 'VALID' | 'EXPIRED' | 'PENDING';
 
-        // Result: 85% COMP, 15% NYC
-        const isComp = Math.random() < 0.85;
-        const result = isComp ? 'COMP' : 'NYC';
-        const theoryScore = isComp ? Math.floor(Math.random() * 20) + 80 : Math.floor(Math.random() * 50) + 30; // 80-100 or 30-80
-        const practicalScore = isComp ? Math.floor(Math.random() * 20) + 80 : Math.floor(Math.random() * 50) + 30;
-
-        // Times
-        const startHour = Math.floor(Math.random() * 6) + 7; // 7am to 12pm
-        const duration = Math.floor(Math.random() * 6) + 2; // 2 to 8 hours
-        const endHour = startHour + duration;
-
-        const startTime = `${startHour.toString().padStart(2, '0')}:00`;
-        const endTime = `${endHour.toString().padStart(2, '0')}:00`;
-
-        const machine = machines[Math.floor(Math.random() * machines.length)];
-        const eqType = equipmentTypes[Math.floor(Math.random() * equipmentTypes.length)];
-
-        records.push({
-            id: i + 1,
-            date,
-            nom: `User${i}`,
-            postNom: `Post${i}`,
-            prenom: `Pre${i}`,
-            matricule: `VME-${1000 + i}`,
-            genre: Math.random() > 0.8 ? 'F' : 'M',
-            company: 'MMG',
-            department: departments[Math.floor(Math.random() * departments.length)],
-            trainingCourse: topics[Math.floor(Math.random() * topics.length)],
-            trainingCategory: 'VOC',
-            equipmentType: eqType,
-            equipmentBrand: 'CAT', // Generic
-            equipmentSpecs: machine,
-            equipmentCategory: 'Heavy',
-            startTime,
-            endTime,
-            totalHours: duration,
-            theoryScore,
-            practicalScore,
-            result,
-            trainer: trainers[Math.floor(Math.random() * trainers.length)],
-            trainerDetails: 'Internal',
-            trainerOrg: 'VME',
-            permisStatus: permitStatuses[Math.floor(Math.random() * permitStatuses.length)]
-        });
-    }
-
-    return records;
+    trainerName: string;
+    trainerType?: string;
+    trainerOrg?: string;
 }
+
+export const generateMockData = (count: number): AttendanceRecord[] => {
+    const firstNames = ["Dan", "Jean", "Sarah", "Paul", "Eric", "Alice", "David", "Marie", "Grace", "Moise"];
+    const lastNames = ["Kahilu", "Kabeya", "Mbiya", "Lunda", "Ngoy", "Mutombo", "Ilunga", "Mukendi", "Tshibangu"];
+    const companies = ["MMG", "Kamoa", "Ivanhoe", "Epiroc", "Sandvik", "Glencore"];
+    const departments = ["Mining", "Safety", "Logistics", "HR", "Maintenance"];
+    const trainings = ["Induction", "Travail en Hauteur", "Premiers Secours", "Lutte Incendie", "Espaces Confinés", "Conduite Défensive"];
+    const trainers = ["Patrick Mukendi", "Marie Tshibangu", "David Kalonji"];
+
+    return Array.from({ length: count }, (_, i) => {
+        // Aléatoire
+        const randomFirst = firstNames[Math.floor(Math.random() * firstNames.length)];
+        const randomLast = lastNames[Math.floor(Math.random() * lastNames.length)];
+        const randomCompany = companies[Math.floor(Math.random() * companies.length)];
+        const randomTraining = trainings[Math.floor(Math.random() * trainings.length)];
+        const randomCategory = TRAINING_CATEGORIES[Math.floor(Math.random() * TRAINING_CATEGORIES.length)];
+        const randomEquip = EQUIPMENT_TYPES[Math.floor(Math.random() * EQUIPMENT_TYPES.length)];
+        const randomTrainer = trainers[Math.floor(Math.random() * trainers.length)];
+
+        // Notes
+        const theory = Math.floor(Math.random() * (100 - 60) + 60);
+        const practice = Math.floor(Math.random() * (100 - 60) + 60);
+
+        // Logique Résultat (Théorie >= 80 ET Pratique >= 90)
+        const isPass = theory >= 80 && practice >= 90;
+
+        return {
+            id: 1000 + i,
+            date: new Date().toISOString().split('T')[0],
+            name: `${randomFirst} ${randomLast}`,
+            company: randomCompany,
+            department: departments[Math.floor(Math.random() * departments.length)],
+            employeeId: `MAT-${202600 + i}`,
+            gender: Math.random() > 0.8 ? 'F' : 'M',
+
+            trainingCourse: randomTraining,
+            trainingCategory: randomCategory,
+            equipmentType: randomEquip,
+            equipmentSpecs: randomEquip.includes('LV') ? 'Land Cruiser' : (randomEquip.includes('HV') ? 'Volvo ADT' : 'N/A'),
+            startTime: '08:00',
+            endTime: '16:00',
+
+            participants: 1,
+            theoryScore: theory,
+            practicalScore: practice,
+            result: isPass ? 'COMP' : 'NYC',
+            permitStatus: isPass ? 'VALID' : 'PENDING',
+
+            trainerName: randomTrainer,
+            trainerType: 'INTERNE',
+            trainerOrg: 'MMG'
+        };
+    });
+};

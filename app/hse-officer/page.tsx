@@ -1,0 +1,294 @@
+"use client";
+
+import React, { useState, useEffect } from 'react';
+import {
+    AlertTriangle, FileText, ClipboardCheck, MapPin, Clock,
+    CheckCircle, XCircle, AlertCircle, Plus, ArrowRight,
+    Shield, Eye, TrendingUp, Users, Calendar, ChevronRight,
+    Target, Zap, Bell, Activity
+} from 'lucide-react';
+import { useCurrentUser, getCurrentCompanyId } from '@/lib/useCurrentUser';
+import Link from 'next/link';
+
+// Mock Data for HSE Officer
+const MOCK_INCIDENTS = [
+    { id: 'INC001', title: 'Déversement huile hydraulique', location: 'Zone Mining - Secteur B3', severity: 'MEDIUM', status: 'OPEN', reportedAt: '2026-01-02T08:30:00', category: 'Environment' },
+    { id: 'INC002', title: 'Presque accident - Chute de charge', location: 'Atelier Maintenance', severity: 'HIGH', status: 'INVESTIGATING', reportedAt: '2026-01-01T14:15:00', category: 'Near Miss' },
+    { id: 'INC003', title: 'Non-conformité EPI', location: 'Entrée Site Principal', severity: 'LOW', status: 'OPEN', reportedAt: '2026-01-02T07:00:00', category: 'Compliance' },
+];
+
+const MOCK_INSPECTIONS = [
+    { id: 'INS001', title: 'Inspection extincteurs Zone A', location: 'Bâtiment Administratif', dueDate: '2026-01-02', status: 'PENDING', type: 'Fire Safety' },
+    { id: 'INS002', title: 'Audit équipements de levage', location: 'Atelier Mécanique', dueDate: '2026-01-03', status: 'SCHEDULED', type: 'Equipment' },
+    { id: 'INS003', title: 'Contrôle EPI équipe nuit', location: 'Vestiaires', dueDate: '2026-01-02', status: 'COMPLETED', type: 'PPE' },
+];
+
+const MOCK_ALERTS = [
+    { id: 'ALT001', message: 'Niveau de bruit excessif détecté - Concasseur', zone: 'Process Plant', level: 'WARNING', time: 'Il y a 15 min' },
+    { id: 'ALT002', message: 'Température élevée - Salle électrique', zone: 'Substation', level: 'CRITICAL', time: 'Il y a 5 min' },
+];
+
+export default function HSEOfficerPage() {
+    const { user } = useCurrentUser();
+    const companyId = getCurrentCompanyId();
+    const [activeTab, setActiveTab] = useState<'incidents' | 'inspections' | 'alerts'>('incidents');
+
+    const pendingIncidents = MOCK_INCIDENTS.filter(i => i.status !== 'CLOSED').length;
+    const todayInspections = MOCK_INSPECTIONS.filter(i => i.dueDate === '2026-01-02').length;
+    const criticalAlerts = MOCK_ALERTS.filter(a => a.level === 'CRITICAL').length;
+
+    const getSeverityStyle = (severity: string) => {
+        switch (severity) {
+            case 'CRITICAL': return 'bg-red-100 text-red-700 border-red-200';
+            case 'HIGH': return 'bg-orange-100 text-orange-700 border-orange-200';
+            case 'MEDIUM': return 'bg-yellow-100 text-yellow-700 border-yellow-200';
+            case 'LOW': return 'bg-green-100 text-green-700 border-green-200';
+            default: return 'bg-slate-100 text-slate-700 border-slate-200';
+        }
+    };
+
+    const getStatusStyle = (status: string) => {
+        switch (status) {
+            case 'OPEN': return 'bg-red-500 text-white';
+            case 'INVESTIGATING': return 'bg-orange-500 text-white';
+            case 'PENDING': return 'bg-yellow-500 text-white';
+            case 'SCHEDULED': return 'bg-blue-500 text-white';
+            case 'COMPLETED': case 'CLOSED': return 'bg-green-500 text-white';
+            default: return 'bg-slate-500 text-white';
+        }
+    };
+
+    return (
+        <div className="min-h-screen bg-slate-50 font-sans">
+            {/* HEADER */}
+            <header className="bg-white border-b border-slate-100 px-10 py-8 sticky top-0 z-30">
+                <div className="flex justify-between items-start">
+                    <div className="flex items-center gap-4">
+                        <div className="bg-gradient-to-br from-red-500 to-orange-600 p-4 rounded-2xl shadow-lg">
+                            <Shield className="text-white" size={28} />
+                        </div>
+                        <div>
+                            <h1 className="text-3xl font-black text-slate-800 tracking-tight">Espace HSE Officer</h1>
+                            <p className="text-sm text-slate-400 font-bold uppercase tracking-widest mt-1">
+                                Tableau de Bord Terrain • {new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })}
+                            </p>
+                        </div>
+                    </div>
+                    <div className="flex items-center gap-4">
+                        <Link
+                            href="/hse-supervision"
+                            className="inline-flex items-center gap-2 px-6 py-3 bg-slate-100 text-slate-600 rounded-2xl font-black text-xs uppercase hover:bg-slate-200 transition"
+                        >
+                            <Eye size={16} /> Vue Supervision
+                        </Link>
+                        <button className="inline-flex items-center gap-2 px-6 py-3 bg-red-600 text-white rounded-2xl font-black text-xs uppercase shadow-lg hover:bg-red-700 transition">
+                            <Plus size={18} /> Nouveau Rapport
+                        </button>
+                    </div>
+                </div>
+            </header>
+
+            <main className="p-10 max-w-[1600px] mx-auto">
+                {/* KPI CARDS */}
+                <section className="grid grid-cols-1 md:grid-cols-4 gap-6 mb-10">
+                    <div className="bg-white rounded-3xl p-6 shadow-sm border border-slate-100">
+                        <div className="flex items-center gap-4">
+                            <div className="w-14 h-14 bg-red-100 rounded-2xl flex items-center justify-center">
+                                <FileText className="text-red-600" size={24} />
+                            </div>
+                            <div>
+                                <p className="text-3xl font-black text-slate-800">{pendingIncidents}</p>
+                                <p className="text-[10px] font-black text-slate-400 uppercase">Incidents Ouverts</p>
+                            </div>
+                        </div>
+                    </div>
+                    <div className="bg-white rounded-3xl p-6 shadow-sm border border-slate-100">
+                        <div className="flex items-center gap-4">
+                            <div className="w-14 h-14 bg-blue-100 rounded-2xl flex items-center justify-center">
+                                <ClipboardCheck className="text-blue-600" size={24} />
+                            </div>
+                            <div>
+                                <p className="text-3xl font-black text-slate-800">{todayInspections}</p>
+                                <p className="text-[10px] font-black text-slate-400 uppercase">Inspections Aujourd'hui</p>
+                            </div>
+                        </div>
+                    </div>
+                    <div className="bg-white rounded-3xl p-6 shadow-sm border border-slate-100">
+                        <div className="flex items-center gap-4">
+                            <div className="w-14 h-14 bg-orange-100 rounded-2xl flex items-center justify-center">
+                                <AlertTriangle className="text-orange-600" size={24} />
+                            </div>
+                            <div>
+                                <p className="text-3xl font-black text-slate-800">{criticalAlerts}</p>
+                                <p className="text-[10px] font-black text-slate-400 uppercase">Alertes Critiques</p>
+                            </div>
+                        </div>
+                    </div>
+                    <div className="bg-gradient-to-br from-green-500 to-emerald-600 rounded-3xl p-6 shadow-lg text-white">
+                        <div className="flex items-center gap-4">
+                            <div className="w-14 h-14 bg-white/20 rounded-2xl flex items-center justify-center backdrop-blur">
+                                <Target className="text-white" size={24} />
+                            </div>
+                            <div>
+                                <p className="text-3xl font-black">12</p>
+                                <p className="text-[10px] font-black uppercase opacity-80">Jours Sans Incident</p>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                {/* CRITICAL ALERTS BANNER */}
+                {criticalAlerts > 0 && (
+                    <section className="mb-8">
+                        <div className="bg-gradient-to-r from-red-500 to-orange-500 rounded-3xl p-6 text-white flex items-center gap-6">
+                            <div className="w-16 h-16 bg-white/20 rounded-2xl flex items-center justify-center backdrop-blur animate-pulse">
+                                <Bell className="text-white" size={28} />
+                            </div>
+                            <div className="flex-1">
+                                <p className="font-black text-lg">⚠️ Alerte Critique Active</p>
+                                <p className="text-sm opacity-90">{MOCK_ALERTS.find(a => a.level === 'CRITICAL')?.message}</p>
+                            </div>
+                            <button className="px-6 py-3 bg-white text-red-600 rounded-2xl font-black text-xs uppercase">
+                                Voir Détails
+                            </button>
+                        </div>
+                    </section>
+                )}
+
+                {/* TAB NAVIGATION */}
+                <div className="flex gap-2 mb-8">
+                    {[
+                        { id: 'incidents', label: 'Rapports d\'Incidents', icon: FileText, count: pendingIncidents },
+                        { id: 'inspections', label: 'Inspections', icon: ClipboardCheck, count: todayInspections },
+                        { id: 'alerts', label: 'Alertes Terrain', icon: AlertTriangle, count: MOCK_ALERTS.length },
+                    ].map(tab => (
+                        <button
+                            key={tab.id}
+                            onClick={() => setActiveTab(tab.id as any)}
+                            className={`flex items-center gap-2 px-6 py-4 rounded-2xl font-black text-xs uppercase transition ${activeTab === tab.id
+                                    ? 'bg-slate-800 text-white shadow-lg'
+                                    : 'bg-white text-slate-500 hover:bg-slate-100'
+                                }`}
+                        >
+                            <tab.icon size={16} />
+                            {tab.label}
+                            <span className={`ml-2 px-2 py-0.5 rounded-full text-[10px] ${activeTab === tab.id ? 'bg-white/20' : 'bg-slate-100'
+                                }`}>
+                                {tab.count}
+                            </span>
+                        </button>
+                    ))}
+                </div>
+
+                {/* CONTENT AREA */}
+                <section className="bg-white rounded-3xl shadow-sm border border-slate-100 overflow-hidden">
+                    {/* INCIDENTS TAB */}
+                    {activeTab === 'incidents' && (
+                        <div>
+                            <div className="px-8 py-6 border-b border-slate-100 flex justify-between items-center">
+                                <h2 className="text-xl font-black text-slate-800">Incidents à Traiter</h2>
+                                <button className="text-[10px] font-black text-blue-600 uppercase">Voir Tout →</button>
+                            </div>
+                            <div className="divide-y divide-slate-50">
+                                {MOCK_INCIDENTS.map(incident => (
+                                    <div key={incident.id} className="px-8 py-6 hover:bg-slate-50/50 transition flex items-center gap-6">
+                                        <div className={`w-12 h-12 rounded-xl flex items-center justify-center ${getSeverityStyle(incident.severity)}`}>
+                                            <AlertCircle size={20} />
+                                        </div>
+                                        <div className="flex-1">
+                                            <p className="font-black text-slate-800">{incident.title}</p>
+                                            <p className="text-xs text-slate-400 flex items-center gap-2 mt-1">
+                                                <MapPin size={12} /> {incident.location}
+                                                <span className="mx-2">•</span>
+                                                <Clock size={12} /> {new Date(incident.reportedAt).toLocaleString('fr-FR')}
+                                            </p>
+                                        </div>
+                                        <span className={`px-3 py-1.5 rounded-full text-[10px] font-black uppercase ${getSeverityStyle(incident.severity)} border`}>
+                                            {incident.severity}
+                                        </span>
+                                        <span className={`px-3 py-1.5 rounded-full text-[10px] font-black uppercase ${getStatusStyle(incident.status)}`}>
+                                            {incident.status}
+                                        </span>
+                                        <button className="p-2 text-slate-400 hover:text-blue-600 transition">
+                                            <ChevronRight size={20} />
+                                        </button>
+                                    </div>
+                                ))}
+                            </div>
+                        </div>
+                    )}
+
+                    {/* INSPECTIONS TAB */}
+                    {activeTab === 'inspections' && (
+                        <div>
+                            <div className="px-8 py-6 border-b border-slate-100 flex justify-between items-center">
+                                <h2 className="text-xl font-black text-slate-800">Planning Inspections</h2>
+                                <button className="inline-flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-xl text-[10px] font-black uppercase">
+                                    <Plus size={14} /> Planifier
+                                </button>
+                            </div>
+                            <div className="divide-y divide-slate-50">
+                                {MOCK_INSPECTIONS.map(insp => (
+                                    <div key={insp.id} className="px-8 py-6 hover:bg-slate-50/50 transition flex items-center gap-6">
+                                        <div className="w-12 h-12 bg-blue-100 rounded-xl flex items-center justify-center">
+                                            <ClipboardCheck className="text-blue-600" size={20} />
+                                        </div>
+                                        <div className="flex-1">
+                                            <p className="font-black text-slate-800">{insp.title}</p>
+                                            <p className="text-xs text-slate-400 flex items-center gap-2 mt-1">
+                                                <MapPin size={12} /> {insp.location}
+                                                <span className="mx-2">•</span>
+                                                <Calendar size={12} /> {insp.dueDate}
+                                            </p>
+                                        </div>
+                                        <span className="px-3 py-1.5 bg-slate-100 rounded-full text-[10px] font-black text-slate-500 uppercase">
+                                            {insp.type}
+                                        </span>
+                                        <span className={`px-3 py-1.5 rounded-full text-[10px] font-black uppercase ${getStatusStyle(insp.status)}`}>
+                                            {insp.status}
+                                        </span>
+                                        <button className="p-2 text-slate-400 hover:text-blue-600 transition">
+                                            <ChevronRight size={20} />
+                                        </button>
+                                    </div>
+                                ))}
+                            </div>
+                        </div>
+                    )}
+
+                    {/* ALERTS TAB */}
+                    {activeTab === 'alerts' && (
+                        <div>
+                            <div className="px-8 py-6 border-b border-slate-100">
+                                <h2 className="text-xl font-black text-slate-800">Alertes en Temps Réel</h2>
+                            </div>
+                            <div className="divide-y divide-slate-50">
+                                {MOCK_ALERTS.map(alert => (
+                                    <div key={alert.id} className={`px-8 py-6 flex items-center gap-6 ${alert.level === 'CRITICAL' ? 'bg-red-50' : 'hover:bg-slate-50/50'}`}>
+                                        <div className={`w-12 h-12 rounded-xl flex items-center justify-center ${alert.level === 'CRITICAL' ? 'bg-red-500 text-white animate-pulse' : 'bg-orange-100 text-orange-600'
+                                            }`}>
+                                            <Zap size={20} />
+                                        </div>
+                                        <div className="flex-1">
+                                            <p className="font-black text-slate-800">{alert.message}</p>
+                                            <p className="text-xs text-slate-400 mt-1">
+                                                Zone: {alert.zone} • {alert.time}
+                                            </p>
+                                        </div>
+                                        <span className={`px-3 py-1.5 rounded-full text-[10px] font-black uppercase ${alert.level === 'CRITICAL' ? 'bg-red-500 text-white' : 'bg-orange-500 text-white'
+                                            }`}>
+                                            {alert.level}
+                                        </span>
+                                        <button className="px-4 py-2 bg-slate-800 text-white rounded-xl text-[10px] font-black uppercase">
+                                            Intervenir
+                                        </button>
+                                    </div>
+                                ))}
+                            </div>
+                        </div>
+                    )}
+                </section>
+            </main>
+        </div>
+    );
+}

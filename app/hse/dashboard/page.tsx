@@ -1,0 +1,504 @@
+"use client";
+
+import React, { useState, useEffect } from 'react';
+import Link from 'next/link';
+import {
+    ShieldCheck, AlertTriangle, CheckCircle, Clock, TrendingUp, TrendingDown,
+    Users, FileText, Activity, AlertOctagon, HardHat, Flame, Zap,
+    ChevronRight, Calendar, Building2, Grid3X3
+} from 'lucide-react';
+
+// Hook pour obtenir l'utilisateur et son companyId
+function useCurrentUser() {
+    const [user, setUser] = useState<any>(null);
+    const [companyId, setCompanyId] = useState<string | null>(null);
+
+    useEffect(() => {
+        const session = localStorage.getItem('safeequip_session');
+        if (session) {
+            const userData = JSON.parse(session);
+            setUser(userData);
+
+            // Check for Super Admin override
+            const SUPER_ADMIN_EMAIL = 'dank@opticampustech.com';
+            if (userData.email === SUPER_ADMIN_EMAIL) {
+                const override = localStorage.getItem('safeequip_admin_override_company');
+                setCompanyId(override || userData.companyId);
+            } else {
+                setCompanyId(userData.companyId);
+            }
+        }
+    }, []);
+
+    return { user, companyId };
+}
+
+// Mock Data - Incidents HSE (avec companyId pour multi-tenancy + probability pour heatmap)
+const ALL_INCIDENTS = [
+    { id: 'inc-1', type: 'Near Miss', description: 'Chute d\'objet évitée zone stockage', severity: 1, probability: 3, status: 'closed', date: '2026-01-02', location: 'Zone A', agent: 'Jean Mutombo', companyId: 'c1' },
+    { id: 'inc-2', type: 'First Aid', description: 'Coupure légère lors manipulation', severity: 2, probability: 4, status: 'open', date: '2026-01-01', location: 'Atelier', agent: 'Marie Kabongo', companyId: 'c1' },
+    { id: 'inc-3', type: 'Incident', description: 'Déversement mineur carburant', severity: 4, probability: 3, status: 'investigating', date: '2025-12-30', location: 'Fuel Station', agent: 'Pierre Kasongo', companyId: 'c1' },
+    { id: 'inc-4', type: 'Near Miss', description: 'Véhicule sans ceinture détecté', severity: 3, probability: 5, status: 'closed', date: '2025-12-28', location: 'Parking', agent: 'Sophie Mwamba', companyId: 'c1' },
+    { id: 'inc-5', type: 'Accident', description: 'Glissade avec entorse légère', severity: 4, probability: 2, status: 'closed', date: '2025-12-25', location: 'Cantine', agent: 'Paul Tshimanga', companyId: 'c1' },
+    { id: 'inc-6', type: 'Near Miss', description: 'Équipement défectueux signalé', severity: 2, probability: 3, status: 'open', date: '2026-01-02', location: 'Usine', agent: 'Alice Kamoa', companyId: 'c4' },
+    { id: 'inc-7', type: 'Incident', description: 'Exposition poussière excessive', severity: 3, probability: 4, status: 'investigating', date: '2025-12-29', location: 'Mine Pit', agent: 'Bob Katanga', companyId: 'c4' },
+    { id: 'inc-8', type: 'Accident', description: 'Chute de hauteur évitée de justesse', severity: 5, probability: 4, status: 'open', date: '2026-01-02', location: 'Échafaudage', agent: 'Claude Mbuyi', companyId: 'c1' },
+    { id: 'inc-9', type: 'Environmental', description: 'Fuite huile hydraulique', severity: 3, probability: 2, status: 'investigating', date: '2025-12-31', location: 'Atelier', agent: 'Rose Kalala', companyId: 'c1' },
+];
+
+// Corrective Actions
+const ALL_ACTIONS = [
+    { id: 'act-1', incidentId: 'inc-2', description: 'Réviser procédure manipulation outils', assignee: 'Chef Atelier', dueDate: '2026-01-10', status: 'pending', priority: 'high', companyId: 'c1' },
+    { id: 'act-2', incidentId: 'inc-3', description: 'Installer bac de rétention supplémentaire', assignee: 'Maintenance', dueDate: '2026-01-15', status: 'in_progress', priority: 'high', companyId: 'c1' },
+    { id: 'act-3', incidentId: 'inc-3', description: 'Former équipe sur procédure déversement', assignee: 'HSE Manager', dueDate: '2026-01-20', status: 'pending', priority: 'medium', companyId: 'c1' },
+    { id: 'act-4', incidentId: 'inc-4', description: 'Rappel sécurité véhicule à tout le personnel', assignee: 'RH', dueDate: '2026-01-05', status: 'completed', priority: 'low', companyId: 'c1' },
+    { id: 'act-5', incidentId: 'inc-6', description: 'Remplacer équipement défectueux', assignee: 'Procurement', dueDate: '2026-01-08', status: 'pending', priority: 'high', companyId: 'c4' },
+    { id: 'act-6', incidentId: 'inc-8', description: 'Inspection échafaudages urgent', assignee: 'HSE Manager', dueDate: '2026-01-03', status: 'pending', priority: 'high', companyId: 'c1' },
+];
+
+// Severity labels (1-5)
+const SEVERITY_LABELS = ['Négligeable', 'Mineur', 'Modéré', 'Majeur', 'Catastrophique'];
+// Probability labels (1-5)
+const PROBABILITY_LABELS = ['Rare', 'Improbable', 'Possible', 'Probable', 'Quasi-certain'];
+
+// Heatmap color matrix (severity x probability) - index [severity-1][probability-1]
+const HEATMAP_COLORS: string[][] = [
+    // Sev 1 (Négligeable)
+    ['bg-green-100', 'bg-green-200', 'bg-yellow-100', 'bg-yellow-200', 'bg-yellow-300'],
+    // Sev 2 (Mineur)
+    ['bg-green-200', 'bg-yellow-100', 'bg-yellow-200', 'bg-yellow-300', 'bg-orange-200'],
+    // Sev 3 (Modéré)
+    ['bg-yellow-100', 'bg-yellow-200', 'bg-orange-200', 'bg-orange-300', 'bg-orange-400'],
+    // Sev 4 (Majeur)
+    ['bg-yellow-200', 'bg-orange-200', 'bg-orange-300', 'bg-red-300', 'bg-red-400'],
+    // Sev 5 (Catastrophique)
+    ['bg-yellow-300', 'bg-orange-300', 'bg-red-300', 'bg-red-400', 'bg-red-500'],
+];
+
+// Risk level for tooltip
+const getRiskLevel = (severity: number, probability: number): string => {
+    const score = severity * probability;
+    if (score >= 15) return 'CRITIQUE';
+    if (score >= 10) return 'ÉLEVÉ';
+    if (score >= 5) return 'MODÉRÉ';
+    return 'FAIBLE';
+};
+
+// Check if cell is "red zone" (high risk)
+const isRedZone = (severity: number, probability: number): boolean => {
+    return severity * probability >= 12;
+};
+
+export default function HSEDashboardPage() {
+    const { user, companyId } = useCurrentUser();
+    const [hoveredCell, setHoveredCell] = useState<{ sev: number; prob: number } | null>(null);
+
+    // Filtrer par companyId (Multi-Tenancy)
+    const incidents = ALL_INCIDENTS.filter(i => i.companyId === companyId);
+    const actions = ALL_ACTIONS.filter(a => a.companyId === companyId);
+
+    // KPIs calculés
+    const totalIncidents = incidents.length;
+    const openIncidents = incidents.filter(i => i.status !== 'closed').length;
+    const highSeverity = incidents.filter(i => i.severity >= 4).length;
+
+    const pendingActions = actions.filter(a => a.status === 'pending').length;
+    const overdueActions = actions.filter(a => a.status !== 'completed' && new Date(a.dueDate) < new Date()).length;
+
+    // Jours sans incident (simulation)
+    const daysSinceLastIncident = 3;
+
+    // Build heatmap data - count incidents per cell
+    const heatmapData: { [key: string]: typeof incidents } = {};
+    incidents.forEach(inc => {
+        const key = `${inc.severity}-${inc.probability}`;
+        if (!heatmapData[key]) heatmapData[key] = [];
+        heatmapData[key].push(inc);
+    });
+
+    // Get incidents for a specific cell
+    const getIncidentsForCell = (sev: number, prob: number) => {
+        return heatmapData[`${sev}-${prob}`] || [];
+    };
+
+    // Get unresolved critical incidents for tooltip
+    const getUnresolvedCritical = (sev: number, prob: number) => {
+        return getIncidentsForCell(sev, prob).filter(i => i.status !== 'closed');
+    };
+
+    // Helper for severity text
+    const getSeverityText = (sev: number) => {
+        if (sev >= 4) return 'high';
+        if (sev >= 3) return 'medium';
+        return 'low';
+    };
+
+    return (
+        <div className="min-h-screen bg-slate-50 p-8">
+            {/* HEADER */}
+            <header className="mb-10">
+                <div className="flex items-center gap-4 mb-2">
+                    <div className="bg-gradient-to-br from-green-600 to-emerald-700 p-3 rounded-2xl shadow-lg">
+                        <ShieldCheck className="text-white" size={28} />
+                    </div>
+                    <div>
+                        <h1 className="text-3xl font-black text-slate-800 tracking-tight">Coach HSE</h1>
+                        <p className="text-sm text-slate-400 font-bold">Tableau de bord Santé-Sécurité-Environnement</p>
+                    </div>
+                </div>
+            </header>
+
+            {/* HERO KPI - Jours sans incident */}
+            <section className="mb-8">
+                <div className="bg-gradient-to-r from-green-600 to-emerald-600 rounded-[32px] p-8 text-white shadow-xl">
+                    <div className="flex items-center justify-between">
+                        <div>
+                            <p className="text-white/70 text-sm font-bold uppercase tracking-widest mb-2">Jours Sans Incident</p>
+                            <p className="text-7xl font-black">{daysSinceLastIncident}</p>
+                            <p className="text-white/60 text-sm mt-2">Objectif: 30 jours</p>
+                        </div>
+                        <div className="text-right">
+                            <div className="w-32 h-32 rounded-full border-8 border-white/20 flex items-center justify-center">
+                                <div className="text-center">
+                                    <p className="text-4xl font-black">{Math.round((daysSinceLastIncident / 30) * 100)}%</p>
+                                    <p className="text-xs text-white/60">Progression</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            {/* HEATMAP + KPIs ROW */}
+            <section className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
+                {/* RISK HEATMAP WIDGET */}
+                <div className="lg:col-span-2 bg-white rounded-[32px] shadow-sm border border-slate-100 overflow-hidden">
+                    <div className="px-8 py-6 border-b border-slate-100 flex justify-between items-center">
+                        <div className="flex items-center gap-3">
+                            <Grid3X3 className="text-slate-400" size={20} />
+                            <div>
+                                <h2 className="text-lg font-black text-slate-800">Matrice de Risque</h2>
+                                <p className="text-[10px] text-slate-400 font-bold uppercase tracking-widest">Sévérité × Probabilité</p>
+                            </div>
+                        </div>
+                        <div className="flex items-center gap-4 text-[9px] font-black uppercase tracking-widest">
+                            <span className="flex items-center gap-1"><span className="w-3 h-3 bg-green-200 rounded"></span> Faible</span>
+                            <span className="flex items-center gap-1"><span className="w-3 h-3 bg-yellow-300 rounded"></span> Modéré</span>
+                            <span className="flex items-center gap-1"><span className="w-3 h-3 bg-orange-400 rounded"></span> Élevé</span>
+                            <span className="flex items-center gap-1"><span className="w-3 h-3 bg-red-500 rounded"></span> Critique</span>
+                        </div>
+                    </div>
+
+                    <div className="p-8">
+                        <div className="flex">
+                            {/* Y-Axis Label */}
+                            <div className="flex flex-col justify-center pr-4">
+                                <p
+                                    className="text-[10px] font-black text-slate-400 uppercase tracking-widest transform -rotate-90 whitespace-nowrap"
+                                    style={{ writingMode: 'vertical-rl', textOrientation: 'mixed', transform: 'rotate(180deg)' }}
+                                >
+                                    Sévérité →
+                                </p>
+                            </div>
+
+                            {/* Matrix Container */}
+                            <div className="flex-1">
+                                {/* Y-Axis Labels (Severity) */}
+                                <div className="flex">
+                                    <div className="w-24 flex flex-col justify-between pr-3">
+                                        {[5, 4, 3, 2, 1].map(sev => (
+                                            <div key={sev} className="h-14 flex items-center justify-end">
+                                                <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest text-right">
+                                                    {SEVERITY_LABELS[sev - 1]}
+                                                </span>
+                                            </div>
+                                        ))}
+                                    </div>
+
+                                    {/* Grid */}
+                                    <div className="flex-1">
+                                        {[5, 4, 3, 2, 1].map(sev => (
+                                            <div key={sev} className="flex gap-1 mb-1">
+                                                {[1, 2, 3, 4, 5].map(prob => {
+                                                    const cellIncidents = getIncidentsForCell(sev, prob);
+                                                    const unresolvedCritical = getUnresolvedCritical(sev, prob);
+                                                    const isRed = isRedZone(sev, prob);
+                                                    const isHovered = hoveredCell?.sev === sev && hoveredCell?.prob === prob;
+
+                                                    return (
+                                                        <div
+                                                            key={prob}
+                                                            className={`relative flex-1 h-14 rounded-xl flex items-center justify-center cursor-pointer transition-all ${HEATMAP_COLORS[sev - 1][prob - 1]} ${isHovered ? 'ring-2 ring-slate-800 ring-offset-2 scale-105 z-10' : 'hover:scale-102'}`}
+                                                            onMouseEnter={() => setHoveredCell({ sev, prob })}
+                                                            onMouseLeave={() => setHoveredCell(null)}
+                                                        >
+                                                            {cellIncidents.length > 0 && (
+                                                                <span className={`text-lg font-black ${isRed ? 'text-white' : 'text-slate-700'}`}>
+                                                                    {cellIncidents.length}
+                                                                </span>
+                                                            )}
+
+                                                            {/* Tooltip for Red Zone with unresolved incidents */}
+                                                            {isHovered && isRed && unresolvedCritical.length > 0 && (
+                                                                <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 w-72 bg-slate-900 text-white rounded-2xl shadow-2xl p-4 z-50">
+                                                                    <div className="flex items-center gap-2 mb-3 pb-2 border-b border-slate-700">
+                                                                        <AlertOctagon className="text-red-400" size={16} />
+                                                                        <span className="text-[10px] font-black uppercase tracking-widest text-red-400">
+                                                                            {getRiskLevel(sev, prob)} - {unresolvedCritical.length} Non Résolus
+                                                                        </span>
+                                                                    </div>
+                                                                    <ul className="space-y-2">
+                                                                        {unresolvedCritical.slice(0, 3).map(inc => (
+                                                                            <li key={inc.id} className="text-xs">
+                                                                                <p className="font-bold text-white truncate">{inc.description}</p>
+                                                                                <p className="text-slate-400 text-[10px]">{inc.date} • {inc.location}</p>
+                                                                            </li>
+                                                                        ))}
+                                                                        {unresolvedCritical.length > 3 && (
+                                                                            <li className="text-[10px] text-slate-400 font-bold">
+                                                                                +{unresolvedCritical.length - 3} autres...
+                                                                            </li>
+                                                                        )}
+                                                                    </ul>
+                                                                    <div className="absolute bottom-0 left-1/2 -translate-x-1/2 translate-y-1/2 w-3 h-3 bg-slate-900 rotate-45"></div>
+                                                                </div>
+                                                            )}
+
+                                                            {/* Simple tooltip for other cells */}
+                                                            {isHovered && (!isRed || unresolvedCritical.length === 0) && (
+                                                                <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 bg-slate-800 text-white rounded-lg shadow-lg px-3 py-2 z-50 whitespace-nowrap">
+                                                                    <p className="text-[10px] font-black uppercase">
+                                                                        {SEVERITY_LABELS[sev - 1]} × {PROBABILITY_LABELS[prob - 1]}
+                                                                    </p>
+                                                                    <p className="text-[10px] text-slate-300">
+                                                                        {cellIncidents.length} incident(s) • Risque: {getRiskLevel(sev, prob)}
+                                                                    </p>
+                                                                    <div className="absolute bottom-0 left-1/2 -translate-x-1/2 translate-y-1/2 w-2 h-2 bg-slate-800 rotate-45"></div>
+                                                                </div>
+                                                            )}
+                                                        </div>
+                                                    );
+                                                })}
+                                            </div>
+                                        ))}
+
+                                        {/* X-Axis Labels (Probability) */}
+                                        <div className="flex gap-1 mt-3">
+                                            {PROBABILITY_LABELS.map((label, idx) => (
+                                                <div key={idx} className="flex-1 text-center">
+                                                    <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">
+                                                        {label}
+                                                    </span>
+                                                </div>
+                                            ))}
+                                        </div>
+                                        <p className="text-center mt-2 text-[10px] font-black text-slate-400 uppercase tracking-widest">
+                                            Probabilité →
+                                        </p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                {/* KPIs COLUMN */}
+                <div className="space-y-4">
+                    {/* Total Incidents */}
+                    <div className="bg-white rounded-[32px] p-6 shadow-sm border border-slate-100">
+                        <div className="flex items-center justify-between mb-4">
+                            <div className="w-12 h-12 bg-blue-100 rounded-xl flex items-center justify-center">
+                                <FileText className="text-blue-600" size={24} />
+                            </div>
+                            <span className="text-[10px] font-black text-slate-400 uppercase">Ce mois</span>
+                        </div>
+                        <p className="text-4xl font-black text-slate-800 mb-1">{totalIncidents}</p>
+                        <p className="text-sm font-bold text-slate-400">Incidents Totaux</p>
+                    </div>
+
+                    {/* Open Incidents */}
+                    <div className="bg-white rounded-[32px] p-6 shadow-sm border border-slate-100">
+                        <div className="flex items-center justify-between mb-4">
+                            <div className="w-12 h-12 bg-orange-100 rounded-xl flex items-center justify-center">
+                                <AlertTriangle className="text-orange-600" size={24} />
+                            </div>
+                            <span className={`text-[10px] font-black uppercase px-2 py-1 rounded-full ${openIncidents > 0 ? 'bg-orange-100 text-orange-600' : 'bg-green-100 text-green-600'}`}>
+                                {openIncidents > 0 ? 'Actifs' : 'Aucun'}
+                            </span>
+                        </div>
+                        <p className="text-4xl font-black text-slate-800 mb-1">{openIncidents}</p>
+                        <p className="text-sm font-bold text-slate-400">En cours</p>
+                    </div>
+
+                    {/* Actions Pending */}
+                    <div className="bg-white rounded-[32px] p-6 shadow-sm border border-slate-100">
+                        <div className="flex items-center justify-between mb-4">
+                            <div className="w-12 h-12 bg-purple-100 rounded-xl flex items-center justify-center">
+                                <Clock className="text-purple-600" size={24} />
+                            </div>
+                            {overdueActions > 0 && (
+                                <span className="text-[10px] font-black uppercase px-2 py-1 rounded-full bg-red-100 text-red-600">
+                                    {overdueActions} en retard
+                                </span>
+                            )}
+                        </div>
+                        <p className="text-4xl font-black text-slate-800 mb-1">{pendingActions}</p>
+                        <p className="text-sm font-bold text-slate-400">Actions à Traiter</p>
+                    </div>
+                </div>
+            </section>
+
+            {/* TWO COLUMNS: Recent Incidents + Actions */}
+            <section className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                {/* Recent Incidents */}
+                <div className="bg-white rounded-[32px] shadow-sm border border-slate-100 overflow-hidden">
+                    <div className="px-8 py-6 border-b border-slate-100 flex justify-between items-center">
+                        <h2 className="text-lg font-black text-slate-800">Incidents Récents</h2>
+                        <Link href="/hse/incidents" className="text-[10px] font-black text-blue-600 uppercase tracking-widest hover:text-blue-700 flex items-center gap-1">
+                            Voir tout <ChevronRight size={14} />
+                        </Link>
+                    </div>
+                    <div className="divide-y divide-slate-50">
+                        {incidents.slice(0, 4).map(incident => (
+                            <div key={incident.id} className="px-8 py-4 hover:bg-slate-50 transition">
+                                <div className="flex items-start gap-4">
+                                    <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${incident.severity >= 4 ? 'bg-red-100' :
+                                        incident.severity >= 3 ? 'bg-orange-100' : 'bg-yellow-100'
+                                        }`}>
+                                        <AlertTriangle size={18} className={
+                                            incident.severity >= 4 ? 'text-red-600' :
+                                                incident.severity >= 3 ? 'text-orange-600' : 'text-yellow-600'
+                                        } />
+                                    </div>
+                                    <div className="flex-1 min-w-0">
+                                        <div className="flex items-center gap-2 mb-1">
+                                            <span className={`text-[9px] font-black uppercase px-2 py-0.5 rounded-full ${incident.type === 'Near Miss' ? 'bg-blue-100 text-blue-600' :
+                                                incident.type === 'First Aid' ? 'bg-yellow-100 text-yellow-700' :
+                                                    incident.type === 'Incident' ? 'bg-orange-100 text-orange-600' :
+                                                        incident.type === 'Environmental' ? 'bg-green-100 text-green-600' :
+                                                            'bg-red-100 text-red-600'
+                                                }`}>
+                                                {incident.type}
+                                            </span>
+                                            <span className={`text-[9px] font-black uppercase px-2 py-0.5 rounded-full ${incident.status === 'closed' ? 'bg-green-100 text-green-600' :
+                                                incident.status === 'investigating' ? 'bg-purple-100 text-purple-600' :
+                                                    'bg-slate-100 text-slate-600'
+                                                }`}>
+                                                {incident.status === 'closed' ? 'Clôturé' : incident.status === 'investigating' ? 'Investigation' : 'Ouvert'}
+                                            </span>
+                                        </div>
+                                        <p className="text-sm font-bold text-slate-800 truncate">{incident.description}</p>
+                                        <p className="text-[10px] text-slate-400">{incident.date} • {incident.location} • {incident.agent}</p>
+                                    </div>
+                                </div>
+                            </div>
+                        ))}
+                        {incidents.length === 0 && (
+                            <div className="px-8 py-12 text-center">
+                                <ShieldCheck className="mx-auto text-green-400 mb-3" size={40} />
+                                <p className="text-slate-400 font-bold">Aucun incident enregistré</p>
+                            </div>
+                        )}
+                    </div>
+                </div>
+
+                {/* Corrective Actions Tracker */}
+                <div className="bg-white rounded-[32px] shadow-sm border border-slate-100 overflow-hidden">
+                    <div className="px-8 py-6 border-b border-slate-100 flex justify-between items-center">
+                        <h2 className="text-lg font-black text-slate-800">Actions Correctives</h2>
+                        <Link href="/hse/incidents" className="text-[10px] font-black text-blue-600 uppercase tracking-widest hover:text-blue-700 flex items-center gap-1">
+                            Gérer <ChevronRight size={14} />
+                        </Link>
+                    </div>
+                    <div className="divide-y divide-slate-50">
+                        {actions.slice(0, 4).map(action => {
+                            const isOverdue = action.status !== 'completed' && new Date(action.dueDate) < new Date();
+                            return (
+                                <div key={action.id} className="px-8 py-4 hover:bg-slate-50 transition">
+                                    <div className="flex items-start gap-4">
+                                        <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${action.status === 'completed' ? 'bg-green-100' :
+                                            action.status === 'in_progress' ? 'bg-blue-100' :
+                                                isOverdue ? 'bg-red-100' : 'bg-slate-100'
+                                            }`}>
+                                            {action.status === 'completed' ? (
+                                                <CheckCircle size={18} className="text-green-600" />
+                                            ) : action.status === 'in_progress' ? (
+                                                <Activity size={18} className="text-blue-600" />
+                                            ) : (
+                                                <Clock size={18} className={isOverdue ? 'text-red-600' : 'text-slate-500'} />
+                                            )}
+                                        </div>
+                                        <div className="flex-1 min-w-0">
+                                            <div className="flex items-center gap-2 mb-1">
+                                                <span className={`text-[9px] font-black uppercase px-2 py-0.5 rounded-full ${action.priority === 'high' ? 'bg-red-100 text-red-600' :
+                                                    action.priority === 'medium' ? 'bg-orange-100 text-orange-600' :
+                                                        'bg-slate-100 text-slate-600'
+                                                    }`}>
+                                                    {action.priority === 'high' ? 'Urgent' : action.priority === 'medium' ? 'Moyen' : 'Bas'}
+                                                </span>
+                                                {isOverdue && (
+                                                    <span className="text-[9px] font-black uppercase px-2 py-0.5 rounded-full bg-red-500 text-white">
+                                                        En retard
+                                                    </span>
+                                                )}
+                                            </div>
+                                            <p className="text-sm font-bold text-slate-800 truncate">{action.description}</p>
+                                            <p className="text-[10px] text-slate-400">
+                                                Assigné: {action.assignee} • Échéance: {action.dueDate}
+                                            </p>
+                                        </div>
+                                    </div>
+                                </div>
+                            );
+                        })}
+                        {actions.length === 0 && (
+                            <div className="px-8 py-12 text-center">
+                                <CheckCircle className="mx-auto text-green-400 mb-3" size={40} />
+                                <p className="text-slate-400 font-bold">Aucune action en attente</p>
+                            </div>
+                        )}
+                    </div>
+                </div>
+            </section>
+
+            {/* Quick Links */}
+            <section className="mt-8 grid grid-cols-1 md:grid-cols-3 gap-6">
+                <Link href="/hse/incidents" className="bg-white rounded-[32px] p-6 shadow-sm border border-slate-100 hover:shadow-lg hover:-translate-y-1 transition-all group">
+                    <div className="flex items-center gap-4">
+                        <div className="w-14 h-14 bg-orange-100 rounded-2xl flex items-center justify-center group-hover:scale-110 transition">
+                            <AlertTriangle className="text-orange-600" size={28} />
+                        </div>
+                        <div>
+                            <p className="font-black text-slate-800">Signaler un Incident</p>
+                            <p className="text-sm text-slate-400">Créer un nouveau rapport</p>
+                        </div>
+                    </div>
+                </Link>
+
+                <Link href="/hse/data" className="bg-white rounded-[32px] p-6 shadow-sm border border-slate-100 hover:shadow-lg hover:-translate-y-1 transition-all group">
+                    <div className="flex items-center gap-4">
+                        <div className="w-14 h-14 bg-blue-100 rounded-2xl flex items-center justify-center group-hover:scale-110 transition">
+                            <TrendingUp className="text-blue-600" size={28} />
+                        </div>
+                        <div>
+                            <p className="font-black text-slate-800">Analyse HSE</p>
+                            <p className="text-sm text-slate-400">Statistiques et tendances</p>
+                        </div>
+                    </div>
+                </Link>
+
+                <div className="bg-white rounded-[32px] p-6 shadow-sm border border-slate-100 hover:shadow-lg hover:-translate-y-1 transition-all group cursor-pointer">
+                    <div className="flex items-center gap-4">
+                        <div className="w-14 h-14 bg-green-100 rounded-2xl flex items-center justify-center group-hover:scale-110 transition">
+                            <HardHat className="text-green-600" size={28} />
+                        </div>
+                        <div>
+                            <p className="font-black text-slate-800">Inspection Terrain</p>
+                            <p className="text-sm text-slate-400">Lancer une inspection</p>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </div>
+    );
+}
