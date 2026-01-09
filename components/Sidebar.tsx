@@ -39,6 +39,7 @@ const sidebarSections = [
         items: [
             { icon: LayoutDashboard, label: 'Dashboard', href: '/dashboard' },
             { icon: BarChart3, label: 'Rapports & Stats', href: '/reports' },
+            { icon: Users, label: 'Ressources Humaines', href: '/ressources-humaines' },
         ]
     },
     {
@@ -83,7 +84,6 @@ const sidebarSections = [
         items: [
             { icon: Database, label: 'Master Data', href: '/master-data' },
             { icon: Archive, label: 'Archive Master', href: '/archive-master' },
-            { icon: Users, label: 'Ressources Humaines', href: '/ressources-humaines' },
             { icon: Settings, label: 'Settings', href: '/settings' },
         ]
     },

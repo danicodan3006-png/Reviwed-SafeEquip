@@ -66,7 +66,6 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         { name: '💎 ASSETFORCE', href: '/watchtower/assetforce', icon: Diamond, premium: true },
         { name: '📋 Handover', href: '/watchtower/handover', icon: ClipboardCheck },
         { name: 'Finance & Crédits', href: '/watchtower', icon: DollarSign },
-        { name: 'Super Admin', href: '/super-admin', icon: Building2 },
       ]
     },
     {
@@ -74,6 +73,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       items: [
         { name: 'Dashboard', href: '/dashboard', icon: LayoutGrid },
         { name: 'Rapports & Stats', href: '/reports', icon: BarChart3 },
+        { name: 'Ressources Humaines', href: '/ressources-humaines', icon: Database },
       ]
     },
     {
@@ -116,9 +116,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     {
       section: "Data & Config",
       items: [
-        { name: 'Master Data', href: '/master-data', icon: Database },
         { name: 'Archive Master', href: '/archive-master', icon: Database },
-        { name: 'Internal Details', href: '/internal-details', icon: ClipboardCheck },
         { name: 'Configuration', href: '/settings', icon: Settings },
       ]
     }
