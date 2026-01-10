@@ -162,6 +162,7 @@ export default function MasterDataPage() {
                 setTrainers(trainersData.map((t: any) => ({ ...t, name: `${t.firstName} ${t.lastName}`, type: t.type === 'INTERNE' ? 'INTERNAL' : 'EXTERNAL', specialty: t.specializations?.join(', ') || t.certification })));
                 setModules(modulesData.map((m: any) => ({ ...m, costPerSession: m.costPerSession || 100 })));
                 setStats(statsData);
+                console.log('📊 HR Data loaded:', { agents: agentsData.length, companies: companiesData.length, trainers: trainersData.length, stats: statsData });
             } catch (error) {
                 console.error('Error loading HR data:', error);
             } finally {

@@ -42,7 +42,7 @@ export async function createCompany(data: {
 // AGENT ACTIONS - THE HEART OF LOOKUPS
 // ═══════════════════════════════════════════════════════════════
 
-export async function getAgents(companyId?: string, teamId?: string) {
+export async function getAgents(companyId?: string, teamId?: string, limit?: number) {
     const where: any = {};
     if (companyId) where.companyId = companyId;
     if (teamId) where.teamId = teamId;
@@ -50,6 +50,7 @@ export async function getAgents(companyId?: string, teamId?: string) {
         where,
         include: { company: true, team: true },
         orderBy: { lastName: 'asc' },
+        take: limit || 200, // Limiter pour performance
     });
 }
 
