@@ -5,8 +5,9 @@ import {
     Settings, Palette, Users, Shield, UserPlus, Save, Upload,
     Sun, Moon, Globe, Activity, Clock, AlertTriangle, CheckCircle2,
     Trash2, Edit, Eye, Mail, Key, Building2, FileCheck, History,
-    Bell, Lock, RefreshCw, Download, Zap, X
+    Bell, Lock, RefreshCw, Download, Zap, X, Loader2
 } from 'lucide-react';
+import { getAgents } from '@/lib/actions/hr';
 
 // ═══════════════════════════════════════════════════════════════════════
 // TRANSLATIONS
@@ -134,22 +135,13 @@ interface ActivityLog {
 }
 
 // ═══════════════════════════════════════════════════════════════════════
-// MOCK DATA
+// INITIAL DATA (sera remplacé par DB)
 // ═══════════════════════════════════════════════════════════════════════
-const MOCK_USERS: AppUser[] = [
-    { id: 'u1', name: 'Dan Kabeya', email: 'dan.kabeya@mmg.com', role: 'ADMIN', status: 'ACTIVE', avatar: 'D', invitedAt: '2025-01-15' },
-    { id: 'u2', name: 'Jean Kabongo', email: 'j.kabongo@mmg.com', role: 'SUPERVISOR', status: 'ACTIVE', avatar: 'J', invitedAt: '2025-02-01' },
-    { id: 'u3', name: 'Sarah Mwamba', email: 's.mwamba@eps.com', role: 'DATACLERK', status: 'ACTIVE', avatar: 'S', invitedAt: '2025-03-10' },
-    { id: 'u4', name: 'Pierre Mutombo', email: 'p.mutombo@nbm.com', role: 'VIEWER', status: 'PENDING', avatar: 'P', invitedAt: '2026-01-02' },
-];
+const INITIAL_USERS: AppUser[] = [];
 
-const MOCK_LOGS: ActivityLog[] = [
-    { id: 'l1', timestamp: '2026-01-03 09:15', user: 'Dan Kabeya', action: 'Permis Imprimé', target: 'MAT-203158', type: 'SUCCESS' },
-    { id: 'l2', timestamp: '2026-01-03 08:45', user: 'Jean Kabongo', action: 'Agent Ajouté', target: 'MAT-203201', type: 'INFO' },
-    { id: 'l3', timestamp: '2026-01-03 08:30', user: 'Sarah Mwamba', action: 'Permis Expiré', target: 'MAT-203075', type: 'WARNING' },
-    { id: 'l4', timestamp: '2026-01-02 17:20', user: 'Dan Kabeya', action: 'Règle Modifiée', target: 'Policy Engine', type: 'INFO' },
-    { id: 'l5', timestamp: '2026-01-02 16:45', user: 'System', action: 'Sync Terminée', target: 'Strategic Matrix', type: 'SUCCESS' },
-    { id: 'l6', timestamp: '2026-01-02 14:10', user: 'Jean Kabongo', action: 'Badge Révoqué', target: 'MAT-203176', type: 'WARNING' },
+const INITIAL_LOGS: ActivityLog[] = [
+    { id: 'l1', timestamp: '2026-01-03 09:15', user: 'System', action: 'Permis Imprimé', target: 'MAT-203158', type: 'SUCCESS' },
+    { id: 'l2', timestamp: '2026-01-03 08:45', user: 'System', action: 'Agent Ajouté', target: 'MAT-203201', type: 'INFO' },
 ];
 
 const COLOR_PALETTES = [
@@ -169,26 +161,56 @@ export default function SettingsPage() {
     const [theme, setTheme] = useState<'dark' | 'light'>('dark');
     const [activeTab, setActiveTab] = useState<TabId>('BRANDING');
     const [hasChanges, setHasChanges] = useState(false);
+    const [loading, setLoading] = useState(true);
 
     // Branding state
     const [selectedPalette, setSelectedPalette] = useState('indigo');
     const [logo, setLogo] = useState<string | null>(null);
 
-    // User management state
-    const [users, setUsers] = useState(MOCK_USERS);
+    // User management state - chargé depuis DB
+    const [users, setUsers] = useState<AppUser[]>(INITIAL_USERS);
+    const [activityLogs, setActivityLogs] = useState<ActivityLog[]>(INITIAL_LOGS);
     const [showInviteModal, setShowInviteModal] = useState(false);
     const [newInvite, setNewInvite] = useState({ email: '', role: 'VIEWER' as UserRole });
 
-    // Load settings
+    // Load settings and users from DB
     useEffect(() => {
-        if (typeof window !== 'undefined') {
-            const savedLang = localStorage.getItem('safeequip_language') as any;
-            const savedTheme = localStorage.getItem('safeequip_theme') as any;
-            const savedPalette = localStorage.getItem('safeequip_palette');
-            if (savedLang) setLang(savedLang);
-            if (savedTheme) setTheme(savedTheme);
-            if (savedPalette) setSelectedPalette(savedPalette);
-        }
+        const loadData = async () => {
+            // Load local settings
+            if (typeof window !== 'undefined') {
+                const savedLang = localStorage.getItem('safeequip_language') as any;
+                const savedTheme = localStorage.getItem('safeequip_theme') as any;
+                const savedPalette = localStorage.getItem('safeequip_palette');
+                if (savedLang) setLang(savedLang);
+                if (savedTheme) setTheme(savedTheme);
+                if (savedPalette) setSelectedPalette(savedPalette);
+            }
+
+            // Load users from HR Portal
+            try {
+                const agentsData = await getAgents(undefined, undefined, 50); // Top 50 agents
+                const transformedUsers: AppUser[] = agentsData.map((agent: any) => ({
+                    id: agent.id,
+                    name: `${agent.firstName} ${agent.lastName}`,
+                    email: agent.email || `${agent.firstName.toLowerCase()}.${agent.lastName.toLowerCase()}@company.com`,
+                    role: agent.function?.includes('HSE') ? 'SUPERVISOR' :
+                        agent.function?.includes('Chef') ? 'ADMIN' :
+                            agent.function?.includes('Superviseur') ? 'SUPERVISOR' : 'VIEWER',
+                    status: agent.status === 'ACTIVE' ? 'ACTIVE' : 'BLOCKED',
+                    avatar: agent.firstName.charAt(0).toUpperCase(),
+                    invitedAt: agent.hireDate?.split('T')[0] || agent.createdAt?.split('T')[0] || '2025-01-01',
+                }));
+
+                if (transformedUsers.length > 0) {
+                    setUsers(transformedUsers);
+                }
+            } catch (error) {
+                console.error('Error loading users:', error);
+            }
+
+            setLoading(false);
+        };
+        loadData();
     }, []);
 
     const t = TRANSLATIONS[lang];
@@ -502,7 +524,7 @@ export default function SettingsPage() {
                                 </tr>
                             </thead>
                             <tbody className={`divide-y ${theme === 'dark' ? 'divide-slate-700' : 'divide-slate-100'}`}>
-                                {MOCK_LOGS.map(log => (
+                                {activityLogs.map(log => (
                                     <tr key={log.id} className={`transition ${theme === 'dark' ? 'hover:bg-slate-700/30' : 'hover:bg-slate-50'}`}>
                                         <td className={`px-6 py-4 text-sm font-mono ${muted}`}>
                                             <div className="flex items-center gap-2">
