@@ -355,3 +355,58 @@ export async function getHRStats(companyId?: string) {
         openIncidents,
     };
 }
+
+// ═══════════════════════════════════════════════════════════════
+// ESCALATION TICKETS ACTIONS
+// ═══════════════════════════════════════════════════════════════
+
+export async function getEscalationTickets(status?: string) {
+    const where = status ? { status } : {};
+    return await prisma.escalationTicket.findMany({
+        where,
+        include: {
+            reporter: true,
+            assignee: true
+        },
+        orderBy: { createdAt: 'desc' },
+    });
+}
+
+export async function createEscalationTicket(data: {
+    subject: string;
+    description: string;
+    category: string;
+    priority: string;
+    reporterId: string;
+    companyId?: string;
+    department?: string;
+    location?: string;
+    dueAt: Date;
+}) {
+    return await prisma.escalationTicket.create({
+        data,
+        include: { reporter: true }
+    });
+}
+
+export async function updateEscalationTicket(id: string, data: {
+    status?: string;
+    assigneeId?: string;
+    resolution?: string;
+    priority?: string;
+}) {
+    const updateData: any = { ...data };
+
+    if (data.status === 'RESOLVED' || data.status === 'CLOSED') {
+        updateData.resolvedAt = new Date();
+    }
+    if (data.status === 'ESCALATED') {
+        updateData.escalatedAt = new Date();
+    }
+
+    return await prisma.escalationTicket.update({
+        where: { id },
+        data: updateData,
+        include: { reporter: true, assignee: true }
+    });
+}

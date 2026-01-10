@@ -1,17 +1,15 @@
 "use client";
 
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import {
     AlertTriangle, Clock, CheckCircle, XCircle, Users, Bell,
     ChevronRight, Filter, Search, RefreshCw, ArrowUp, Phone,
     Mail, MessageSquare, Timer, TrendingUp, BarChart3, Zap,
-    Shield, Building2, UserCheck, AlertCircle
+    Shield, Building2, UserCheck, AlertCircle, Loader2
 } from 'lucide-react';
+import { getEscalationTickets, updateEscalationTicket } from '@/lib/actions/hr';
 
-// ═══════════════════════════════════════════════════════════════════════
-// TYPES & MOCK DATA
-// ═══════════════════════════════════════════════════════════════════════
-
+// Types & Interfaces
 type EscaladeLevel = 'L1' | 'L2' | 'L3' | 'EXEC';
 type TicketStatus = 'OPEN' | 'ACKNOWLEDGED' | 'IN_PROGRESS' | 'ESCALATED' | 'RESOLVED';
 type TicketSource = 'ZONE_GRISE' | 'HSE_INCIDENT' | 'MASTER_CAUTION' | 'PERMIT_EXPIRED' | 'ENVIRO_GUARD';
@@ -35,93 +33,8 @@ interface EscaladeTicket {
     notifications: { channel: string; sentAt: Date }[];
 }
 
-const MOCK_TICKETS: EscaladeTicket[] = [
-    {
-        id: 'ESC-001',
-        source: 'ZONE_GRISE',
-        title: 'Score Zone Grise non validé',
-        description: 'Agent MUKENDI Jean - Score pratique 74% en attente validation superviseur depuis 22h',
-        level: 'L2',
-        status: 'ESCALATED',
-        createdAt: new Date(Date.now() - 22 * 60 * 60 * 1000),
-        escalatedAt: new Date(Date.now() - 2 * 60 * 60 * 1000),
-        company: 'MMG Kinsevere',
-        agent: 'Jean MUKENDI',
-        deadline: new Date(Date.now() + 2 * 60 * 60 * 1000),
-        timeRemaining: 120,
-        notifications: [
-            { channel: 'EMAIL', sentAt: new Date(Date.now() - 22 * 60 * 60 * 1000) },
-            { channel: 'SMS', sentAt: new Date(Date.now() - 12 * 60 * 60 * 1000) },
-        ],
-    },
-    {
-        id: 'ESC-002',
-        source: 'HSE_INCIDENT',
-        title: 'Incident HSE non clôturé',
-        description: 'Near-miss zone concassage - Investigation en cours depuis 18h',
-        level: 'L1',
-        status: 'IN_PROGRESS',
-        createdAt: new Date(Date.now() - 18 * 60 * 60 * 1000),
-        acknowledgedAt: new Date(Date.now() - 16 * 60 * 60 * 1000),
-        assignee: 'Marie KABONGO',
-        company: 'Tenke Fungurume',
-        deadline: new Date(Date.now() + 6 * 60 * 60 * 1000),
-        timeRemaining: 360,
-        notifications: [
-            { channel: 'EMAIL', sentAt: new Date(Date.now() - 18 * 60 * 60 * 1000) },
-        ],
-    },
-    {
-        id: 'ESC-003',
-        source: 'MASTER_CAUTION',
-        title: 'Master Caution Critique',
-        description: 'Score global EPS à 58% - Intervention immédiate requise',
-        level: 'L3',
-        status: 'OPEN',
-        createdAt: new Date(Date.now() - 45 * 60 * 1000),
-        company: 'NB Mining',
-        deadline: new Date(Date.now() + 15 * 60 * 1000),
-        timeRemaining: 15,
-        notifications: [
-            { channel: 'EMAIL', sentAt: new Date(Date.now() - 45 * 60 * 1000) },
-            { channel: 'SMS', sentAt: new Date(Date.now() - 30 * 60 * 1000) },
-            { channel: 'PHONE', sentAt: new Date(Date.now() - 15 * 60 * 1000) },
-        ],
-    },
-    {
-        id: 'ESC-004',
-        source: 'PERMIT_EXPIRED',
-        title: 'Permis expiré J+3',
-        description: '3 agents avec permis Travail en Hauteur expiré depuis 3 jours',
-        level: 'L2',
-        status: 'ACKNOWLEDGED',
-        createdAt: new Date(Date.now() - 3 * 24 * 60 * 60 * 1000),
-        acknowledgedAt: new Date(Date.now() - 2 * 60 * 60 * 1000),
-        assignee: 'Patrick KASONGO',
-        company: 'Kamoa Copper',
-        deadline: new Date(Date.now() + 24 * 60 * 60 * 1000),
-        timeRemaining: 1440,
-        notifications: [
-            { channel: 'EMAIL', sentAt: new Date(Date.now() - 3 * 24 * 60 * 60 * 1000) },
-        ],
-    },
-    {
-        id: 'ESC-005',
-        source: 'ENVIRO_GUARD',
-        title: 'Dépassement Limite Poussières',
-        description: 'Zone Concassage - 97% de la limite légale atteinte',
-        level: 'L1',
-        status: 'RESOLVED',
-        createdAt: new Date(Date.now() - 48 * 60 * 60 * 1000),
-        acknowledgedAt: new Date(Date.now() - 46 * 60 * 60 * 1000),
-        resolvedAt: new Date(Date.now() - 24 * 60 * 60 * 1000),
-        assignee: 'Sophie LUNDA',
-        company: 'MMG Kinsevere',
-        deadline: new Date(Date.now() - 24 * 60 * 60 * 1000),
-        timeRemaining: 0,
-        notifications: [],
-    },
-];
+// Chargé depuis DB - pas de données mock
+const INITIAL_TICKETS: EscaladeTicket[] = [];
 
 // ═══════════════════════════════════════════════════════════════════════
 // COMPONENTS
@@ -287,9 +200,52 @@ function TicketCard({ ticket, onAcknowledge, onResolve }: { ticket: EscaladeTick
 // ═══════════════════════════════════════════════════════════════════════
 
 export default function EscaladePage() {
-    const [tickets, setTickets] = useState<EscaladeTicket[]>(MOCK_TICKETS);
+    const [tickets, setTickets] = useState<EscaladeTicket[]>(INITIAL_TICKETS);
+    const [loading, setLoading] = useState(true);
     const [activeFilter, setActiveFilter] = useState<'all' | 'open' | 'escalated' | 'resolved'>('all');
     const [searchQuery, setSearchQuery] = useState('');
+
+    // Load tickets from DB
+    useEffect(() => {
+        const loadTickets = async () => {
+            try {
+                const dbTickets = await getEscalationTickets();
+
+                // Transform DB tickets to UI format
+                const transformedTickets: EscaladeTicket[] = dbTickets.map((t: any) => {
+                    const now = new Date();
+                    const deadline = t.dueAt ? new Date(t.dueAt) : new Date(Date.now() + 24 * 60 * 60 * 1000);
+                    const timeRemaining = Math.max(0, Math.floor((deadline.getTime() - now.getTime()) / (1000 * 60)));
+
+                    return {
+                        id: t.ticketNumber || t.id,
+                        source: (t.category?.toUpperCase() as TicketSource) || 'HSE_INCIDENT',
+                        title: t.subject,
+                        description: t.description,
+                        level: t.priority === 'CRITICAL' ? 'L3' : t.priority === 'HIGH' ? 'L2' : 'L1',
+                        status: (t.status as TicketStatus) || 'OPEN',
+                        createdAt: new Date(t.createdAt),
+                        escalatedAt: t.escalatedAt ? new Date(t.escalatedAt) : undefined,
+                        resolvedAt: t.resolvedAt ? new Date(t.resolvedAt) : undefined,
+                        assignee: t.assignee ? `${t.assignee.firstName} ${t.assignee.lastName}` : undefined,
+                        company: t.companyId || 'Non spécifié',
+                        agent: t.reporter ? `${t.reporter.firstName} ${t.reporter.lastName}` : undefined,
+                        deadline,
+                        timeRemaining,
+                        notifications: [],
+                    };
+                });
+
+                setTickets(transformedTickets);
+                console.log('🎫 Escalation tickets chargés:', transformedTickets.length);
+            } catch (error) {
+                console.error('Erreur chargement tickets:', error);
+            } finally {
+                setLoading(false);
+            }
+        };
+        loadTickets();
+    }, []);
 
     const filteredTickets = useMemo(() => {
         let filtered = tickets;
@@ -397,8 +353,8 @@ export default function EscaladePage() {
                             key={filter.id}
                             onClick={() => setActiveFilter(filter.id as any)}
                             className={`px-4 py-2 rounded-xl text-sm font-bold transition flex items-center gap-2 ${activeFilter === filter.id
-                                    ? 'bg-blue-600 text-white shadow-lg shadow-blue-600/30'
-                                    : 'bg-slate-800/50 text-slate-400 hover:text-white hover:bg-slate-800'
+                                ? 'bg-blue-600 text-white shadow-lg shadow-blue-600/30'
+                                : 'bg-slate-800/50 text-slate-400 hover:text-white hover:bg-slate-800'
                                 }`}
                         >
                             {filter.label}

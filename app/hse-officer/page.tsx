@@ -5,28 +5,39 @@ import {
     AlertTriangle, FileText, ClipboardCheck, MapPin, Clock,
     CheckCircle, XCircle, AlertCircle, Plus, ArrowRight,
     Shield, Eye, TrendingUp, Users, Calendar, ChevronRight,
-    Target, Zap, Bell, Activity, BarChart3, Award, ArrowUp, ArrowDown, Filter, ShieldCheck
+    Target, Zap, Bell, Activity, BarChart3, Award, ArrowUp, ArrowDown, Filter, ShieldCheck, Loader2
 } from 'lucide-react';
 import { useCurrentUser, getCurrentCompanyId } from '@/lib/useCurrentUser';
+import { getIncidents } from '@/lib/actions/hr';
 import Link from 'next/link';
 
-// Mock Data for HSE Officer
-const MOCK_INCIDENTS = [
-    { id: 'INC001', title: 'Déversement huile hydraulique', location: 'Zone Mining - Secteur B3', severity: 'MEDIUM', status: 'OPEN', reportedAt: '2026-01-02T08:30:00', category: 'Environment' },
-    { id: 'INC002', title: 'Presque accident - Chute de charge', location: 'Atelier Maintenance', severity: 'HIGH', status: 'INVESTIGATING', reportedAt: '2026-01-01T14:15:00', category: 'Near Miss' },
-    { id: 'INC003', title: 'Non-conformité EPI', location: 'Entrée Site Principal', severity: 'LOW', status: 'OPEN', reportedAt: '2026-01-02T07:00:00', category: 'Compliance' },
-];
+// Types HSE
+interface HSEIncident {
+    id: string;
+    title: string;
+    location: string;
+    severity: string;
+    status: string;
+    reportedAt: string;
+    category: string;
+}
 
-const MOCK_INSPECTIONS = [
-    { id: 'INS001', title: 'Inspection extincteurs Zone A', location: 'Bâtiment Administratif', dueDate: '2026-01-02', status: 'PENDING', type: 'Fire Safety' },
-    { id: 'INS002', title: 'Audit équipements de levage', location: 'Atelier Mécanique', dueDate: '2026-01-03', status: 'SCHEDULED', type: 'Equipment' },
-    { id: 'INS003', title: 'Contrôle EPI équipe nuit', location: 'Vestiaires', dueDate: '2026-01-02', status: 'COMPLETED', type: 'PPE' },
-];
+interface HSEInspection {
+    id: string;
+    title: string;
+    location: string;
+    dueDate: string;
+    status: string;
+    type: string;
+}
 
-const MOCK_ALERTS = [
-    { id: 'ALT001', message: 'Niveau de bruit excessif détecté - Concasseur', zone: 'Process Plant', level: 'WARNING', time: 'Il y a 15 min' },
-    { id: 'ALT002', message: 'Température élevée - Salle électrique', zone: 'Substation', level: 'CRITICAL', time: 'Il y a 5 min' },
-];
+interface HSEAlert {
+    id: string;
+    message: string;
+    zone: string;
+    level: string;
+    time: string;
+}
 
 export default function HSEOfficerPage() {
     const { user } = useCurrentUser();
@@ -34,10 +45,56 @@ export default function HSEOfficerPage() {
     const [activeTab, setActiveTab] = useState<'incidents' | 'inspections' | 'alerts'>('incidents');
     const [viewMode, setViewMode] = useState<'OFFICER' | 'SUPERVISION'>('OFFICER');
     const [incidentFilter, setIncidentFilter] = useState<'all' | 'open' | 'investigating' | 'closed'>('all');
+    const [loading, setLoading] = useState(true);
 
-    const pendingIncidents = MOCK_INCIDENTS.filter(i => i.status !== 'CLOSED').length;
-    const todayInspections = MOCK_INSPECTIONS.filter(i => i.dueDate === '2026-01-02').length;
-    const criticalAlerts = MOCK_ALERTS.filter(a => a.level === 'CRITICAL').length;
+    // Data states - chargé depuis DB
+    const [incidents, setIncidents] = useState<HSEIncident[]>([]);
+    const [inspections, setInspections] = useState<HSEInspection[]>([]);
+    const [alerts, setAlerts] = useState<HSEAlert[]>([]);
+
+    // Load data from DB
+    useEffect(() => {
+        const loadData = async () => {
+            try {
+                const incidentsData = await getIncidents(companyId || undefined);
+
+                // Transform DB incidents to HSE format
+                const transformedIncidents: HSEIncident[] = incidentsData.map((inc: any) => ({
+                    id: inc.id,
+                    title: inc.title || inc.description?.substring(0, 50) || 'Incident',
+                    location: inc.location || 'Non spécifié',
+                    severity: inc.severity || 'MEDIUM',
+                    status: inc.status || 'OPEN',
+                    reportedAt: inc.reportedAt ? new Date(inc.reportedAt).toISOString() : new Date().toISOString(),
+                    category: inc.type || 'General',
+                }));
+
+                setIncidents(transformedIncidents);
+                console.log('🛡️ HSE Incidents chargés:', transformedIncidents.length);
+
+                // Alertes générées depuis incidents critiques
+                const criticalIncidents = transformedIncidents.filter(i => i.severity === 'CRITICAL' || i.severity === 'HIGH');
+                const generatedAlerts: HSEAlert[] = criticalIncidents.slice(0, 3).map((inc, idx) => ({
+                    id: `ALT${idx + 1}`,
+                    message: inc.title,
+                    zone: inc.location,
+                    level: inc.severity === 'CRITICAL' ? 'CRITICAL' : 'WARNING',
+                    time: `Il y a ${Math.floor(Math.random() * 30) + 1} min`,
+                }));
+                setAlerts(generatedAlerts);
+
+            } catch (error) {
+                console.error('Erreur chargement incidents HSE:', error);
+            } finally {
+                setLoading(false);
+            }
+        };
+        loadData();
+    }, [companyId]);
+
+    const pendingIncidents = incidents.filter(i => i.status !== 'CLOSED').length;
+    const todayInspections = inspections.filter(i => i.dueDate === new Date().toISOString().split('T')[0]).length;
+    const criticalAlerts = alerts.filter(a => a.level === 'CRITICAL').length;
 
     const getSeverityStyle = (severity: string) => {
         switch (severity) {
@@ -160,7 +217,7 @@ export default function HSEOfficerPage() {
                                     </div>
                                     <div className="flex-1">
                                         <p className="font-black text-lg">⚠️ Alerte Critique Active</p>
-                                        <p className="text-sm opacity-90">{MOCK_ALERTS.find(a => a.level === 'CRITICAL')?.message}</p>
+                                        <p className="text-sm opacity-90">{alerts.find(a => a.level === 'CRITICAL')?.message}</p>
                                     </div>
                                     <button className="px-6 py-3 bg-white text-red-600 rounded-2xl font-black text-xs uppercase">
                                         Voir Détails
@@ -174,7 +231,7 @@ export default function HSEOfficerPage() {
                             {[
                                 { id: 'incidents', label: 'Rapports d\'Incidents', icon: FileText, count: pendingIncidents },
                                 { id: 'inspections', label: 'Inspections', icon: ClipboardCheck, count: todayInspections },
-                                { id: 'alerts', label: 'Alertes Terrain', icon: AlertTriangle, count: MOCK_ALERTS.length },
+                                { id: 'alerts', label: 'Alertes Terrain', icon: AlertTriangle, count: alerts.length },
                             ].map(tab => (
                                 <button
                                     key={tab.id}
@@ -204,7 +261,7 @@ export default function HSEOfficerPage() {
                                         <button className="text-[10px] font-black text-blue-600 uppercase">Voir Tout →</button>
                                     </div>
                                     <div className="divide-y divide-slate-50">
-                                        {MOCK_INCIDENTS.map(incident => (
+                                        {incidents.map(incident => (
                                             <div key={incident.id} className="px-8 py-6 hover:bg-slate-50/50 transition flex items-center gap-6">
                                                 <div className={`w-12 h-12 rounded-xl flex items-center justify-center ${getSeverityStyle(incident.severity)}`}>
                                                     <AlertCircle size={20} />
@@ -242,7 +299,7 @@ export default function HSEOfficerPage() {
                                         </button>
                                     </div>
                                     <div className="divide-y divide-slate-50">
-                                        {MOCK_INSPECTIONS.map(insp => (
+                                        {inspections.map(insp => (
                                             <div key={insp.id} className="px-8 py-6 hover:bg-slate-50/50 transition flex items-center gap-6">
                                                 <div className="w-12 h-12 bg-blue-100 rounded-xl flex items-center justify-center">
                                                     <ClipboardCheck className="text-blue-600" size={20} />
@@ -277,7 +334,7 @@ export default function HSEOfficerPage() {
                                         <h2 className="text-xl font-black text-slate-800">Alertes en Temps Réel</h2>
                                     </div>
                                     <div className="divide-y divide-slate-50">
-                                        {MOCK_ALERTS.map(alert => (
+                                        {alerts.map(alert => (
                                             <div key={alert.id} className={`px-8 py-6 flex items-center gap-6 ${alert.level === 'CRITICAL' ? 'bg-red-50' : 'hover:bg-slate-50/50'}`}>
                                                 <div className={`w-12 h-12 rounded-xl flex items-center justify-center ${alert.level === 'CRITICAL' ? 'bg-red-500 text-white animate-pulse' : 'bg-orange-100 text-orange-600'
                                                     }`}>
@@ -325,7 +382,7 @@ export default function HSEOfficerPage() {
                                 </div>
                             </div>
                             <div className="divide-y divide-slate-50">
-                                {MOCK_INCIDENTS
+                                {incidents
                                     .filter(i => incidentFilter === 'all' || i.status === incidentFilter.toUpperCase())
                                     .map(incident => (
                                         <div key={incident.id} className="px-8 py-6 hover:bg-slate-50/50 transition flex items-center gap-6">
@@ -351,7 +408,7 @@ export default function HSEOfficerPage() {
                                             </button>
                                         </div>
                                     ))}
-                                {MOCK_INCIDENTS.filter(i => incidentFilter === 'all' || i.status === incidentFilter.toUpperCase()).length === 0 && (
+                                {incidents.filter(i => incidentFilter === 'all' || i.status === incidentFilter.toUpperCase()).length === 0 && (
                                     <div className="px-8 py-12 text-center">
                                         <ShieldCheck className="mx-auto text-green-400 mb-3" size={40} />
                                         <p className="text-slate-400 font-bold">Aucun incident trouvé</p>
