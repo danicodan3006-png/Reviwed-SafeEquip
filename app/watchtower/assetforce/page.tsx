@@ -497,7 +497,7 @@ export default function AssetforcePage() {
                                         <span className="w-8 h-8 bg-emerald-500/20 rounded-lg flex items-center justify-center text-emerald-400">✓</span>
                                         <div>
                                             <p className="font-bold text-white text-sm">Shift A → Shift B</p>
-                                            <p className="text-[10px] text-white/50">Jean Dupont • Aujourd'hui 06:00</p>
+                                            <p className="text-[10px] text-white/50">Shift Sortant • Aujourd'hui 06:00</p>
                                         </div>
                                     </div>
                                     <span className="text-emerald-400 font-black text-sm">+$2,450</span>
@@ -814,8 +814,8 @@ export default function AssetforcePage() {
                                     <div className="space-y-2 max-h-64 overflow-y-auto pr-2">
                                         {teamAgents.map((agent: any) => (
                                             <div key={agent.id} className={`flex items-center justify-between p-2 rounded-lg transition ${pointageStatus[agent.id] === 'PRESENT' ? 'bg-emerald-500/20 border border-emerald-500/30' :
-                                                    pointageStatus[agent.id] === 'ABSENT' ? 'bg-red-500/20 border border-red-500/30' :
-                                                        'bg-slate-800/50'
+                                                pointageStatus[agent.id] === 'ABSENT' ? 'bg-red-500/20 border border-red-500/30' :
+                                                    'bg-slate-800/50'
                                                 }`}>
                                                 <div className="flex-1">
                                                     <span className="text-sm text-white font-medium">{agent.lastName} {agent.firstName}</span>
@@ -825,8 +825,8 @@ export default function AssetforcePage() {
                                                     <button
                                                         onClick={() => togglePointage(agent.id, 'PRESENT')}
                                                         className={`p-1.5 rounded-lg transition ${pointageStatus[agent.id] === 'PRESENT'
-                                                                ? 'bg-emerald-500 text-white'
-                                                                : 'bg-emerald-500/20 hover:bg-emerald-500/40'
+                                                            ? 'bg-emerald-500 text-white'
+                                                            : 'bg-emerald-500/20 hover:bg-emerald-500/40'
                                                             }`}
                                                     >
                                                         <CheckCircle2 size={14} className={pointageStatus[agent.id] === 'PRESENT' ? 'text-white' : 'text-emerald-400'} />
@@ -834,8 +834,8 @@ export default function AssetforcePage() {
                                                     <button
                                                         onClick={() => togglePointage(agent.id, 'ABSENT')}
                                                         className={`p-1.5 rounded-lg transition ${pointageStatus[agent.id] === 'ABSENT'
-                                                                ? 'bg-red-500 text-white'
-                                                                : 'bg-red-500/20 hover:bg-red-500/40'
+                                                            ? 'bg-red-500 text-white'
+                                                            : 'bg-red-500/20 hover:bg-red-500/40'
                                                             }`}
                                                     >
                                                         <XCircle size={14} className={pointageStatus[agent.id] === 'ABSENT' ? 'text-white' : 'text-red-400'} />
@@ -895,7 +895,7 @@ export default function AssetforcePage() {
                                             <h4 className="font-bold text-amber-400">Handover Shift A → B</h4>
                                             <span className="px-2 py-1 bg-amber-500/20 rounded-lg text-[10px] font-black text-amber-400">EN ATTENTE</span>
                                         </div>
-                                        <p className="text-white/50 text-xs mb-3">Soumis par: Jean Dupont • 06:00</p>
+                                        <p className="text-white/50 text-xs mb-3">Soumis par: Shift Sortant • 06:00</p>
 
                                         {/* KPI to review */}
                                         <div className="space-y-2 mb-3">
