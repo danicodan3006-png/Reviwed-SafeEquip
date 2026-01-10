@@ -4,8 +4,14 @@ import React, { useState, useMemo } from 'react';
 import {
     Users, Calendar, CheckCircle, AlertTriangle, TrendingUp, Filter,
     Clock, Zap, Activity, ChevronRight, Bell, Shield,
-    Plane, Gauge, Fuel, Target, BarChart3
+    Plane, Gauge, Fuel, Target, BarChart3, DollarSign, ArrowUpRight, ArrowDownRight
 } from 'lucide-react';
+
+// --- HOOKS DYNAMIQUES ---
+import { useAlerts } from '@/lib/useAlerts';
+import { useMasterCaution } from '@/lib/useMasterCaution';
+import { useFinancialTicker } from '@/lib/useFinancialTicker';
+import { AlertsPanel, AlertBadge } from '@/components/AlertsPanel';
 
 // --- DONNÉES SIMULÉES ---
 const DATA_TENDANCE = [
@@ -32,24 +38,22 @@ const TIMELINE_ACTIVITIES = [
     { id: 6, type: 'session', agent: 'Sophie LUNDA', action: 'a validé l\'évaluation', course: 'Lutte Incendie', time: 'Il y a 3h', status: 'success' },
 ];
 
-// Workforce metrics (simulated)
-const WORKFORCE_METRICS = {
-    trainingNeed: 1450,
-    trainerCapacity: 1200,
-    utilizationRate: 121,
-    isOverloaded: true
-};
-
 export default function DashboardPage() {
     const [activeFilter, setActiveFilter] = useState('week');
+    const [showAlertsPanel, setShowAlertsPanel] = useState(false);
+
+    // Hooks dynamiques
+    const { alerts, summary: alertsSummary } = useAlerts();
+    const { hasMasterCaution, companyStatus, criticalStatuses, getCautionLevelConfig } = useMasterCaution();
+    const { currentItem, summary: financialSummary, formatAmount, isPaused, togglePause, next } = useFinancialTicker();
 
     // KPI Values
     const kpiData = {
         totalPresences: 2450,
-        attendanceRate: 85,
+        attendanceRate: companyStatus?.globalScore || 85,
         sessionsCompleted: 124,
         absenteeRate: 15,
-        complianceRate: 78,
+        complianceRate: companyStatus?.components.find(c => c.category === 'HSE')?.value || 78,
         activeCerts: 892
     };
 
@@ -63,7 +67,6 @@ export default function DashboardPage() {
         return (
             <div className="relative flex flex-col items-center">
                 <svg width={size} height={size} className="transform -rotate-90">
-                    {/* Background circle */}
                     <circle
                         cx={size / 2}
                         cy={size / 2}
@@ -72,7 +75,6 @@ export default function DashboardPage() {
                         stroke="rgba(255,255,255,0.1)"
                         strokeWidth={strokeWidth}
                     />
-                    {/* Progress circle with glow */}
                     <circle
                         cx={size / 2}
                         cy={size / 2}
@@ -88,7 +90,7 @@ export default function DashboardPage() {
                     />
                 </svg>
                 <div className="absolute inset-0 flex flex-col items-center justify-center">
-                    <span className="text-2xl font-black text-slate-50">{value}{max === 100 ? '%' : ''}</span>
+                    <span className="text-2xl font-black text-slate-50">{typeof value === 'number' ? value.toFixed(0) : value}{max === 100 ? '%' : ''}</span>
                     <span className="text-[10px] text-slate-400 font-bold uppercase tracking-wide">{sublabel}</span>
                 </div>
             </div>
@@ -98,8 +100,38 @@ export default function DashboardPage() {
     return (
         <div className="min-h-screen bg-slate-950 p-8 font-sans text-slate-50">
 
-            {/* AIRBUS WARNING CENTER */}
-            {WORKFORCE_METRICS.isOverloaded && (
+            {/* 💰 FINANCIAL TICKER BANNER */}
+            {currentItem && (
+                <div
+                    className={`mb-4 ${currentItem.isPositive ? 'bg-gradient-to-r from-emerald-900/60 to-emerald-800/40 border-emerald-500/30' : 'bg-gradient-to-r from-red-900/60 to-red-800/40 border-red-500/30'} border rounded-xl p-3 flex items-center gap-4 cursor-pointer hover:opacity-90 transition`}
+                    onClick={next}
+                >
+                    <div className={`w-10 h-10 ${currentItem.isPositive ? 'bg-emerald-500/30' : 'bg-red-500/30'} rounded-lg flex items-center justify-center`}>
+                        <span className="text-xl">{currentItem.icon}</span>
+                    </div>
+                    <div className="flex-1">
+                        <div className="flex items-center gap-2">
+                            <span className={`text-lg font-black ${currentItem.isPositive ? 'text-emerald-400' : 'text-red-400'}`}>
+                                {currentItem.isPositive ? '+' : '-'}{formatAmount(currentItem.amount, false)}
+                            </span>
+                            {currentItem.isPositive ?
+                                <ArrowUpRight className="text-emerald-400" size={18} /> :
+                                <ArrowDownRight className="text-red-400" size={18} />
+                            }
+                        </div>
+                        <p className="text-xs text-slate-400">{currentItem.text}</p>
+                    </div>
+                    <div className="text-right">
+                        <p className={`text-sm font-bold ${financialSummary.isPositive ? 'text-emerald-400' : 'text-red-400'}`}>
+                            Net: {formatAmount(financialSummary.netImpact)}
+                        </p>
+                        <p className="text-[10px] text-slate-500">Impact Journée</p>
+                    </div>
+                </div>
+            )}
+
+            {/* 🚨 MASTER CAUTION - DYNAMIC */}
+            {hasMasterCaution && criticalStatuses[0] && (
                 <div className="mb-6 bg-gradient-to-r from-amber-900/80 to-red-900/60 border border-amber-500/50 rounded-2xl p-4 flex items-center gap-4 backdrop-blur-sm animate-pulse">
                     <div className="w-14 h-14 bg-amber-500/30 rounded-xl flex items-center justify-center border border-amber-400/50">
                         <AlertTriangle className="text-amber-400" size={28} />
@@ -107,12 +139,15 @@ export default function DashboardPage() {
                     <div className="flex-1">
                         <div className="flex items-center gap-2 mb-1">
                             <span className="px-2 py-0.5 bg-amber-500 text-black text-[10px] font-black uppercase rounded">MASTER CAUTION</span>
-                            <span className="text-amber-400 text-xs font-bold">Surcharge Détectée</span>
+                            <span className="text-amber-400 text-xs font-bold">
+                                {criticalStatuses[0].entityName} - Score: {criticalStatuses[0].globalScore.toFixed(0)}%
+                            </span>
                         </div>
                         <p className="text-sm text-slate-200">
-                            <strong>Besoin: {WORKFORCE_METRICS.trainingNeed}h</strong> vs <strong>Capacité: {WORKFORCE_METRICS.trainerCapacity}h</strong> —
-                            Taux d'utilisation à <span className="text-red-400 font-black">{WORKFORCE_METRICS.utilizationRate}%</span>.
-                            Action requise: Ajuster le plan de vol ou mobiliser des ressources externes.
+                            {criticalStatuses[0].activeAlerts[0]?.message || 'Score global critique détecté'}
+                            <span className="text-red-400 font-black ml-2">
+                                ACTION REQUISE
+                            </span>
                         </p>
                     </div>
                     <button className="px-4 py-2 bg-amber-500/20 border border-amber-500/50 rounded-xl text-xs font-black text-amber-400 hover:bg-amber-500/30 transition">
@@ -127,21 +162,51 @@ export default function DashboardPage() {
                     <h1 className="text-3xl font-black text-slate-50 tracking-tight">Cockpit Central</h1>
                     <p className="text-slate-400 text-sm font-medium mt-1">Vue d'ensemble temps réel • EPS 2026</p>
                 </div>
-                <div className="flex gap-3">
-                    {['day', 'week', 'month', 'year'].map(f => (
-                        <button
-                            key={f}
-                            onClick={() => setActiveFilter(f)}
-                            className={`px-4 py-2 rounded-xl text-xs font-black uppercase transition ${activeFilter === f
+                <div className="flex items-center gap-4">
+                    {/* Alerts Badge */}
+                    <button
+                        onClick={() => setShowAlertsPanel(!showAlertsPanel)}
+                        className="relative p-2 bg-slate-800/50 rounded-xl border border-slate-700 hover:border-amber-500/50 transition"
+                    >
+                        <Bell className="text-slate-400" size={20} />
+                        <AlertBadge count={alertsSummary.total} />
+                    </button>
+
+                    {/* Filter buttons */}
+                    <div className="flex gap-2">
+                        {['day', 'week', 'month', 'year'].map(f => (
+                            <button
+                                key={f}
+                                onClick={() => setActiveFilter(f)}
+                                className={`px-4 py-2 rounded-xl text-xs font-black uppercase transition ${activeFilter === f
                                     ? 'bg-blue-600 text-white shadow-lg shadow-blue-500/30'
                                     : 'bg-slate-800/50 text-slate-400 border border-slate-700 hover:border-blue-500/50 hover:text-blue-400'
-                                }`}
-                        >
-                            {f === 'day' ? 'Jour' : f === 'week' ? 'Semaine' : f === 'month' ? 'Mois' : 'Année'}
-                        </button>
-                    ))}
+                                    }`}
+                            >
+                                {f === 'day' ? 'Jour' : f === 'week' ? 'Semaine' : f === 'month' ? 'Mois' : 'Année'}
+                            </button>
+                        ))}
+                    </div>
                 </div>
             </div>
+
+            {/* ALERTS PANEL SLIDEOUT */}
+            {showAlertsPanel && (
+                <div className="fixed top-0 right-0 h-full w-[450px] bg-slate-900/95 backdrop-blur-xl border-l border-slate-700 z-50 shadow-2xl overflow-y-auto">
+                    <div className="p-6">
+                        <div className="flex justify-between items-center mb-6">
+                            <h2 className="text-xl font-black text-slate-50">Centre d'Alertes</h2>
+                            <button
+                                onClick={() => setShowAlertsPanel(false)}
+                                className="p-2 hover:bg-slate-800 rounded-lg transition"
+                            >
+                                ✕
+                            </button>
+                        </div>
+                        <AlertsPanel />
+                    </div>
+                </div>
+            )}
 
             {/* KPI GAUGES ROW */}
             <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-6 mb-8">
@@ -228,7 +293,6 @@ export default function DashboardPage() {
 
                     {/* Timeline with luminous connector */}
                     <div className="relative">
-                        {/* Luminous line */}
                         <div className="absolute left-[11px] top-0 bottom-0 w-0.5 bg-gradient-to-b from-blue-500 via-purple-500 to-slate-700" style={{ boxShadow: '0 0 8px rgba(139, 92, 246, 0.5)' }} />
 
                         <div className="space-y-1">
@@ -241,7 +305,6 @@ export default function DashboardPage() {
                                 };
                                 return (
                                     <div key={activity.id} className="relative pl-8 py-4 hover:bg-slate-800/30 rounded-xl transition -ml-2 px-4">
-                                        {/* Dot */}
                                         <div className={`absolute left-0 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full ${statusColors[activity.status]} shadow-lg flex items-center justify-center`}>
                                             <div className="w-2 h-2 bg-white rounded-full" />
                                         </div>
@@ -272,7 +335,7 @@ export default function DashboardPage() {
                         <Fuel className="text-emerald-400" size={24} />
                     </div>
                     <div>
-                        <p className="text-2xl font-black text-slate-50">78%</p>
+                        <p className="text-2xl font-black text-slate-50">{kpiData.complianceRate.toFixed(0)}%</p>
                         <p className="text-[10px] text-slate-500 font-black uppercase">Jauge Compliance</p>
                     </div>
                 </div>

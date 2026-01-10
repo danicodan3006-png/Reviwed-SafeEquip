@@ -5,7 +5,7 @@ import {
     UserCheck, Users, Calendar, Clock, MapPin, Play,
     AlertTriangle, FileText, BookOpen, ChevronRight, CheckCircle2,
     XCircle, TrendingUp, Target, Zap, Bell, Eye, BarChart3,
-    FileWarning, ExternalLink
+    FileWarning, ExternalLink, Shield, Star
 } from 'lucide-react';
 import Link from 'next/link';
 
@@ -63,6 +63,7 @@ const TRAINING_RATIO = {
 export default function FormateurSpacePage() {
     const [selectedDate, setSelectedDate] = useState(new Date().toISOString().split('T')[0]);
     const [isStartingSession, setIsStartingSession] = useState(false);
+    const [activeTab, setActiveTab] = useState<'FORMATEUR' | 'SUPERVISEUR'>('FORMATEUR');
 
     // Calculate stats
     const stats = useMemo(() => ({
@@ -113,6 +114,21 @@ export default function FormateurSpacePage() {
                     </div>
                 </div>
                 <div className="flex items-center gap-3">
+                    {/* TAB BUTTONS */}
+                    <div className="flex items-center bg-slate-800/50 rounded-xl p-1">
+                        <button
+                            onClick={() => setActiveTab('FORMATEUR')}
+                            className={`px-4 py-2 rounded-lg text-sm font-bold transition flex items-center gap-2 ${activeTab === 'FORMATEUR' ? 'bg-cyan-500 text-white' : 'text-white/60 hover:text-white'}`}
+                        >
+                            <UserCheck size={16} /> Formateur
+                        </button>
+                        <button
+                            onClick={() => setActiveTab('SUPERVISEUR')}
+                            className={`px-4 py-2 rounded-lg text-sm font-bold transition flex items-center gap-2 ${activeTab === 'SUPERVISEUR' ? 'bg-purple-500 text-white' : 'text-white/60 hover:text-white'}`}
+                        >
+                            <Eye size={16} /> Superviseur
+                        </button>
+                    </div>
                     {stats.criticalAlerts > 0 && (
                         <div className="px-4 py-2 bg-amber-500/20 border border-amber-500/50 rounded-xl flex items-center gap-2 animate-pulse">
                             <Bell className="text-amber-400" size={16} />
@@ -125,280 +141,403 @@ export default function FormateurSpacePage() {
                 </div>
             </div>
 
-            {/* KPI CARDS */}
-            <div className="grid grid-cols-4 gap-4 mb-8">
-                <div className="bg-slate-900/50 backdrop-blur rounded-2xl p-5 border border-slate-800">
-                    <div className="flex items-center gap-3 mb-3">
-                        <div className="w-10 h-10 bg-cyan-500/20 rounded-xl flex items-center justify-center">
-                            <Users className="text-cyan-400" size={20} />
+            {/* FORMATEUR TAB CONTENT */}
+            {activeTab === 'FORMATEUR' && (
+                <>
+                    {/* KPI CARDS */}
+                    <div className="grid grid-cols-4 gap-4 mb-8">
+                        <div className="bg-slate-900/50 backdrop-blur rounded-2xl p-5 border border-slate-800">
+                            <div className="flex items-center gap-3 mb-3">
+                                <div className="w-10 h-10 bg-cyan-500/20 rounded-xl flex items-center justify-center">
+                                    <Users className="text-cyan-400" size={20} />
+                                </div>
+                                <span className="text-[10px] font-black text-slate-500 uppercase">Mes Agents</span>
+                            </div>
+                            <p className="text-3xl font-black text-white">{CURRENT_TRAINER.totalAgents}</p>
+                            <p className="text-xs text-cyan-400 mt-1">{CURRENT_TRAINER.certifiedAgents} certifiés</p>
                         </div>
-                        <span className="text-[10px] font-black text-slate-500 uppercase">Mes Agents</span>
-                    </div>
-                    <p className="text-3xl font-black text-white">{CURRENT_TRAINER.totalAgents}</p>
-                    <p className="text-xs text-cyan-400 mt-1">{CURRENT_TRAINER.certifiedAgents} certifiés</p>
-                </div>
 
-                <div className="bg-slate-900/50 backdrop-blur rounded-2xl p-5 border border-slate-800">
-                    <div className="flex items-center gap-3 mb-3">
-                        <div className="w-10 h-10 bg-emerald-500/20 rounded-xl flex items-center justify-center">
-                            <Target className="text-emerald-400" size={20} />
+                        <div className="bg-slate-900/50 backdrop-blur rounded-2xl p-5 border border-slate-800">
+                            <div className="flex items-center gap-3 mb-3">
+                                <div className="w-10 h-10 bg-emerald-500/20 rounded-xl flex items-center justify-center">
+                                    <Target className="text-emerald-400" size={20} />
+                                </div>
+                                <span className="text-[10px] font-black text-slate-500 uppercase">Taux Certification</span>
+                            </div>
+                            <p className="text-3xl font-black text-emerald-400">{stats.certificationRate}%</p>
+                            <div className="mt-2 h-2 bg-slate-700 rounded-full overflow-hidden">
+                                <div className="h-full bg-emerald-500 rounded-full" style={{ width: `${stats.certificationRate}%` }} />
+                            </div>
                         </div>
-                        <span className="text-[10px] font-black text-slate-500 uppercase">Taux Certification</span>
-                    </div>
-                    <p className="text-3xl font-black text-emerald-400">{stats.certificationRate}%</p>
-                    <div className="mt-2 h-2 bg-slate-700 rounded-full overflow-hidden">
-                        <div className="h-full bg-emerald-500 rounded-full" style={{ width: `${stats.certificationRate}%` }} />
-                    </div>
-                </div>
 
-                <div className="bg-slate-900/50 backdrop-blur rounded-2xl p-5 border border-slate-800">
-                    <div className="flex items-center gap-3 mb-3">
-                        <div className="w-10 h-10 bg-blue-500/20 rounded-xl flex items-center justify-center">
-                            <Calendar className="text-blue-400" size={20} />
+                        <div className="bg-slate-900/50 backdrop-blur rounded-2xl p-5 border border-slate-800">
+                            <div className="flex items-center gap-3 mb-3">
+                                <div className="w-10 h-10 bg-blue-500/20 rounded-xl flex items-center justify-center">
+                                    <Calendar className="text-blue-400" size={20} />
+                                </div>
+                                <span className="text-[10px] font-black text-slate-500 uppercase">Sessions à Venir</span>
+                            </div>
+                            <p className="text-3xl font-black text-white">{stats.upcomingSessions}</p>
+                            <p className="text-xs text-blue-400 mt-1">Cette semaine</p>
                         </div>
-                        <span className="text-[10px] font-black text-slate-500 uppercase">Sessions à Venir</span>
-                    </div>
-                    <p className="text-3xl font-black text-white">{stats.upcomingSessions}</p>
-                    <p className="text-xs text-blue-400 mt-1">Cette semaine</p>
-                </div>
 
-                <div className="bg-slate-900/50 backdrop-blur rounded-2xl p-5 border border-amber-500/30">
-                    <div className="flex items-center gap-3 mb-3">
-                        <div className="w-10 h-10 bg-amber-500/20 rounded-xl flex items-center justify-center">
-                            <AlertTriangle className="text-amber-400" size={20} />
+                        <div className="bg-slate-900/50 backdrop-blur rounded-2xl p-5 border border-amber-500/30">
+                            <div className="flex items-center gap-3 mb-3">
+                                <div className="w-10 h-10 bg-amber-500/20 rounded-xl flex items-center justify-center">
+                                    <AlertTriangle className="text-amber-400" size={20} />
+                                </div>
+                                <span className="text-[10px] font-black text-slate-500 uppercase">Agents à Risque</span>
+                            </div>
+                            <p className="text-3xl font-black text-amber-400">{stats.atRiskAgents}</p>
+                            <p className="text-xs text-amber-400/70 mt-1">Progression &lt;50%</p>
                         </div>
-                        <span className="text-[10px] font-black text-slate-500 uppercase">Agents à Risque</span>
                     </div>
-                    <p className="text-3xl font-black text-amber-400">{stats.atRiskAgents}</p>
-                    <p className="text-xs text-amber-400/70 mt-1">Progression &lt;50%</p>
-                </div>
-            </div>
 
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                    <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
 
-                {/* LEFT COLUMN: Agents + Ratio */}
-                <div className="lg:col-span-2 space-y-6">
+                        {/* LEFT COLUMN: Agents + Ratio */}
+                        <div className="lg:col-span-2 space-y-6">
 
-                    {/* MY AGENTS WIDGET */}
+                            {/* MY AGENTS WIDGET */}
+                            <div className="bg-slate-900/50 backdrop-blur rounded-3xl p-6 border border-slate-800">
+                                <div className="flex justify-between items-center mb-6">
+                                    <div className="flex items-center gap-3">
+                                        <div className="w-10 h-10 bg-cyan-500/20 rounded-xl flex items-center justify-center">
+                                            <UserCheck className="text-cyan-400" size={20} />
+                                        </div>
+                                        <div>
+                                            <h3 className="font-black text-slate-50">Mes Agents Qualifiés</h3>
+                                            <p className="text-xs text-slate-500">Progression des agents sous ma charge</p>
+                                        </div>
+                                    </div>
+                                    <Link href="/strategic-matrix" className="text-xs text-cyan-400 font-bold hover:underline flex items-center gap-1">
+                                        Voir Matrice <ChevronRight size={14} />
+                                    </Link>
+                                </div>
+
+                                <div className="space-y-3">
+                                    {MY_AGENTS.map(agent => (
+                                        <div
+                                            key={agent.id}
+                                            className={`p-4 rounded-xl border flex items-center gap-4 ${agent.status === 'certified' ? 'bg-emerald-500/5 border-emerald-500/20' :
+                                                agent.status === 'at_risk' ? 'bg-amber-500/5 border-amber-500/20' :
+                                                    'bg-slate-800/30 border-slate-700'
+                                                }`}
+                                        >
+                                            <div className={`w-10 h-10 rounded-xl flex items-center justify-center font-black text-sm ${agent.status === 'certified' ? 'bg-emerald-500/20 text-emerald-400' :
+                                                agent.status === 'at_risk' ? 'bg-amber-500/20 text-amber-400' :
+                                                    'bg-slate-700 text-slate-300'
+                                                }`}>
+                                                {agent.name.split(' ').map(n => n[0]).join('')}
+                                            </div>
+                                            <div className="flex-1">
+                                                <p className="font-bold text-white">{agent.name}</p>
+                                                <p className="text-[10px] text-slate-500">
+                                                    {agent.status === 'certified'
+                                                        ? `Certifié le ${agent.certDate}`
+                                                        : `Prochain: ${agent.nextCourse}`}
+                                                </p>
+                                            </div>
+                                            <div className="w-24">
+                                                <div className="h-2 bg-slate-700 rounded-full overflow-hidden">
+                                                    <div
+                                                        className={`h-full rounded-full ${agent.progress === 100 ? 'bg-emerald-500' :
+                                                            agent.progress < 50 ? 'bg-amber-500' :
+                                                                'bg-cyan-500'
+                                                            }`}
+                                                        style={{ width: `${agent.progress}%` }}
+                                                    />
+                                                </div>
+                                                <p className="text-[10px] text-slate-400 text-right mt-1">{agent.progress}%</p>
+                                            </div>
+                                            {agent.status === 'certified' && <CheckCircle2 className="text-emerald-400" size={20} />}
+                                            {agent.status === 'at_risk' && <AlertTriangle className="text-amber-400" size={20} />}
+                                        </div>
+                                    ))}
+                                </div>
+                            </div>
+
+                            {/* TERRAIN VS SALLE RATIO */}
+                            <div className="bg-slate-900/50 backdrop-blur rounded-3xl p-6 border border-slate-800">
+                                <div className="flex items-center gap-3 mb-6">
+                                    <div className="w-10 h-10 bg-purple-500/20 rounded-xl flex items-center justify-center">
+                                        <BarChart3 className="text-purple-400" size={20} />
+                                    </div>
+                                    <div>
+                                        <h3 className="font-black text-slate-50">Ratio Terrain vs Salle</h3>
+                                        <p className="text-xs text-slate-500">Répartition de mes formations</p>
+                                    </div>
+                                </div>
+
+                                <div className="flex items-center gap-6">
+                                    <div className="flex-1">
+                                        <div className="flex h-8 rounded-xl overflow-hidden">
+                                            <div
+                                                className="bg-gradient-to-r from-cyan-500 to-blue-500 flex items-center justify-center text-xs font-black"
+                                                style={{ width: `${TRAINING_RATIO.terrain}%` }}
+                                            >
+                                                {TRAINING_RATIO.terrain}%
+                                            </div>
+                                            <div
+                                                className="bg-gradient-to-r from-purple-500 to-violet-500 flex items-center justify-center text-xs font-black"
+                                                style={{ width: `${TRAINING_RATIO.salle}%` }}
+                                            >
+                                                {TRAINING_RATIO.salle}%
+                                            </div>
+                                        </div>
+                                        <div className="flex justify-between mt-3">
+                                            <div className="flex items-center gap-2">
+                                                <MapPin className="text-cyan-400" size={14} />
+                                                <span className="text-xs text-slate-400">Terrain (Mobile/SOP)</span>
+                                            </div>
+                                            <div className="flex items-center gap-2">
+                                                <span className="text-xs text-slate-400">Salle (Induction)</span>
+                                                <FileText className="text-purple-400" size={14} />
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                        </div>
+
+                        {/* RIGHT COLUMN: Calendar + Alerts + Manuals */}
+                        <div className="space-y-6">
+
+                            {/* AGENDA DE VOL */}
+                            <div className="bg-slate-900/50 backdrop-blur rounded-3xl p-6 border border-slate-800">
+                                <div className="flex items-center gap-3 mb-4">
+                                    <div className="w-10 h-10 bg-blue-500/20 rounded-xl flex items-center justify-center">
+                                        <Calendar className="text-blue-400" size={20} />
+                                    </div>
+                                    <div>
+                                        <h3 className="font-black text-slate-50">Agenda de Vol</h3>
+                                        <p className="text-xs text-slate-500">Mes sessions planifiées</p>
+                                    </div>
+                                </div>
+
+                                <input
+                                    type="date"
+                                    value={selectedDate}
+                                    onChange={(e) => setSelectedDate(e.target.value)}
+                                    className="w-full mb-4 px-4 py-2 bg-slate-800 border border-slate-700 rounded-xl text-sm font-bold outline-none focus:ring-2 focus:ring-cyan-500"
+                                />
+
+                                <div className="space-y-3">
+                                    {todaySessions.length > 0 ? todaySessions.map(session => (
+                                        <div key={session.id} className="p-4 bg-slate-800/50 rounded-xl border border-slate-700">
+                                            <div className="flex justify-between items-start mb-2">
+                                                <div>
+                                                    <p className="font-bold text-white">{session.course}</p>
+                                                    <p className="text-xs text-slate-400 flex items-center gap-1 mt-1">
+                                                        <Clock size={10} /> {session.time} • {session.participants} participants
+                                                    </p>
+                                                </div>
+                                                <span className={`px-2 py-1 rounded-lg text-[10px] font-black ${session.type === 'terrain' ? 'bg-cyan-500/20 text-cyan-400' : 'bg-purple-500/20 text-purple-400'
+                                                    }`}>
+                                                    {session.type === 'terrain' ? 'TERRAIN' : 'SALLE'}
+                                                </span>
+                                            </div>
+                                            <p className="text-xs text-slate-500 flex items-center gap-1 mb-3">
+                                                <MapPin size={10} /> {session.location}
+                                            </p>
+                                            <button
+                                                onClick={() => startSession(session.id)}
+                                                disabled={isStartingSession}
+                                                className="w-full py-2 bg-cyan-600 hover:bg-cyan-500 rounded-xl text-xs font-black flex items-center justify-center gap-2 transition disabled:opacity-50"
+                                            >
+                                                <Play size={14} /> {isStartingSession ? 'Géolocalisation...' : 'Démarrer Session'}
+                                            </button>
+                                        </div>
+                                    )) : (
+                                        <div className="text-center py-6 text-slate-500">
+                                            <Calendar size={32} className="mx-auto mb-2 opacity-30" />
+                                            <p className="text-xs">Aucune session ce jour</p>
+                                        </div>
+                                    )}
+                                </div>
+                            </div>
+
+                            {/* ALERTS MIRROR */}
+                            <div className="bg-gradient-to-b from-amber-900/20 to-slate-900/50 backdrop-blur rounded-3xl p-6 border border-amber-500/30">
+                                <div className="flex items-center gap-3 mb-4">
+                                    <div className="w-10 h-10 bg-amber-500/20 rounded-xl flex items-center justify-center">
+                                        <FileWarning className="text-amber-400" size={20} />
+                                    </div>
+                                    <div>
+                                        <h3 className="font-black text-amber-400">Miroir de Non-Performance</h3>
+                                        <p className="text-xs text-slate-500">À résoudre avant escalade Manager</p>
+                                    </div>
+                                </div>
+
+                                <div className="space-y-2">
+                                    {MY_ALERTS.map(alert => (
+                                        <div
+                                            key={alert.id}
+                                            className={`p-3 rounded-xl border ${alert.critical ? 'bg-red-500/10 border-red-500/30 animate-pulse' : 'bg-slate-800/30 border-slate-700'
+                                                }`}
+                                        >
+                                            <p className={`text-xs font-bold ${alert.critical ? 'text-red-400' : 'text-slate-300'}`}>
+                                                {alert.title}
+                                            </p>
+                                            <p className="text-[10px] text-slate-500 mt-1">{alert.date}</p>
+                                        </div>
+                                    ))}
+                                </div>
+                            </div>
+
+                            {/* WEEKLY MANUALS SHORTCUT */}
+                            <div className="bg-slate-900/50 backdrop-blur rounded-3xl p-6 border border-slate-800">
+                                <div className="flex items-center gap-3 mb-4">
+                                    <div className="w-10 h-10 bg-emerald-500/20 rounded-xl flex items-center justify-center">
+                                        <BookOpen className="text-emerald-400" size={20} />
+                                    </div>
+                                    <div>
+                                        <h3 className="font-black text-slate-50">Manuels de la Semaine</h3>
+                                        <p className="text-xs text-slate-500">SOP/WI pour mes formations</p>
+                                    </div>
+                                </div>
+
+                                <div className="space-y-2">
+                                    {WEEKLY_MANUALS.map(manual => (
+                                        <Link
+                                            key={manual.id}
+                                            href="/learning-library"
+                                            className="flex items-center gap-3 p-3 bg-slate-800/30 rounded-xl border border-slate-700 hover:border-cyan-500/50 transition group"
+                                        >
+                                            <FileText className="text-slate-500 group-hover:text-cyan-400 transition" size={16} />
+                                            <div className="flex-1 min-w-0">
+                                                <p className="text-xs font-bold text-slate-300 truncate">{manual.title}</p>
+                                                <p className="text-[10px] text-slate-500">{manual.course}</p>
+                                            </div>
+                                            <ExternalLink size={12} className="text-slate-600 group-hover:text-cyan-400" />
+                                        </Link>
+                                    ))}
+                                </div>
+                            </div>
+
+                        </div>
+                    </div>
+                </>
+            )}
+
+            {/* SUPERVISEUR TAB CONTENT */}
+            {activeTab === 'SUPERVISEUR' && (
+                <div className="space-y-6">
+                    {/* Supervisor KPIs */}
+                    <div className="grid grid-cols-4 gap-4">
+                        <div className="bg-slate-900/50 backdrop-blur rounded-2xl p-5 border border-purple-500/30">
+                            <div className="flex items-center gap-3 mb-3">
+                                <div className="w-10 h-10 bg-purple-500/20 rounded-xl flex items-center justify-center">
+                                    <Users className="text-purple-400" size={20} />
+                                </div>
+                                <span className="text-[10px] font-black text-slate-500 uppercase">Formateurs</span>
+                            </div>
+                            <p className="text-3xl font-black text-white">8</p>
+                            <p className="text-xs text-purple-400 mt-1">Sous ma supervision</p>
+                        </div>
+                        <div className="bg-slate-900/50 backdrop-blur rounded-2xl p-5 border border-slate-800">
+                            <div className="flex items-center gap-3 mb-3">
+                                <div className="w-10 h-10 bg-emerald-500/20 rounded-xl flex items-center justify-center">
+                                    <Star className="text-emerald-400" size={20} />
+                                </div>
+                                <span className="text-[10px] font-black text-slate-500 uppercase">Performance</span>
+                            </div>
+                            <p className="text-3xl font-black text-emerald-400">87%</p>
+                            <p className="text-xs text-slate-400 mt-1">Moyenne équipe</p>
+                        </div>
+                        <div className="bg-slate-900/50 backdrop-blur rounded-2xl p-5 border border-slate-800">
+                            <div className="flex items-center gap-3 mb-3">
+                                <div className="w-10 h-10 bg-blue-500/20 rounded-xl flex items-center justify-center">
+                                    <Calendar className="text-blue-400" size={20} />
+                                </div>
+                                <span className="text-[10px] font-black text-slate-500 uppercase">Sessions Semaine</span>
+                            </div>
+                            <p className="text-3xl font-black text-white">24</p>
+                            <p className="text-xs text-blue-400 mt-1">En cours/planifiées</p>
+                        </div>
+                        <div className="bg-slate-900/50 backdrop-blur rounded-2xl p-5 border border-amber-500/30">
+                            <div className="flex items-center gap-3 mb-3">
+                                <div className="w-10 h-10 bg-amber-500/20 rounded-xl flex items-center justify-center">
+                                    <AlertTriangle className="text-amber-400" size={20} />
+                                </div>
+                                <span className="text-[10px] font-black text-slate-500 uppercase">Actions Requises</span>
+                            </div>
+                            <p className="text-3xl font-black text-amber-400">3</p>
+                            <p className="text-xs text-amber-400/70 mt-1">Validations en attente</p>
+                        </div>
+                    </div>
+
+                    {/* Trainers List */}
                     <div className="bg-slate-900/50 backdrop-blur rounded-3xl p-6 border border-slate-800">
                         <div className="flex justify-between items-center mb-6">
                             <div className="flex items-center gap-3">
-                                <div className="w-10 h-10 bg-cyan-500/20 rounded-xl flex items-center justify-center">
-                                    <UserCheck className="text-cyan-400" size={20} />
+                                <div className="w-10 h-10 bg-purple-500/20 rounded-xl flex items-center justify-center">
+                                    <Users className="text-purple-400" size={20} />
                                 </div>
                                 <div>
-                                    <h3 className="font-black text-slate-50">Mes Agents Qualifiés</h3>
-                                    <p className="text-xs text-slate-500">Progression des agents sous ma charge</p>
+                                    <h3 className="font-black text-slate-50">Mes Formateurs</h3>
+                                    <p className="text-xs text-slate-500">Équipe sous supervision</p>
                                 </div>
                             </div>
-                            <Link href="/strategic-matrix" className="text-xs text-cyan-400 font-bold hover:underline flex items-center gap-1">
-                                Voir Matrice <ChevronRight size={14} />
-                            </Link>
                         </div>
-
                         <div className="space-y-3">
-                            {MY_AGENTS.map(agent => (
-                                <div
-                                    key={agent.id}
-                                    className={`p-4 rounded-xl border flex items-center gap-4 ${agent.status === 'certified' ? 'bg-emerald-500/5 border-emerald-500/20' :
-                                        agent.status === 'at_risk' ? 'bg-amber-500/5 border-amber-500/20' :
-                                            'bg-slate-800/30 border-slate-700'
-                                        }`}
-                                >
-                                    <div className={`w-10 h-10 rounded-xl flex items-center justify-center font-black text-sm ${agent.status === 'certified' ? 'bg-emerald-500/20 text-emerald-400' :
-                                        agent.status === 'at_risk' ? 'bg-amber-500/20 text-amber-400' :
-                                            'bg-slate-700 text-slate-300'
-                                        }`}>
-                                        {agent.name.split(' ').map(n => n[0]).join('')}
+                            {[
+                                { name: 'Jean-Pierre MUKENDI', role: 'Senior', sessions: 12, performance: 94 },
+                                { name: 'Marie KABONGO', role: 'Junior', sessions: 8, performance: 88 },
+                                { name: 'Patrick KASONGO', role: 'Senior', sessions: 10, performance: 91 },
+                                { name: 'Sophie LUNDA', role: 'Junior', sessions: 6, performance: 85 },
+                            ].map((trainer, idx) => (
+                                <div key={idx} className="p-4 bg-slate-800/30 rounded-xl border border-slate-700 flex items-center gap-4">
+                                    <div className="w-10 h-10 bg-gradient-to-br from-purple-500 to-violet-600 rounded-xl flex items-center justify-center font-black text-sm text-white">
+                                        {trainer.name.split(' ').map(n => n[0]).join('')}
                                     </div>
                                     <div className="flex-1">
-                                        <p className="font-bold text-white">{agent.name}</p>
-                                        <p className="text-[10px] text-slate-500">
-                                            {agent.status === 'certified'
-                                                ? `Certifié le ${agent.certDate}`
-                                                : `Prochain: ${agent.nextCourse}`}
+                                        <p className="font-bold text-white">{trainer.name}</p>
+                                        <p className="text-[10px] text-slate-500">Formateur {trainer.role} • {trainer.sessions} sessions</p>
+                                    </div>
+                                    <div className="text-right">
+                                        <p className={`text-lg font-black ${trainer.performance >= 90 ? 'text-emerald-400' : 'text-cyan-400'}`}>
+                                            {trainer.performance}%
                                         </p>
+                                        <p className="text-[10px] text-slate-500">Performance</p>
                                     </div>
-                                    <div className="w-24">
-                                        <div className="h-2 bg-slate-700 rounded-full overflow-hidden">
-                                            <div
-                                                className={`h-full rounded-full ${agent.progress === 100 ? 'bg-emerald-500' :
-                                                    agent.progress < 50 ? 'bg-amber-500' :
-                                                        'bg-cyan-500'
-                                                    }`}
-                                                style={{ width: `${agent.progress}%` }}
-                                            />
-                                        </div>
-                                        <p className="text-[10px] text-slate-400 text-right mt-1">{agent.progress}%</p>
-                                    </div>
-                                    {agent.status === 'certified' && <CheckCircle2 className="text-emerald-400" size={20} />}
-                                    {agent.status === 'at_risk' && <AlertTriangle className="text-amber-400" size={20} />}
                                 </div>
                             ))}
                         </div>
                     </div>
 
-                    {/* TERRAIN VS SALLE RATIO */}
-                    <div className="bg-slate-900/50 backdrop-blur rounded-3xl p-6 border border-slate-800">
-                        <div className="flex items-center gap-3 mb-6">
-                            <div className="w-10 h-10 bg-purple-500/20 rounded-xl flex items-center justify-center">
-                                <BarChart3 className="text-purple-400" size={20} />
-                            </div>
-                            <div>
-                                <h3 className="font-black text-slate-50">Ratio Terrain vs Salle</h3>
-                                <p className="text-xs text-slate-500">Répartition de mes formations</p>
-                            </div>
-                        </div>
-
-                        <div className="flex items-center gap-6">
-                            <div className="flex-1">
-                                <div className="flex h-8 rounded-xl overflow-hidden">
-                                    <div
-                                        className="bg-gradient-to-r from-cyan-500 to-blue-500 flex items-center justify-center text-xs font-black"
-                                        style={{ width: `${TRAINING_RATIO.terrain}%` }}
-                                    >
-                                        {TRAINING_RATIO.terrain}%
-                                    </div>
-                                    <div
-                                        className="bg-gradient-to-r from-purple-500 to-violet-500 flex items-center justify-center text-xs font-black"
-                                        style={{ width: `${TRAINING_RATIO.salle}%` }}
-                                    >
-                                        {TRAINING_RATIO.salle}%
-                                    </div>
-                                </div>
-                                <div className="flex justify-between mt-3">
-                                    <div className="flex items-center gap-2">
-                                        <MapPin className="text-cyan-400" size={14} />
-                                        <span className="text-xs text-slate-400">Terrain (Mobile/SOP)</span>
-                                    </div>
-                                    <div className="flex items-center gap-2">
-                                        <span className="text-xs text-slate-400">Salle (Induction)</span>
-                                        <FileText className="text-purple-400" size={14} />
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-
-                </div>
-
-                {/* RIGHT COLUMN: Calendar + Alerts + Manuals */}
-                <div className="space-y-6">
-
-                    {/* AGENDA DE VOL */}
-                    <div className="bg-slate-900/50 backdrop-blur rounded-3xl p-6 border border-slate-800">
-                        <div className="flex items-center gap-3 mb-4">
-                            <div className="w-10 h-10 bg-blue-500/20 rounded-xl flex items-center justify-center">
-                                <Calendar className="text-blue-400" size={20} />
-                            </div>
-                            <div>
-                                <h3 className="font-black text-slate-50">Agenda de Vol</h3>
-                                <p className="text-xs text-slate-500">Mes sessions planifiées</p>
-                            </div>
-                        </div>
-
-                        <input
-                            type="date"
-                            value={selectedDate}
-                            onChange={(e) => setSelectedDate(e.target.value)}
-                            className="w-full mb-4 px-4 py-2 bg-slate-800 border border-slate-700 rounded-xl text-sm font-bold outline-none focus:ring-2 focus:ring-cyan-500"
-                        />
-
-                        <div className="space-y-3">
-                            {todaySessions.length > 0 ? todaySessions.map(session => (
-                                <div key={session.id} className="p-4 bg-slate-800/50 rounded-xl border border-slate-700">
-                                    <div className="flex justify-between items-start mb-2">
-                                        <div>
-                                            <p className="font-bold text-white">{session.course}</p>
-                                            <p className="text-xs text-slate-400 flex items-center gap-1 mt-1">
-                                                <Clock size={10} /> {session.time} • {session.participants} participants
-                                            </p>
-                                        </div>
-                                        <span className={`px-2 py-1 rounded-lg text-[10px] font-black ${session.type === 'terrain' ? 'bg-cyan-500/20 text-cyan-400' : 'bg-purple-500/20 text-purple-400'
-                                            }`}>
-                                            {session.type === 'terrain' ? 'TERRAIN' : 'SALLE'}
-                                        </span>
-                                    </div>
-                                    <p className="text-xs text-slate-500 flex items-center gap-1 mb-3">
-                                        <MapPin size={10} /> {session.location}
-                                    </p>
-                                    <button
-                                        onClick={() => startSession(session.id)}
-                                        disabled={isStartingSession}
-                                        className="w-full py-2 bg-cyan-600 hover:bg-cyan-500 rounded-xl text-xs font-black flex items-center justify-center gap-2 transition disabled:opacity-50"
-                                    >
-                                        <Play size={14} /> {isStartingSession ? 'Géolocalisation...' : 'Démarrer Session'}
-                                    </button>
-                                </div>
-                            )) : (
-                                <div className="text-center py-6 text-slate-500">
-                                    <Calendar size={32} className="mx-auto mb-2 opacity-30" />
-                                    <p className="text-xs">Aucune session ce jour</p>
-                                </div>
-                            )}
-                        </div>
-                    </div>
-
-                    {/* ALERTS MIRROR */}
+                    {/* Pending Validations */}
                     <div className="bg-gradient-to-b from-amber-900/20 to-slate-900/50 backdrop-blur rounded-3xl p-6 border border-amber-500/30">
                         <div className="flex items-center gap-3 mb-4">
                             <div className="w-10 h-10 bg-amber-500/20 rounded-xl flex items-center justify-center">
                                 <FileWarning className="text-amber-400" size={20} />
                             </div>
                             <div>
-                                <h3 className="font-black text-amber-400">Miroir de Non-Performance</h3>
-                                <p className="text-xs text-slate-500">À résoudre avant escalade Manager</p>
+                                <h3 className="font-black text-amber-400">Validations en Attente</h3>
+                                <p className="text-xs text-slate-500">Sessions à valider par le superviseur</p>
                             </div>
                         </div>
-
                         <div className="space-y-2">
-                            {MY_ALERTS.map(alert => (
-                                <div
-                                    key={alert.id}
-                                    className={`p-3 rounded-xl border ${alert.critical ? 'bg-red-500/10 border-red-500/30 animate-pulse' : 'bg-slate-800/30 border-slate-700'
-                                        }`}
-                                >
-                                    <p className={`text-xs font-bold ${alert.critical ? 'text-red-400' : 'text-slate-300'}`}>
-                                        {alert.title}
-                                    </p>
-                                    <p className="text-[10px] text-slate-500 mt-1">{alert.date}</p>
+                            {[
+                                { trainer: 'Marie KABONGO', session: 'Induction Générale', date: '2026-01-03' },
+                                { trainer: 'Patrick KASONGO', session: 'Travail en Hauteur', date: '2026-01-02' },
+                                { trainer: 'Sophie LUNDA', session: 'Lutte Incendie', date: '2026-01-01' },
+                            ].map((item, idx) => (
+                                <div key={idx} className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-between">
+                                    <div>
+                                        <p className="text-sm font-bold text-white">{item.session}</p>
+                                        <p className="text-[10px] text-slate-500">{item.trainer} • {item.date}</p>
+                                    </div>
+                                    <button className="px-3 py-1.5 bg-emerald-500 text-white rounded-lg text-xs font-bold hover:bg-emerald-400 transition">
+                                        Valider
+                                    </button>
                                 </div>
                             ))}
                         </div>
                     </div>
-
-                    {/* WEEKLY MANUALS SHORTCUT */}
-                    <div className="bg-slate-900/50 backdrop-blur rounded-3xl p-6 border border-slate-800">
-                        <div className="flex items-center gap-3 mb-4">
-                            <div className="w-10 h-10 bg-emerald-500/20 rounded-xl flex items-center justify-center">
-                                <BookOpen className="text-emerald-400" size={20} />
-                            </div>
-                            <div>
-                                <h3 className="font-black text-slate-50">Manuels de la Semaine</h3>
-                                <p className="text-xs text-slate-500">SOP/WI pour mes formations</p>
-                            </div>
-                        </div>
-
-                        <div className="space-y-2">
-                            {WEEKLY_MANUALS.map(manual => (
-                                <Link
-                                    key={manual.id}
-                                    href="/learning-library"
-                                    className="flex items-center gap-3 p-3 bg-slate-800/30 rounded-xl border border-slate-700 hover:border-cyan-500/50 transition group"
-                                >
-                                    <FileText className="text-slate-500 group-hover:text-cyan-400 transition" size={16} />
-                                    <div className="flex-1 min-w-0">
-                                        <p className="text-xs font-bold text-slate-300 truncate">{manual.title}</p>
-                                        <p className="text-[10px] text-slate-500">{manual.course}</p>
-                                    </div>
-                                    <ExternalLink size={12} className="text-slate-600 group-hover:text-cyan-400" />
-                                </Link>
-                            ))}
-                        </div>
-                    </div>
-
                 </div>
-            </div>
+            )}
         </div>
     );
 }

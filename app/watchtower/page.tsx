@@ -13,14 +13,16 @@ import {
 // Super Admin Email
 const SUPER_ADMIN_EMAIL = 'dank@opticampustech.com';
 
-// Pricing Constants (Annual)
+// Pricing Constants (Annual Payments)
 const PRICING = {
-    ADMIN_CLIENT: { monthly: 70, annual: 840 },      // $70 x 12
-    MANAGER: { monthly: 50, annual: 600 },           // $50 x 12
-    HSE_TRAINER: { monthly: 20, annual: 240 },       // $20 x 12
+    ADMIN_CLIENT: { monthly: 70, annual: 840 },      // $70/mois × 12 = $840/an
+    MANAGER: { monthly: 50, annual: 600 },           // $50/mois × 12 = $600/an
+    HSE_TRAINER: { monthly: 20, annual: 240 },       // $20/mois × 12 = $240/an
+    DATA_CLERK: { monthly: 10, annual: 120 },        // $10/mois × 12 = $120/an (NOUVEAU)
     TRAINING_FEE_PER_PERSON: 250,                    // Frais de formation initiale
     INSTALLATION_WARRANTY: 10000,                     // Garantie d'installation
-    CAPITAL_HUMAIN_RATE: 0.20                        // $0.20/agent/mois
+    AGENT_RATE_MONTHLY: 0.20,                        // $0.20/agent/mois
+    AGENT_RATE_ANNUAL: 2.40                          // $0.20 × 12 = $2.40/agent/an
 };
 
 // Mock Data - Clients (Sociétés) avec données financières
@@ -40,7 +42,7 @@ const INITIAL_CLIENTS = [
             { id: 'a1', name: 'Sophie HR', email: 'sophie.hr@mmg.com', role: 'CLIENT_ADMIN' }
         ],
         // Financial Data
-        usersByRole: { admin: 2, manager: 8, hseTrainer: 15 },
+        usersByRole: { admin: 2, manager: 8, hseTrainer: 15, dataClerk: 5 },
         warrantyStatus: 'collected',  // 'collected' | 'pending'
         warrantyAmount: 10000,
         initialTrainingPersons: 25
@@ -57,7 +59,7 @@ const INITIAL_CLIENTS = [
         joinedDate: '2025-01-10',
         allowedDomains: ['eps.cd'],
         admins: [],
-        usersByRole: { admin: 1, manager: 3, hseTrainer: 5 },
+        usersByRole: { admin: 1, manager: 3, hseTrainer: 5, dataClerk: 2 },
         warrantyStatus: 'pending',
         warrantyAmount: 10000,
         initialTrainingPersons: 9
@@ -74,7 +76,7 @@ const INITIAL_CLIENTS = [
         joinedDate: '2025-08-22',
         allowedDomains: ['nbmining.com'],
         admins: [],
-        usersByRole: { admin: 1, manager: 2, hseTrainer: 3 },
+        usersByRole: { admin: 1, manager: 2, hseTrainer: 3, dataClerk: 1 },
         warrantyStatus: 'pending',
         warrantyAmount: 10000,
         initialTrainingPersons: 6
@@ -93,7 +95,7 @@ const INITIAL_CLIENTS = [
         admins: [
             { id: 'a2', name: 'Jean Training', email: 'training@kamoa.cd', role: 'CLIENT_ADMIN' }
         ],
-        usersByRole: { admin: 3, manager: 12, hseTrainer: 25 },
+        usersByRole: { admin: 3, manager: 12, hseTrainer: 25, dataClerk: 8 },
         warrantyStatus: 'collected',
         warrantyAmount: 10000,
         initialTrainingPersons: 40
@@ -110,7 +112,7 @@ const INITIAL_CLIENTS = [
         joinedDate: '2024-11-05',
         allowedDomains: ['tfm.cd'],
         admins: [],
-        usersByRole: { admin: 2, manager: 5, hseTrainer: 8 },
+        usersByRole: { admin: 2, manager: 5, hseTrainer: 8, dataClerk: 3 },
         warrantyStatus: 'collected',
         warrantyAmount: 10000,
         initialTrainingPersons: 15
@@ -136,20 +138,34 @@ const sendVIPInvitationEmail = async (params: {
 };
 
 // Calculate ACV (Annual Contract Value) for a client
+// Includes: Admin + Manager + HSE/Trainer + DataClerk licenses + Training fees + Agent fees
 const calculateACV = (client: any) => {
-    const { usersByRole, initialTrainingPersons } = client;
+    const { usersByRole, initialTrainingPersons, agentsUsed } = client;
 
-    const adminLicenses = (usersByRole?.admin || 0) * PRICING.ADMIN_CLIENT.annual;
-    const managerLicenses = (usersByRole?.manager || 0) * PRICING.MANAGER.annual;
-    const hseTrainerLicenses = (usersByRole?.hseTrainer || 0) * PRICING.HSE_TRAINER.annual;
-    const trainingFees = (initialTrainingPersons || 0) * PRICING.TRAINING_FEE_PER_PERSON;
+    // License fees (annual)
+    const adminLicenses = (usersByRole?.admin || 0) * PRICING.ADMIN_CLIENT.annual;           // $840/an
+    const managerLicenses = (usersByRole?.manager || 0) * PRICING.MANAGER.annual;            // $600/an
+    const hseTrainerLicenses = (usersByRole?.hseTrainer || 0) * PRICING.HSE_TRAINER.annual;  // $240/an
+    const dataClerkLicenses = (usersByRole?.dataClerk || 0) * PRICING.DATA_CLERK.annual;     // $120/an (10$/mois)
+
+    // Training fees (one-time but counted in ACV)
+    const trainingFees = (initialTrainingPersons || 0) * PRICING.TRAINING_FEE_PER_PERSON;    // $250/pers
+
+    // Agent fees (annual: $0.20/mois × 12 = $2.40/an per agent)
+    const agentFees = (agentsUsed || 0) * PRICING.AGENT_RATE_ANNUAL;                         // $2.40/agent/an
+
+    const totalLicenses = adminLicenses + managerLicenses + hseTrainerLicenses + dataClerkLicenses;
+    const total = totalLicenses + trainingFees + agentFees;
 
     return {
         adminLicenses,
         managerLicenses,
         hseTrainerLicenses,
+        dataClerkLicenses,
         trainingFees,
-        total: adminLicenses + managerLicenses + hseTrainerLicenses + trainingFees
+        agentFees,
+        totalLicenses,
+        total
     };
 };
 
@@ -256,7 +272,7 @@ export default function WatchtowerPage() {
             joinedDate: new Date().toISOString().split('T')[0],
             allowedDomains: newClient.allowedDomains.split(',').map(d => d.trim()),
             admins: [],
-            usersByRole: { admin: 1, manager: 0, hseTrainer: 0 },
+            usersByRole: { admin: 1, manager: 0, hseTrainer: 0, dataClerk: 0 },
             warrantyStatus: 'pending' as 'pending' | 'collected',
             warrantyAmount: 10000,
             initialTrainingPersons: 0
@@ -388,8 +404,10 @@ export default function WatchtowerPage() {
     const upcomingRenewals = clients.filter(c => getRenewalStatus(c.joinedDate).isUpcoming).length;
 
     // FIXED vs VARIABLE Revenue
-    const totalFixedRevenue = totalACV; // Licences annuelles encaissées
-    const totalVariableQuarterly = totalAgents * PRICING.CAPITAL_HUMAIN_RATE * 3; // $0.20/agent/mois × 3 mois
+    const totalLicenses = clients.reduce((sum, c) => sum + calculateACV(c).totalLicenses, 0);
+    const totalAgentFees = totalAgents * PRICING.AGENT_RATE_ANNUAL; // $2.40/agent/an
+    const totalDataClerkFees = clients.reduce((sum, c) => sum + (c.usersByRole?.dataClerk || 0), 0) * PRICING.DATA_CLERK.annual;
+    const totalVariableQuarterly = totalAgents * PRICING.AGENT_RATE_MONTHLY * 3; // $0.20/agent/mois × 3 mois
     const warrantyCollected = clients.filter(c => c.warrantyStatus === 'collected').length * PRICING.INSTALLATION_WARRANTY;
     const warrantyPending = pendingWarranties * PRICING.INSTALLATION_WARRANTY;
 
@@ -518,7 +536,7 @@ export default function WatchtowerPage() {
                         </div>
                         <div className="flex justify-between items-center">
                             <span className="text-sm font-bold text-slate-600">Taux mensuel</span>
-                            <span className="text-sm font-bold text-slate-500">${PRICING.CAPITAL_HUMAIN_RATE}/agent</span>
+                            <span className="text-sm font-bold text-slate-500">${PRICING.AGENT_RATE_MONTHLY}/agent</span>
                         </div>
                         <hr className="border-slate-100" />
                         <div className="bg-blue-50 rounded-xl p-4">
@@ -644,6 +662,10 @@ export default function WatchtowerPage() {
                                                         <span className="text-[9px] font-black text-green-600 bg-green-50 px-2 py-0.5 rounded">HSE</span>
                                                         <span className="text-xs font-bold text-slate-600">{client.usersByRole?.hseTrainer || 0} × $240</span>
                                                     </div>
+                                                    <div className="flex items-center gap-2">
+                                                        <span className="text-[9px] font-black text-purple-600 bg-purple-50 px-2 py-0.5 rounded">DATA</span>
+                                                        <span className="text-xs font-bold text-slate-600">{client.usersByRole?.dataClerk || 0} × $120</span>
+                                                    </div>
                                                 </div>
                                             </td>
                                             <td className="px-6 py-5">
@@ -659,8 +681,8 @@ export default function WatchtowerPage() {
                                             </td>
                                             <td className="px-6 py-5">
                                                 <div className="bg-blue-50 rounded-xl p-3">
-                                                    <p className="text-lg font-black text-blue-700">${(client.agentsUsed * PRICING.CAPITAL_HUMAIN_RATE * 3).toLocaleString()}</p>
-                                                    <p className="text-[10px] text-slate-500">{client.agentsUsed} × $0.60</p>
+                                                    <p className="text-lg font-black text-blue-700">${(client.agentsUsed * PRICING.AGENT_RATE_MONTHLY * 3).toFixed(2)}</p>
+                                                    <p className="text-[10px] text-slate-500">{client.agentsUsed} × $0.20 × 3</p>
                                                 </div>
                                             </td>
                                             <td className="px-6 py-5">
@@ -728,8 +750,8 @@ export default function WatchtowerPage() {
                                         {/* Financial Details Row */}
                                         {showFinancialDetails === client.id && (
                                             <tr className="bg-slate-50">
-                                                <td colSpan={6} className="px-6 py-4">
-                                                    <div className="grid grid-cols-5 gap-4">
+                                                <td colSpan={7} className="px-6 py-4">
+                                                    <div className="grid grid-cols-7 gap-3">
                                                         <div className="bg-white rounded-xl p-4 border border-slate-200">
                                                             <p className="text-[10px] font-black text-slate-400 uppercase mb-1">Admin Client</p>
                                                             <p className="text-lg font-black text-amber-600">${acv.adminLicenses.toLocaleString()}</p>
@@ -745,10 +767,20 @@ export default function WatchtowerPage() {
                                                             <p className="text-lg font-black text-green-600">${acv.hseTrainerLicenses.toLocaleString()}</p>
                                                             <p className="text-[10px] text-slate-400">{client.usersByRole?.hseTrainer || 0} × $240/an</p>
                                                         </div>
+                                                        <div className="bg-white rounded-xl p-4 border border-purple-200">
+                                                            <p className="text-[10px] font-black text-purple-500 uppercase mb-1">DataClerk</p>
+                                                            <p className="text-lg font-black text-purple-600">${acv.dataClerkLicenses.toLocaleString()}</p>
+                                                            <p className="text-[10px] text-slate-400">{client.usersByRole?.dataClerk || 0} × $120/an</p>
+                                                        </div>
                                                         <div className="bg-white rounded-xl p-4 border border-slate-200">
-                                                            <p className="text-[10px] font-black text-slate-400 uppercase mb-1">Formation Initiale</p>
-                                                            <p className="text-lg font-black text-purple-600">${acv.trainingFees.toLocaleString()}</p>
-                                                            <p className="text-[10px] text-slate-400">{client.initialTrainingPersons || 0} × $250/pers</p>
+                                                            <p className="text-[10px] font-black text-slate-400 uppercase mb-1">Formation Init.</p>
+                                                            <p className="text-lg font-black text-indigo-600">${acv.trainingFees.toLocaleString()}</p>
+                                                            <p className="text-[10px] text-slate-400">{client.initialTrainingPersons || 0} × $250</p>
+                                                        </div>
+                                                        <div className="bg-white rounded-xl p-4 border border-cyan-200">
+                                                            <p className="text-[10px] font-black text-cyan-500 uppercase mb-1">Agents (Annuel)</p>
+                                                            <p className="text-lg font-black text-cyan-600">${acv.agentFees.toFixed(2)}</p>
+                                                            <p className="text-[10px] text-slate-400">{client.agentsUsed} × $2.40/an</p>
                                                         </div>
                                                         <div className="bg-gradient-to-br from-slate-800 to-slate-900 rounded-xl p-4 text-white">
                                                             <p className="text-[10px] font-black uppercase mb-1 text-white/70">Total ACV</p>
@@ -825,8 +857,8 @@ export default function WatchtowerPage() {
                                         </td>
                                         <td className="px-6 py-4">
                                             <span className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-lg text-[10px] font-black uppercase ${txn.method === 'stripe'
-                                                    ? 'bg-indigo-100 text-indigo-700'
-                                                    : 'bg-blue-100 text-blue-700'
+                                                ? 'bg-indigo-100 text-indigo-700'
+                                                : 'bg-blue-100 text-blue-700'
                                                 }`}>
                                                 {txn.method === 'stripe' ? (
                                                     <>
@@ -845,10 +877,10 @@ export default function WatchtowerPage() {
                                         </td>
                                         <td className="px-6 py-4">
                                             <span className={`inline-flex items-center gap-2 px-3 py-2 rounded-xl text-[10px] font-black uppercase ${txn.status === 'success'
-                                                    ? 'bg-green-100 text-green-700'
-                                                    : txn.status === 'pending'
-                                                        ? 'bg-yellow-100 text-yellow-700'
-                                                        : 'bg-red-100 text-red-700'
+                                                ? 'bg-green-100 text-green-700'
+                                                : txn.status === 'pending'
+                                                    ? 'bg-yellow-100 text-yellow-700'
+                                                    : 'bg-red-100 text-red-700'
                                                 }`}>
                                                 {txn.status === 'success' && <><CheckCircle size={14} /> Réussi via {txn.method === 'stripe' ? 'Stripe' : 'PayPal'}</>}
                                                 {txn.status === 'pending' && <><AlertCircle size={14} /> En attente {txn.method === 'stripe' ? 'Stripe' : 'PayPal'}</>}

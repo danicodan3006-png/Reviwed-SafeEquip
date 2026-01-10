@@ -1,12 +1,13 @@
 "use client";
 
-import React, { useState, useMemo, useEffect, useRef } from 'react';
+import React, { useState, useMemo, useEffect, useRef, useTransition } from 'react';
 import {
     Database, Building2, Users, BookOpen, GraduationCap, Settings2, Plane,
     Plus, Search, Edit, Trash2, CheckCircle, X, Shield, Sun, Moon,
     Briefcase, Clock, DollarSign, TrendingUp, AlertCircle, ChevronDown,
-    ChevronRight, Grip, Activity, Link2, RefreshCw, Zap, PieChart, Save
+    ChevronRight, Grip, Activity, Link2, RefreshCw, Zap, PieChart, Save, Loader2
 } from 'lucide-react';
+import { getCompanies, getAgents, getTrainers, getTrainingModules, getHRStats, createAgent, deleteAgent } from '@/lib/actions/hr';
 
 // ═══════════════════════════════════════════════════════════════════════
 // TRANSLATIONS
@@ -15,7 +16,7 @@ const TRANSLATIONS = {
     FR: {
         title: 'Ressources Humaines',
         subtitle: 'Centre de Contrôle RH Unifié',
-        tabs: { org: 'Organisation', orgchart: 'Organigramme', people: 'Capital Humain', catalog: 'Catalogue', resources: 'Ressources', policy: 'Policy Engine', flight: 'Plan de Vol', admin: 'Admin & Accès' },
+        tabs: { org: 'Organisation', orgchart: 'Organigramme', people: 'Capital Humain', catalog: 'Catalogue', resources: 'Ressources', policy: 'Policy Engine', flight: 'Plan de Vol', admin: 'Admin & Accès', library: 'Librairie', archive: 'Archives' },
         totalBudget: 'Budget Formation Global',
         entities: 'Entités',
         employees: 'Effectifs',
@@ -37,7 +38,7 @@ const TRANSLATIONS = {
     EN: {
         title: 'Human Resources',
         subtitle: 'Unified HR Control Center',
-        tabs: { org: 'Organisation', orgchart: 'Org Chart', people: 'Human Capital', catalog: 'Catalog', resources: 'Resources', policy: 'Policy Engine', flight: 'Flight Plan', admin: 'Admin & Access' },
+        tabs: { org: 'Organisation', orgchart: 'Org Chart', people: 'Human Capital', catalog: 'Catalog', resources: 'Resources', policy: 'Policy Engine', flight: 'Flight Plan', admin: 'Admin & Access', library: 'Library', archive: 'Archives' },
         totalBudget: 'Global Training Budget',
         entities: 'Entities',
         employees: 'Workforce',
@@ -59,7 +60,7 @@ const TRANSLATIONS = {
     CN: {
         title: '人力资源',
         subtitle: '统一人力资源中心',
-        tabs: { org: '组织', orgchart: '组织结构图', people: '人力资本', catalog: '目录', resources: '资源', policy: '策略引擎', flight: '飞行计划', admin: '管理与访问' },
+        tabs: { org: '组织', orgchart: '组织结构图', people: '人力资本', catalog: '目录', resources: '资源', policy: '策略引擎', flight: '飞行计划', admin: '管理与访问', library: '图书馆', archive: '档案' },
         totalBudget: '全球培训预算',
         entities: '实体',
         employees: '员工',
@@ -84,7 +85,7 @@ const TRANSLATIONS = {
 // TYPES & DATA
 // ═══════════════════════════════════════════════════════════════════════
 type EntityType = 'INTERNAL' | 'CONTRACTOR';
-type TabId = 'ORG' | 'ORGCHART' | 'PEOPLE' | 'CATALOG' | 'RESOURCES' | 'POLICY' | 'FLIGHT' | 'ADMIN';
+type TabId = 'ORG' | 'ORGCHART' | 'PEOPLE' | 'CATALOG' | 'RESOURCES' | 'POLICY' | 'FLIGHT' | 'ADMIN' | 'LIBRARY' | 'ARCHIVE';
 
 interface Company { id: string; name: string; type: EntityType; email?: string; parentDeptId?: string; budget: number; }
 interface Department { id: string; name: string; companyId: string; manager: string; budget: number; }
@@ -92,43 +93,12 @@ interface Person { id: string; matricule: string; firstName: string; lastName: s
 interface Module { id: string; code: string; title: string; category: string; durationHours: number; validityMonths: number; costPerSession: number; }
 interface Trainer { id: string; name: string; type: 'INTERNAL' | 'EXTERNAL'; specialty: string; }
 
-const INITIAL_COMPANIES: Company[] = [
-    { id: 'c1', name: 'MMG Kinsevere', type: 'INTERNAL', email: 'hr@mmg.com', budget: 200000 },
-    { id: 'c2', name: 'EPS', type: 'CONTRACTOR', email: 'ops@eps.com', parentDeptId: 'd2', budget: 50000 },
-    { id: 'c3', name: 'NB Mining', type: 'CONTRACTOR', email: 'info@nbm.com', parentDeptId: 'd3', budget: 35000 },
-    { id: 'c4', name: 'Kamoa Copper', type: 'CONTRACTOR', email: 'train@kc.com', parentDeptId: 'd2', budget: 25000 },
-];
-
+// Data is now loaded from database via Server Actions
 const INITIAL_DEPTS: Department[] = [
     { id: 'd1', name: 'Process Operations', companyId: 'c1', manager: 'J. Kabongo', budget: 80000 },
     { id: 'd2', name: 'Maintenance', companyId: 'c1', manager: 'P. Lunda', budget: 60000 },
     { id: 'd3', name: 'HSE', companyId: 'c1', manager: 'M. Tshibangu', budget: 40000 },
     { id: 'd4', name: 'Engineering', companyId: 'c1', manager: 'D. Mukendi', budget: 20000 },
-];
-
-const INITIAL_PEOPLE: Person[] = [
-    { id: 'p1', matricule: 'MMG-001', firstName: 'Jean', lastName: 'Kabongo', roleId: 'r1', deptId: 'd1', companyId: 'c1', status: 'ACTIVE' },
-    { id: 'p2', matricule: 'MMG-002', firstName: 'Sarah', lastName: 'Mwamba', roleId: 'r2', deptId: 'd1', companyId: 'c1', status: 'ACTIVE' },
-    { id: 'p3', matricule: 'MMG-003', firstName: 'Patrick', lastName: 'Lunda', roleId: 'r3', deptId: 'd2', companyId: 'c1', status: 'ACTIVE' },
-    { id: 'p4', matricule: 'EPS-101', firstName: 'Eric', lastName: 'Ngoy', roleId: 'r4', deptId: 'd2', companyId: 'c2', status: 'ACTIVE' },
-    { id: 'p5', matricule: 'EPS-102', firstName: 'Alice', lastName: 'Kasongo', roleId: 'r4', deptId: 'd2', companyId: 'c2', status: 'ACTIVE' },
-    { id: 'p6', matricule: 'NBM-201', firstName: 'Pierre', lastName: 'Mutombo', roleId: 'r5', deptId: 'd3', companyId: 'c3', status: 'ACTIVE' },
-    { id: 'p7', matricule: 'KC-301', firstName: 'Joseph', lastName: 'Nkulu', roleId: 'r6', deptId: 'd2', companyId: 'c4', status: 'ACTIVE' },
-];
-
-const INITIAL_MODULES: Module[] = [
-    { id: 'm1', code: 'IND-001', title: 'General Site Induction', category: 'HSE', durationHours: 8, validityMonths: 12, costPerSession: 50 },
-    { id: 'm2', code: 'HSE-FAT', title: 'Fatigue Management', category: 'HSE', durationHours: 2, validityMonths: 12, costPerSession: 20 },
-    { id: 'm3', code: 'HR-WAH', title: 'Working at Height', category: 'HIGH_RISK', durationHours: 8, validityMonths: 24, costPerSession: 150 },
-    { id: 'm4', code: 'HR-CSE', title: 'Confined Space Entry', category: 'HIGH_RISK', durationHours: 8, validityMonths: 24, costPerSession: 150 },
-    { id: 'm5', code: 'PROC-FAM', title: 'FAM Reactors', category: 'PROCESS', durationHours: 40, validityMonths: 36, costPerSession: 500 },
-    { id: 'm6', code: 'EQ-FL', title: 'Forklift Operation', category: 'EQUIP', durationHours: 8, validityMonths: 24, costPerSession: 150 },
-];
-
-const INITIAL_TRAINERS: Trainer[] = [
-    { id: 't1', name: 'Patrick Mukendi', type: 'INTERNAL', specialty: 'HSE & Induction' },
-    { id: 't2', name: 'Bureau Veritas', type: 'EXTERNAL', specialty: 'Rigging & Lifting' },
-    { id: 't3', name: 'Marie Tshibangu', type: 'INTERNAL', specialty: 'Process Technical' },
 ];
 
 const CATEGORY_COLORS: Record<string, { bg: string; text: string }> = {
@@ -147,6 +117,8 @@ const TAB_CONFIG: { id: TabId; icon: any }[] = [
     { id: 'POLICY', icon: Settings2 },
     { id: 'FLIGHT', icon: Plane },
     { id: 'ADMIN', icon: Shield },
+    { id: 'LIBRARY', icon: BookOpen },
+    { id: 'ARCHIVE', icon: Database },
 ];
 
 // ═══════════════════════════════════════════════════════════════════════
@@ -158,18 +130,46 @@ export default function MasterDataPage() {
     const [activeTab, setActiveTab] = useState<TabId>('ORG');
     const [searchTerm, setSearchTerm] = useState('');
     const [lastSync, setLastSync] = useState(new Date());
+    const [loading, setLoading] = useState(true);
+    const [isPending, startTransition] = useTransition();
 
-    // Data states
-    const [companies, setCompanies] = useState(INITIAL_COMPANIES);
+    // Data states - loaded from database
+    const [companies, setCompanies] = useState<any[]>([]);
     const [departments, setDepartments] = useState(INITIAL_DEPTS);
-    const [people, setPeople] = useState(INITIAL_PEOPLE);
-    const [modules, setModules] = useState(INITIAL_MODULES);
-    const [trainers, setTrainers] = useState(INITIAL_TRAINERS);
+    const [people, setPeople] = useState<any[]>([]);
+    const [modules, setModules] = useState<any[]>([]);
+    const [trainers, setTrainers] = useState<any[]>([]);
+    const [stats, setStats] = useState<any>(null);
 
     // Modal state
     const [isModalOpen, setIsModalOpen] = useState(false);
     const [editingType, setEditingType] = useState<string | null>(null);
     const [currentItem, setCurrentItem] = useState<any>(null);
+
+    // Load data from database
+    useEffect(() => {
+        async function loadData() {
+            try {
+                const [companiesData, agentsData, trainersData, modulesData, statsData] = await Promise.all([
+                    getCompanies(),
+                    getAgents(),
+                    getTrainers(),
+                    getTrainingModules(),
+                    getHRStats(),
+                ]);
+                setCompanies(companiesData.map((c: any) => ({ ...c, budget: 50000, type: c.type })));
+                setPeople(agentsData.map((a: any) => ({ ...a, deptId: 'd1', roleId: 'r1', status: a.status })));
+                setTrainers(trainersData.map((t: any) => ({ ...t, name: `${t.firstName} ${t.lastName}`, type: t.type === 'INTERNE' ? 'INTERNAL' : 'EXTERNAL', specialty: t.specializations?.join(', ') || t.certification })));
+                setModules(modulesData.map((m: any) => ({ ...m, costPerSession: m.costPerSession || 100 })));
+                setStats(statsData);
+            } catch (error) {
+                console.error('Error loading HR data:', error);
+            } finally {
+                setLoading(false);
+            }
+        }
+        loadData();
+    }, []);
 
     // Load settings
     useEffect(() => {
@@ -720,6 +720,62 @@ export default function MasterDataPage() {
                                 <a href="/policy-engine" className="mt-3 px-3 py-1.5 bg-green-600 text-white rounded-xl text-[9px] font-black inline-flex items-center gap-1">
                                     <Settings2 size={10} /> Configurer
                                 </a>
+                            </div>
+                        </div>
+                    </div>
+                )}
+
+                {/* ═══ TAB: LIBRAIRIE ═══ */}
+                {activeTab === 'LIBRARY' && (
+                    <div className={`rounded-3xl border p-4 ${card}`}>
+                        <div className="flex items-center justify-between mb-4">
+                            <h2 className="font-black text-sm flex items-center gap-2">
+                                <BookOpen size={16} className="text-blue-400" />
+                                {t.tabs.library}
+                            </h2>
+                        </div>
+                        <div className="grid grid-cols-3 gap-4">
+                            <div className={`rounded-2xl border p-4 ${theme === 'dark' ? 'bg-gradient-to-br from-blue-500/10 to-indigo-500/5 border-blue-500/30' : 'bg-blue-50 border-blue-200'}`}>
+                                <BookOpen size={24} className="text-blue-400 mb-2" />
+                                <h3 className="font-bold text-sm">Manuels de Formation</h3>
+                                <p className={`text-[10px] ${muted} mt-1`}>Supports de cours, SOPs, procédures</p>
+                                <p className="text-2xl font-black text-blue-400 mt-2">24</p>
+                            </div>
+                            <div className={`rounded-2xl border p-4 ${theme === 'dark' ? 'bg-gradient-to-br from-purple-500/10 to-pink-500/5 border-purple-500/30' : 'bg-purple-50 border-purple-200'}`}>
+                                <Activity size={24} className="text-purple-400 mb-2" />
+                                <h3 className="font-bold text-sm">Vidéos</h3>
+                                <p className={`text-[10px] ${muted} mt-1`}>Démonstrations, tutoriels</p>
+                                <p className="text-2xl font-black text-purple-400 mt-2">12</p>
+                            </div>
+                            <div className={`rounded-2xl border p-4 ${theme === 'dark' ? 'bg-gradient-to-br from-green-500/10 to-emerald-500/5 border-green-500/30' : 'bg-green-50 border-green-200'}`}>
+                                <CheckCircle size={24} className="text-green-400 mb-2" />
+                                <h3 className="font-bold text-sm">Examens</h3>
+                                <p className={`text-[10px] ${muted} mt-1`}>QCM, évaluations pratiques</p>
+                                <p className="text-2xl font-black text-green-400 mt-2">18</p>
+                            </div>
+                        </div>
+                    </div>
+                )}
+
+                {/* ═══ TAB: ARCHIVES ═══ */}
+                {activeTab === 'ARCHIVE' && (
+                    <div className={`rounded-3xl border p-4 ${card}`}>
+                        <div className="flex items-center justify-between mb-4">
+                            <h2 className="font-black text-sm flex items-center gap-2">
+                                <Database size={16} className="text-amber-400" />
+                                {t.tabs.archive}
+                            </h2>
+                        </div>
+                        <div className="grid grid-cols-2 gap-4">
+                            <div className={`rounded-2xl border p-4 ${theme === 'dark' ? 'bg-gradient-to-br from-amber-500/10 to-orange-500/5 border-amber-500/30' : 'bg-amber-50 border-amber-200'}`}>
+                                <h3 className="font-bold text-sm">Historique Formations</h3>
+                                <p className={`text-[10px] ${muted} mt-1`}>Sessions passées, certificats expirés</p>
+                                <p className="text-2xl font-black text-amber-400 mt-2">1,247 <span className="text-xs font-normal">entrées</span></p>
+                            </div>
+                            <div className={`rounded-2xl border p-4 ${theme === 'dark' ? 'bg-gradient-to-br from-slate-500/10 to-slate-500/5 border-slate-500/30' : 'bg-slate-50 border-slate-200'}`}>
+                                <h3 className="font-bold text-sm">Anciens Employés</h3>
+                                <p className={`text-[10px] ${muted} mt-1`}>Départs, transferts, archives RH</p>
+                                <p className="text-2xl font-black text-slate-400 mt-2">89 <span className="text-xs font-normal">profils</span></p>
                             </div>
                         </div>
                     </div>

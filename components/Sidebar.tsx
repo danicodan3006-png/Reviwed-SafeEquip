@@ -6,7 +6,6 @@ import { useState } from 'react';
 import {
     LayoutDashboard,
     Calendar,
-    FileText,
     ClipboardCheck,
     Database,
     IdCard,
@@ -15,7 +14,6 @@ import {
     GraduationCap,
     UserCheck,
     Users,
-    Eye,
     AlertTriangle,
     BookOpen,
     Settings,
@@ -29,8 +27,11 @@ import {
     PieChart,
     Loader2,
     KeyRound,
-    Building2
+    Bell,
+    Crown,
+    Zap
 } from 'lucide-react';
+import { useAlerts } from '@/lib/useAlerts';
 
 // Section definitions avec leurs éléments
 const sidebarSections = [
@@ -57,7 +58,6 @@ const sidebarSections = [
             { icon: GraduationCap, label: 'Formations', href: '/formations' },
             { icon: UserCheck, label: 'Mon Espace', href: '/formateur' },
             { icon: Users, label: 'Trainer Dashboard', href: '/trainer-dashboard' },
-            { icon: Eye, label: 'Supervision Formateur', href: '/supervision-formateur' },
             { icon: ClipboardCheck, label: 'Registre (Attendance)', href: '/attendance' },
             { icon: BookOpen, label: 'Librairie', href: '/learning-library' },
         ]
@@ -67,7 +67,6 @@ const sidebarSections = [
         items: [
             { icon: ShieldCheck, label: 'Dashboard HSE', href: '/hse/dashboard' },
             { icon: Shield, label: 'HSE Officer', href: '/hse-officer' },
-            { icon: Eye, label: 'HSE Supervision', href: '/hse-supervision' },
             { icon: AlertTriangle, label: 'Incidents', href: '/hse/incidents' },
             { icon: Database, label: 'HSE Data', href: '/hse/data' },
         ]
@@ -87,20 +86,14 @@ const sidebarSections = [
             { icon: Settings, label: 'Settings', href: '/settings' },
         ]
     },
-    {
-        title: 'Administration',
-        items: [
-            { icon: Briefcase, label: 'Watchtower', href: '/watchtower' },
-            { icon: Loader2, label: 'AssetForce', href: '/watchtower/assetforce' },
-            { icon: FileText, label: 'Handover', href: '/watchtower/handover' },
-        ]
-    },
 ];
 
 export default function Sidebar() {
     const pathname = usePathname();
+    const { summary } = useAlerts();
+
     const [expandedSections, setExpandedSections] = useState<string[]>(
-        sidebarSections.map(s => s.title) // Toutes ouvertes par défaut
+        sidebarSections.map(s => s.title)
     );
 
     const toggleSection = (title: string) => {
@@ -115,14 +108,58 @@ export default function Sidebar() {
 
     return (
         <aside className="w-64 bg-slate-900 text-white min-h-screen p-4 flex flex-col fixed left-0 top-0 h-full z-10 overflow-y-auto">
+            {/* HEADER */}
             <div className="mb-6 px-2">
-                <h1
-                    className="text-xl font-bold text-blue-400 cursor-default select-none"
-                    data-zeus-portal
-                >
+                <h1 className="text-xl font-bold text-blue-400">
                     SafeEquip Demo
                 </h1>
                 <p className="text-xs text-slate-500 mt-1">Cockpit de Gestion</p>
+            </div>
+
+            {/* 👑 OLYMPE - SUPER ADMIN ACCESS */}
+            <div className="mb-4 px-2">
+                <Link
+                    href="/watchtower"
+                    className={`flex items-center gap-3 p-3 rounded-xl border transition-all ${isActive('/watchtower')
+                            ? 'bg-gradient-to-r from-amber-600 to-amber-500 border-amber-400 text-white shadow-lg shadow-amber-600/30'
+                            : 'bg-gradient-to-r from-amber-900/40 to-amber-800/30 border-amber-700/50 text-amber-400 hover:border-amber-500/50 hover:shadow-lg hover:shadow-amber-900/30'
+                        }`}
+                >
+                    <div className={`w-10 h-10 rounded-lg flex items-center justify-center ${isActive('/watchtower') ? 'bg-amber-400/30' : 'bg-amber-500/20'
+                        }`}>
+                        <Crown className="text-amber-300" size={20} />
+                    </div>
+                    <div className="flex-1">
+                        <span className="font-bold text-sm">Olympe</span>
+                        <p className="text-[10px] opacity-70">Super Admin Portal</p>
+                    </div>
+                    <Zap size={14} className="text-amber-300" />
+                </Link>
+            </div>
+
+            {/* ALERTS QUICK ACCESS */}
+            <div className="mb-4 px-2">
+                <Link
+                    href="/dashboard"
+                    className="flex items-center justify-between p-3 bg-slate-800/50 rounded-xl border border-slate-700/50 hover:border-amber-500/50 transition"
+                >
+                    <div className="flex items-center gap-3">
+                        <div className="w-8 h-8 bg-amber-500/20 rounded-lg flex items-center justify-center">
+                            <Bell className="text-amber-400" size={16} />
+                        </div>
+                        <span className="text-sm font-medium text-slate-300">Alertes</span>
+                    </div>
+                    {summary.total > 0 && (
+                        <span className={`px-2 py-0.5 rounded-full text-[10px] font-black ${summary.critical > 0
+                                ? 'bg-red-500 text-white animate-pulse'
+                                : summary.high > 0
+                                    ? 'bg-amber-500 text-black'
+                                    : 'bg-blue-500 text-white'
+                            }`}>
+                            {summary.total}
+                        </span>
+                    )}
+                </Link>
             </div>
 
             <nav className="space-y-1 flex-1">
@@ -153,6 +190,7 @@ export default function Sidebar() {
                                 <div className="mt-1 space-y-0.5 ml-2">
                                     {section.items.map((item) => {
                                         const active = isActive(item.href);
+                                        const ItemIcon = item.icon;
                                         return (
                                             <Link
                                                 key={item.href}
@@ -162,7 +200,7 @@ export default function Sidebar() {
                                                     : 'text-slate-400 hover:bg-slate-800 hover:text-white'
                                                     }`}
                                             >
-                                                <item.icon size={18} />
+                                                <ItemIcon size={18} />
                                                 <span className="text-sm font-medium">{item.label}</span>
                                             </Link>
                                         );
@@ -174,9 +212,23 @@ export default function Sidebar() {
                 })}
             </nav>
 
+            {/* ASSETFORCE QUICK LINK */}
+            <div className="border-t border-slate-800 pt-4 mt-4 px-2">
+                <Link
+                    href="/watchtower/assetforce"
+                    className={`flex items-center gap-3 p-2 rounded-lg transition ${isActive('/watchtower/assetforce')
+                            ? 'bg-purple-600 text-white'
+                            : 'text-slate-400 hover:bg-slate-800 hover:text-white'
+                        }`}
+                >
+                    <Loader2 size={16} />
+                    <span className="text-sm font-medium">AssetForce</span>
+                </Link>
+            </div>
+
             <div className="border-t border-slate-800 pt-4 mt-4">
                 <div className="text-xs text-slate-600 px-4 flex justify-between">
-                    <span>v1.3.0</span>
+                    <span>v1.4.0</span>
                     <span className="text-emerald-500">● Online</span>
                 </div>
             </div>

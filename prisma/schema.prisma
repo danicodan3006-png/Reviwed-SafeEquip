@@ -1,14 +1,272 @@
 // This is your Prisma schema file,
 // learn more about it in the docs: https://pris.ly/d/prisma-schema
 
-// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
-// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
-
 generator client {
-  provider = "prisma-client"
-  output   = "../lib/generated/prisma"
+  provider        = "prisma-client-js"
+  previewFeatures = ["driverAdapters"]
 }
 
 datasource db {
   provider = "postgresql"
+}
+
+// ═══════════════════════════════════════════════════════════════
+// STRUCTURE ORGANISATIONNELLE
+// ═══════════════════════════════════════════════════════════════
+
+model Department {
+  id        String    @id @default(cuid())
+  name      String
+  icon      String    // Nom de l'icône Lucide (ex: "HardHat")
+  color     String    // Couleur CSS (blue, amber, cyan, emerald)
+  sections  Section[]
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+}
+
+model Section {
+  id           String     @id @default(cuid())
+  name         String
+  department   Department @relation(fields: [departmentId], references: [id], onDelete: Cascade)
+  departmentId String
+  teams        Team[]
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+}
+
+model Team {
+  id           String       @id @default(cuid())
+  name         String
+  members      Int          @default(0)
+  section      Section      @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+  sectionId    String
+  kpis         TeamKPI[]
+  handovers    Handover[]
+  attendances  Attendance[]
+  agents       Agent[]      // Agents assignés à cette équipe
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+}
+
+// ═══════════════════════════════════════════════════════════════
+// SYSTÈME KPIs
+// ═══════════════════════════════════════════════════════════════
+
+model TeamKPI {
+  id          String   @id @default(cuid())
+  name        String
+  category    String   // PRODUCTION, CONSUMABLES, TASKS, SAFETY
+  unit        String   // tonnes, litres, heures, unités, mètres, m³, kg, %
+  targetValue Float
+  weight      Int      // Poids en % pour le score (somme = 100%)
+  description String?
+  isActive    Boolean  @default(true)
+  team        Team     @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  teamId      String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+// ═══════════════════════════════════════════════════════════════
+// SYSTÈME HANDOVER
+// ═══════════════════════════════════════════════════════════════
+
+model Handover {
+  id              String            @id @default(cuid())
+  team            Team              @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  teamId          String
+  shiftFrom       String            // "Shift A", "Shift B", "Shift C"
+  shiftTo         String
+  submittedBy     String            // Nom de l'utilisateur
+  status          String            @default("PENDING") // PENDING, VALIDATED, REJECTED, DISPUTED
+  financialImpact Float             @default(0)
+  notes           String?
+  entries         HandoverEntry[]
+  disputes        HandoverDispute[]
+  validatedBy     String?
+  validatedAt     DateTime?
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
+}
+
+model HandoverEntry {
+  id          String   @id @default(cuid())
+  handover    Handover @relation(fields: [handoverId], references: [id], onDelete: Cascade)
+  handoverId  String
+  kpiName     String
+  kpiUnit     String
+  targetValue Float
+  actualValue Float
+  createdAt   DateTime @default(now())
+}
+
+// ═══════════════════════════════════════════════════════════════
+// PORTAIL HR - MULTI-TENANT
+// ═══════════════════════════════════════════════════════════════
+
+model Company {
+  id            String            @id @default(cuid())
+  name          String
+  type          String            // INTERNAL, CONTRACTOR
+  domain        String?           // Email domain for matching
+  contactPerson String?
+  email         String?
+  agents        Agent[]
+  trainers      Trainer[]
+  sessions      TrainingSession[]
+  incidents     Incident[]
+  createdAt     DateTime          @default(now())
+  updatedAt     DateTime          @updatedAt
+}
+
+model Agent {
+  id         String     @id @default(cuid())
+  matricule  String     @unique
+  firstName  String
+  lastName   String
+  function   String
+  department String
+  gender     String     // M, F
+  status     String     @default("ACTIVE") // ACTIVE, INACTIVE, TERMINATED
+  hireDate   DateTime?
+  email      String?
+  phone      String?
+  company    Company    @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  companyId  String
+  team       Team?      @relation(fields: [teamId], references: [id])
+  teamId     String?
+  incidents  Incident[] @relation("ReportedBy")
+  createdAt  DateTime   @default(now())
+  updatedAt  DateTime   @updatedAt
+
+  @@index([matricule])
+  @@index([companyId])
+  @@index([teamId])
+}
+
+model Trainer {
+  id             String            @id @default(cuid())
+  matricule      String?
+  firstName      String
+  lastName       String
+  certification  String
+  type           String            // INTERNE, EXTERNE
+  organization   String
+  specializations String[]
+  status         String            @default("ACTIVE")
+  company        Company           @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  companyId      String
+  sessions       TrainingSession[]
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
+}
+
+model TrainingModule {
+  id            String            @id @default(cuid())
+  code          String            @unique
+  title         String
+  category      String            // HSE, HIGH_RISK, MOBILE_EQUIP, ELECTRICAL, WORK_PERMIT
+  durationHours Int
+  validityMonths Int
+  costPerSession Float            @default(0)
+  description   String?
+  sessions      TrainingSession[]
+  createdAt     DateTime          @default(now())
+  updatedAt     DateTime          @updatedAt
+}
+
+model TrainingSession {
+  id              String         @id @default(cuid())
+  module          TrainingModule @relation(fields: [moduleId], references: [id], onDelete: Cascade)
+  moduleId        String
+  trainer         Trainer        @relation(fields: [trainerId], references: [id], onDelete: Cascade)
+  trainerId       String
+  date            DateTime
+  startTime       String
+  endTime         String
+  location        String
+  maxParticipants Int            @default(20)
+  status          String         @default("SCHEDULED") // SCHEDULED, IN_PROGRESS, COMPLETED, CANCELLED
+  company         Company        @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  companyId       String
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+}
+
+model Incident {
+  id          String   @id @default(cuid())
+  title       String
+  description String
+  severity    String   // LOW, MEDIUM, HIGH, CRITICAL
+  category    String
+  location    String
+  status      String   @default("OPEN") // OPEN, INVESTIGATING, RESOLVED, CLOSED
+  reportedBy  Agent    @relation("ReportedBy", fields: [reporterId], references: [id], onDelete: Cascade)
+  reporterId  String
+  company     Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  companyId   String
+  reportedAt  DateTime @default(now())
+  resolvedAt  DateTime?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+// ═══════════════════════════════════════════════════════════════
+// SYSTÈME POINTAGE DIGITAL (ATTENDANCE)
+// ═══════════════════════════════════════════════════════════════
+
+model Attendance {
+  id              String            @id @default(cuid())
+  team            Team              @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  teamId          String
+  shiftDate       DateTime
+  shiftType       String            // "A", "B", "C"
+  supervisorName  String            // Nom superviseur qui remplit
+  supervisorId    String?           // ID si agent enregistré
+  totalPresent    Int               @default(0)
+  totalAbsent     Int               @default(0)
+  status          String            @default("PENDING") // PENDING, VALIDATED, REJECTED
+  validatedBy     String?           // Coordinateur qui valide
+  validatedAt     DateTime?
+  notes           String?
+  entries         AttendanceEntry[]
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
+}
+
+model AttendanceEntry {
+  id           String     @id @default(cuid())
+  attendance   Attendance @relation(fields: [attendanceId], references: [id], onDelete: Cascade)
+  attendanceId String
+  agentName    String     // Nom de l'agent
+  agentMatricule String?  // Matricule si disponible
+  isPresent    Boolean    @default(false)
+  arrivalTime  DateTime?
+  departureTime DateTime?
+  absenceReason String?   // Congé, Maladie, Injustifié, Repos
+  notes        String?
+  createdAt    DateTime   @default(now())
+}
+
+// ═══════════════════════════════════════════════════════════════
+// SYSTÈME CONFLITS HANDOVER
+// ═══════════════════════════════════════════════════════════════
+
+model HandoverDispute {
+  id              String   @id @default(cuid())
+  handover        Handover @relation(fields: [handoverId], references: [id], onDelete: Cascade)
+  handoverId      String
+  raisedBy        String   // Superviseur entrant (nom)
+  raisedByMatricule String?
+  contestedKpi    String   // Nom du KPI contesté
+  originalValue   Float    // Valeur déclarée par sortant
+  contestedValue  Float    // Valeur observée par entrant
+  reason          String   // Justification de contestation
+  severity        String   @default("MINOR") // MINOR, MAJOR, CRITICAL
+  resolution      String?  // APPROVED_INCOMING, MAINTAINED_OUTGOING, SPLIT
+  resolvedBy      String?  // Coordinateur qui tranche
+  resolvedAt      DateTime?
+  resolutionNotes String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
 }
