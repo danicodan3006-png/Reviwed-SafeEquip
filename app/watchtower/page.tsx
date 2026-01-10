@@ -163,7 +163,7 @@ export default function WatchtowerPage() {
                     agentQuota: company._count?.agents > 200 ? 1000 : company._count?.agents > 50 ? 500 : 100,
                     monthlyRevenue: company._count?.agents > 200 ? 2500 : company._count?.agents > 50 ? 299 : 99,
                     status: 'active',
-                    joinedDate: company.createdAt?.split('T')[0] || '2024-01-01',
+                    joinedDate: company.createdAt ? new Date(company.createdAt).toISOString().split('T')[0] : '2024-01-01',
                     allowedDomains: company.domain ? [company.domain] : [`${company.name.toLowerCase().replace(/\s/g, '')}.com`],
                     admins: [],
                     usersByRole: {
@@ -179,6 +179,9 @@ export default function WatchtowerPage() {
 
                 if (transformedClients.length > 0) {
                     setClients(transformedClients);
+                    console.log('📊 Watchtower - Companies chargées depuis DB:', transformedClients);
+                } else {
+                    console.log('⚠️ Watchtower - Aucune company trouvée, companiesData:', companiesData);
                 }
             } catch (error) {
                 console.error('Error loading companies:', error);
