@@ -136,6 +136,9 @@ model Agent {
   team       Team?      @relation(fields: [teamId], references: [id])
   teamId     String?
   incidents  Incident[] @relation("ReportedBy")
+  activityLogs      ActivityLog[]
+  escalationsReported EscalationTicket[] @relation("Reporter")
+  escalationsAssigned EscalationTicket[] @relation("Assignee")
   createdAt  DateTime   @default(now())
   updatedAt  DateTime   @updatedAt
 
@@ -269,4 +272,55 @@ model HandoverDispute {
   resolutionNotes String?
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
+}
+
+// ═══════════════════════════════════════════════════════════════
+// ACTIVITY LOGS - TRAÇABILITÉ ACTIONS
+// ═══════════════════════════════════════════════════════════════
+
+model ActivityLog {
+  id        String   @id @default(cuid())
+  userId    String
+  user      Agent    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  action    String   // LOGIN, CREATE, UPDATE, DELETE, APPROVE, REJECT
+  target    String   // Table/Entity affected
+  targetId  String?  // ID of affected record
+  details   String?  // JSON details
+  ipAddress String?
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+  @@index([createdAt])
+}
+
+// ═══════════════════════════════════════════════════════════════
+// ESCALATION TICKETS - SYSTÈME ESCALADE 24H
+// ═══════════════════════════════════════════════════════════════
+
+model EscalationTicket {
+  id           String    @id @default(cuid())
+  ticketNumber String    @unique @default(cuid()) // ESC-2024-0001
+  subject      String
+  description  String
+  category     String    // SAFETY, EQUIPMENT, HR, PRODUCTION, QUALITY
+  priority     String    @default("MEDIUM") // LOW, MEDIUM, HIGH, CRITICAL
+  status       String    @default("OPEN") // OPEN, IN_PROGRESS, ESCALATED, RESOLVED, CLOSED
+  reporterId   String
+  reporter     Agent     @relation("Reporter", fields: [reporterId], references: [id])
+  assigneeId   String?
+  assignee     Agent?    @relation("Assignee", fields: [assigneeId], references: [id])
+  companyId    String?
+  department   String?
+  location     String?
+  dueAt        DateTime
+  escalatedAt  DateTime? // Quand passé au niveau supérieur
+  resolvedAt   DateTime?
+  resolution   String?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  @@index([reporterId])
+  @@index([assigneeId])
+  @@index([status])
+  @@index([priority])
 }

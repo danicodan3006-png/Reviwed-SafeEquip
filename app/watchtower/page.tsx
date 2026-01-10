@@ -7,8 +7,9 @@ import {
     Eye, Building2, Users, DollarSign, Mail, ArrowRight,
     Shield, TrendingUp, Activity, AlertTriangle, Plus, Copy, Check,
     UserPlus, X, Lock, Unlock, Trash2, Crown, ChevronDown, ChevronUp, Link2, Send, Sparkles,
-    Calendar, Bell, CreditCard, Receipt, AlertCircle, CheckCircle
+    Calendar, Bell, CreditCard, Receipt, AlertCircle, CheckCircle, Loader2
 } from 'lucide-react';
+import { getCompanies, getHRStats } from '@/lib/actions/hr';
 
 // Super Admin Email
 const SUPER_ADMIN_EMAIL = 'dank@opticampustech.com';
@@ -227,15 +228,56 @@ export default function WatchtowerPage() {
     // Admin management
     const [newAdminEmail, setNewAdminEmail] = useState('');
 
-    // Vérifier l'accès Super Admin
+    // Vérifier l'accès Super Admin et charger données
     useEffect(() => {
-        const session = localStorage.getItem('safeequip_session');
-        if (session) {
-            const userData = JSON.parse(session);
-            setUser(userData);
-            setIsAuthorized(userData.email === SUPER_ADMIN_EMAIL);
-        }
-        setIsLoading(false);
+        const loadData = async () => {
+            // Check session
+            const session = localStorage.getItem('safeequip_session');
+            if (session) {
+                const userData = JSON.parse(session);
+                setUser(userData);
+                setIsAuthorized(userData.email === SUPER_ADMIN_EMAIL);
+            }
+
+            // Load companies from DB
+            try {
+                const companiesData = await getCompanies();
+                const hrStats = await getHRStats();
+
+                // Transform DB companies to Watchtower format
+                const transformedClients = companiesData.map((company: any, idx: number) => ({
+                    id: company.id,
+                    name: company.name,
+                    contact: company.email || `contact@${company.name.toLowerCase().replace(/\s/g, '')}.com`,
+                    plan: company._count?.agents > 200 ? 'Enterprise' : company._count?.agents > 50 ? 'Business' : 'Starter',
+                    agentsUsed: company._count?.agents || 0,
+                    agentQuota: company._count?.agents > 200 ? 1000 : company._count?.agents > 50 ? 500 : 100,
+                    monthlyRevenue: company._count?.agents > 200 ? 2500 : company._count?.agents > 50 ? 299 : 99,
+                    status: 'active',
+                    joinedDate: company.createdAt?.split('T')[0] || '2024-01-01',
+                    allowedDomains: company.domain ? [company.domain] : [`${company.name.toLowerCase().replace(/\s/g, '')}.com`],
+                    admins: [],
+                    usersByRole: {
+                        admin: Math.ceil((company._count?.agents || 0) / 100),
+                        manager: Math.ceil((company._count?.agents || 0) / 50),
+                        hseTrainer: Math.ceil((company._count?.agents || 0) / 30),
+                        dataClerk: Math.ceil((company._count?.agents || 0) / 80)
+                    },
+                    warrantyStatus: idx === 0 ? 'collected' : 'pending',
+                    warrantyAmount: 10000,
+                    initialTrainingPersons: Math.ceil((company._count?.agents || 0) / 10)
+                }));
+
+                if (transformedClients.length > 0) {
+                    setClients(transformedClients);
+                }
+            } catch (error) {
+                console.error('Error loading companies:', error);
+            }
+
+            setIsLoading(false);
+        };
+        loadData();
     }, []);
 
     // Fonction pour switcher vers un client

@@ -18,6 +18,54 @@ description: Règles métier SafeEquip - Consulter AVANT chaque modification
 
 ---
 
+## 1B. 🏛️ PORTAIL HR - SOURCE UNIQUE DE VÉRITÉ (DOCTRINE INCONTOURNABLE)
+
+> **RÈGLE D'OR :** Le Portail HR (Ressources Humaines) est le CŒUR de TOUTES les informations RH.
+> AUCUNE page ne doit contenir de données fictives/hardcodées si l'information existe dans le Portail.
+
+### Architecture Source Unique
+
+| Onglet | Données Maîtres | Consommateurs |
+|--------|-----------------|---------------|
+| **ORGANISATION** | Société mère + Sous-traitants, liaison Contractor→Department | AssetForce, Training, HSE |
+| **ORGANIGRAMME** | Chaîne de rapport N+1/N-1, alertes & notifications | Escalade 24h, Approbations |
+| **CAPITAL HUMAIN** | Agents (matricule, fonction, team, status) | Pointage Digital, Handovers, Incidents |
+| **CATALOGUE** | Modules formation, durée, coût, validité | Planning, Compétences, Permis |
+| **RESOURCES** | Formateurs internes/externes, certifications | Sessions, Attestations |
+| **POLICY ENGINE** | Règles auto-génération permis | Compétences, QR Codes |
+| **PLAN DE VOL** | Budget formation, prévisions | Drift Alerts, Télescope |
+
+### Règles Lookup Obligatoires
+
+```typescript
+// ❌ INTERDIT - Données fictives/hardcodées
+const agents = ['Jean Dupont', 'Marie Kabila', 'Agent Alpha'];
+
+// ✅ OBLIGATOIRE - Lookup depuis Portail HR
+const agents = await getAgentsByTeam(teamId);
+const agent = await lookupAgentByMatricule(matricule);
+```
+
+### Checklist Conformité Lookup
+- [ ] Aucune liste d'agents fictive dans le code ?
+- [ ] Tous les noms viennent de `lookupAgentByMatricule()` ou `getAgents()` ?
+- [ ] Les formateurs utilisent `getTrainers()` ?
+- [ ] Les modules utilisent `getTrainingModules()` ?
+- [ ] L'organigramme utilise les relations `team.section.department` ?
+
+### Cascade de Synchronisation
+
+```
+PORTAIL HR (Maître)
+    │
+    ├── AssetForce/TERRAIN → Pointage par getAgentsByTeam()
+    ├── Training/Planning → Agents par getAgents(companyId)
+    ├── HSE/Incidents → Reporter par lookupAgentByMatricule()
+    └── Watchtower → Agrégation getHRStats()
+```
+
+---
+
 ## 2. MODULE ASSETFORCE (Matériel & Production)
 
 ### A. Configuration & Pilotage (Le Levier)
