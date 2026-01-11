@@ -1,11 +1,12 @@
 "use client";
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
     Shield, Users, Building2, Key, CheckCircle, XCircle, Clock,
     FileText, DollarSign, AlertTriangle, Search, Filter, Plus,
-    ChevronRight, Eye, Edit, Trash2, RefreshCw, Send, Lock, Unlock
+    ChevronRight, Eye, Edit, Trash2, RefreshCw, Send, Lock, Unlock, Loader2
 } from 'lucide-react';
+import { getCompanies, getHRStats } from '@/lib/actions/hr';
 
 // ═══════════════════════════════════════════════════════════════════════
 // MOCK DATA
@@ -77,9 +78,51 @@ function ActionButton({ icon: Icon, label, onClick, variant = 'primary' }: any) 
 
 export default function PortailAdminPage() {
     const [activeTab, setActiveTab] = useState<'enrollments' | 'quotes' | 'payments' | 'access'>('enrollments');
+    const [loading, setLoading] = useState(true);
+    const [dbCompanies, setDbCompanies] = useState<any[]>([]);
+    const [dbStats, setDbStats] = useState<any>(null);
+
+    // Load companies from database
+    useEffect(() => {
+        async function loadData() {
+            try {
+                const [companies, stats] = await Promise.all([
+                    getCompanies(),
+                    getHRStats(),
+                ]);
+                setDbCompanies(companies);
+                setDbStats(stats);
+                console.log('🏛️ Portail Admin loaded:', { companies: companies.length, stats });
+            } catch (error) {
+                console.error('Error loading Portail data:', error);
+            } finally {
+                setLoading(false);
+            }
+        }
+        loadData();
+    }, []);
+
+    // Generate enrollments from DB companies
+    const dbEnrollments = dbCompanies.map((company, idx) => ({
+        id: `ENR-DB-${idx + 1}`,
+        company: company.name,
+        contact: company.contactPerson || 'Contact principal',
+        email: company.email || `contact@${company.name.toLowerCase().replace(/\s/g, '')}.com`,
+        agents: company._count?.agents || 0,
+        licenses: {
+            admin: Math.ceil((company._count?.agents || 0) / 100) || 1,
+            manager: Math.ceil((company._count?.agents || 0) / 50) || 1,
+            instructor: Math.ceil((company._count?.agents || 0) / 30) || 2
+        },
+        requestedAt: company.createdAt ? new Date(company.createdAt) : new Date(),
+        status: 'ACTIVE',
+    }));
+
+    // Combine mock with DB
+    const allEnrollments = [...dbEnrollments, ...PENDING_ENROLLMENTS];
 
     const tabs = [
-        { id: 'enrollments', label: 'Demandes d\'Enrôlement', icon: Building2, count: PENDING_ENROLLMENTS.length },
+        { id: 'enrollments', label: 'Clients Actifs & Demandes', icon: Building2, count: allEnrollments.length },
         { id: 'quotes', label: 'Cotations', icon: FileText, count: QUOTE_REQUESTS.filter(q => q.status === 'DRAFT').length },
         { id: 'payments', label: 'Paiements en Attente', icon: DollarSign, count: PENDING_PAYMENTS.length },
         { id: 'access', label: 'Demandes d\'Accès', icon: Key, count: ACCESS_REQUESTS.length },
@@ -124,8 +167,8 @@ export default function PortailAdminPage() {
                         key={tab.id}
                         onClick={() => setActiveTab(tab.id as any)}
                         className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-bold transition ${activeTab === tab.id
-                                ? 'bg-blue-600 text-white shadow-lg shadow-blue-600/30'
-                                : 'bg-slate-800/50 text-slate-400 hover:text-white hover:bg-slate-800'
+                            ? 'bg-blue-600 text-white shadow-lg shadow-blue-600/30'
+                            : 'bg-slate-800/50 text-slate-400 hover:text-white hover:bg-slate-800'
                             }`}
                     >
                         <tab.icon size={16} />
@@ -147,7 +190,7 @@ export default function PortailAdminPage() {
                 {activeTab === 'enrollments' && (
                     <div className="p-6">
                         <div className="flex justify-between items-center mb-6">
-                            <h2 className="text-lg font-black">Demandes d'Enrôlement Nouvelles Entreprises</h2>
+                            <h2 className="text-lg font-black">Clients Actifs & Demandes ({dbCompanies.length} en DB)</h2>
                             <div className="flex gap-2">
                                 <div className="relative">
                                     <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" size={16} />
@@ -157,15 +200,18 @@ export default function PortailAdminPage() {
                         </div>
 
                         <div className="space-y-4">
-                            {PENDING_ENROLLMENTS.map(enrollment => (
-                                <div key={enrollment.id} className="bg-slate-800/50 rounded-xl p-5 border border-slate-700/50 hover:border-blue-500/30 transition">
+                            {allEnrollments.map(enrollment => (
+                                <div key={enrollment.id} className={`bg-slate-800/50 rounded-xl p-5 border ${enrollment.status === 'ACTIVE' ? 'border-emerald-500/30' : 'border-slate-700/50'} hover:border-blue-500/30 transition`}>
                                     <div className="flex items-start justify-between">
                                         <div className="flex items-start gap-4">
-                                            <div className="w-12 h-12 bg-blue-500/20 rounded-xl flex items-center justify-center text-xl font-black text-blue-400">
+                                            <div className={`w-12 h-12 ${enrollment.status === 'ACTIVE' ? 'bg-emerald-500/20' : 'bg-blue-500/20'} rounded-xl flex items-center justify-center text-xl font-black ${enrollment.status === 'ACTIVE' ? 'text-emerald-400' : 'text-blue-400'}`}>
                                                 {enrollment.company.charAt(0)}
                                             </div>
                                             <div>
-                                                <h3 className="font-bold text-slate-50">{enrollment.company}</h3>
+                                                <div className="flex items-center gap-2">
+                                                    <h3 className="font-bold text-slate-50">{enrollment.company}</h3>
+                                                    {enrollment.status === 'ACTIVE' && <span className="text-xs bg-emerald-500/20 text-emerald-400 px-2 py-0.5 rounded">ACTIF</span>}
+                                                </div>
                                                 <p className="text-sm text-slate-400">{enrollment.contact} • {enrollment.email}</p>
                                                 <div className="flex gap-3 mt-2">
                                                     <span className="text-xs bg-slate-700 px-2 py-1 rounded">{enrollment.agents} agents</span>
@@ -174,11 +220,11 @@ export default function PortailAdminPage() {
                                             </div>
                                         </div>
                                         <div className="flex flex-col items-end gap-2">
-                                            <span className="text-xs text-slate-500">Demandé le {enrollment.requestedAt.toLocaleDateString('fr-FR')}</span>
+                                            <span className="text-xs text-slate-500">{enrollment.status === 'ACTIVE' ? 'Inscrit' : 'Demandé'} le {enrollment.requestedAt.toLocaleDateString('fr-FR')}</span>
                                             <div className="flex gap-2">
                                                 <ActionButton icon={Eye} label="Voir" variant="ghost" />
-                                                <ActionButton icon={Send} label="Envoyer Cotation" variant="primary" />
-                                                <ActionButton icon={XCircle} label="Rejeter" variant="danger" />
+                                                {enrollment.status !== 'ACTIVE' && <ActionButton icon={Send} label="Envoyer Cotation" variant="primary" />}
+                                                {enrollment.status !== 'ACTIVE' && <ActionButton icon={XCircle} label="Rejeter" variant="danger" />}
                                             </div>
                                         </div>
                                     </div>
@@ -221,8 +267,8 @@ export default function PortailAdminPage() {
                                         <td className="py-4 font-bold text-emerald-400">${quote.amount.toLocaleString()}</td>
                                         <td className="py-4">
                                             <span className={`px-2 py-1 rounded text-xs font-bold ${quote.status === 'ACCEPTED' ? 'bg-emerald-500/20 text-emerald-400' :
-                                                    quote.status === 'SENT' ? 'bg-blue-500/20 text-blue-400' :
-                                                        'bg-slate-700 text-slate-400'
+                                                quote.status === 'SENT' ? 'bg-blue-500/20 text-blue-400' :
+                                                    'bg-slate-700 text-slate-400'
                                                 }`}>
                                                 {quote.status}
                                             </span>
