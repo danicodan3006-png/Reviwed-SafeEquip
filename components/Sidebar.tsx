@@ -34,6 +34,7 @@ import {
     Leaf
 } from 'lucide-react';
 import { useAlerts } from '@/lib/useAlerts';
+import { useTenant } from '@/lib/TenantProvider';
 
 // Section definitions avec leurs éléments
 const sidebarSections = [
@@ -99,6 +100,10 @@ export default function Sidebar() {
     const [expandedSections, setExpandedSections] = useState<string[]>(
         sidebarSections.map(s => s.title)
     );
+    const [showTenantDropdown, setShowTenantDropdown] = useState(false);
+
+    // Tenant context for Company Selector
+    const { currentTenant, isSuperAdmin, allTenants, switchTenant } = useTenant();
 
     const toggleSection = (title: string) => {
         setExpandedSections(prev =>
@@ -119,6 +124,52 @@ export default function Sidebar() {
                 </h1>
                 <p className="text-xs text-slate-500 mt-1">Cockpit de Gestion</p>
             </div>
+
+            {/* 🏢 COMPANY SELECTOR (Super Admin Only) */}
+            {isSuperAdmin && allTenants.length > 0 && (
+                <div className="mb-4 px-2 relative">
+                    <button
+                        onClick={() => setShowTenantDropdown(!showTenantDropdown)}
+                        className="w-full flex items-center justify-between p-3 bg-gradient-to-r from-blue-900/50 to-indigo-900/50 rounded-xl border border-blue-500/30 hover:border-blue-400/50 transition"
+                    >
+                        <div className="flex items-center gap-3">
+                            <div className="w-8 h-8 bg-blue-500/30 rounded-lg flex items-center justify-center">
+                                <Database className="text-blue-400" size={16} />
+                            </div>
+                            <div className="text-left">
+                                <p className="text-xs font-bold text-blue-300">
+                                    {currentTenant?.name || 'Sélectionner'}
+                                </p>
+                                <p className="text-[9px] text-slate-500">Tenant actif</p>
+                            </div>
+                        </div>
+                        <ChevronDown size={14} className={`text-blue-400 transition-transform ${showTenantDropdown ? 'rotate-180' : ''}`} />
+                    </button>
+
+                    {showTenantDropdown && (
+                        <div className="absolute left-2 right-2 top-full mt-1 bg-slate-800 border border-slate-700 rounded-xl shadow-2xl z-50 max-h-48 overflow-y-auto">
+                            {allTenants.map(tenant => (
+                                <button
+                                    key={tenant.id}
+                                    onClick={() => {
+                                        switchTenant(tenant.id);
+                                        setShowTenantDropdown(false);
+                                    }}
+                                    className={`w-full flex items-center gap-3 p-3 text-left hover:bg-slate-700/50 transition ${currentTenant?.id === tenant.id ? 'bg-blue-500/20' : ''}`}
+                                >
+                                    <div className={`w-6 h-6 rounded-lg flex items-center justify-center text-xs font-black ${tenant.type === 'INTERNAL' ? 'bg-blue-500/30 text-blue-400' : 'bg-orange-500/30 text-orange-400'}`}>
+                                        {tenant.name.charAt(0)}
+                                    </div>
+                                    <div>
+                                        <p className="text-xs font-bold text-white">{tenant.name}</p>
+                                        <p className="text-[9px] text-slate-500">{tenant.type}</p>
+                                    </div>
+                                </button>
+                            ))}
+                        </div>
+                    )}
+                </div>
+            )}
 
             {/* 👑 OLYMPE - SUPER ADMIN ACCESS */}
             <div className="mb-4 px-2">
