@@ -5,6 +5,7 @@ import { Inter } from 'next/font/google';
 import { usePathname, useRouter } from 'next/navigation';
 import { useState, useEffect, createContext, useContext } from 'react';
 import Sidebar from '@/components/Sidebar';
+import { TenantProvider } from '@/lib/TenantProvider';
 
 const inter = Inter({ subsets: ['latin'] });
 
@@ -61,22 +62,24 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="fr" suppressHydrationWarning>
       <body className={`${inter.className} bg-slate-900 text-white`} suppressHydrationWarning>
         <AuthContext.Provider value={{ isLogged, user, login: setUser, logout, isSuperAdmin }}>
+          <TenantProvider>
 
-          {/* LAYOUT AVEC SIDEBAR (pages protégées) */}
-          {showSidebar ? (
-            <div className="flex min-h-screen">
-              <Sidebar />
-              <main className="flex-1 ml-64 min-h-screen bg-slate-50">
+            {/* LAYOUT AVEC SIDEBAR (pages protégées) */}
+            {showSidebar ? (
+              <div className="flex min-h-screen">
+                <Sidebar />
+                <main className="flex-1 ml-64 min-h-screen bg-slate-50">
+                  {children}
+                </main>
+              </div>
+            ) : (
+              /* LAYOUT SANS SIDEBAR (pages publiques) */
+              <main className="min-h-screen">
                 {children}
               </main>
-            </div>
-          ) : (
-            /* LAYOUT SANS SIDEBAR (pages publiques) */
-            <main className="min-h-screen">
-              {children}
-            </main>
-          )}
+            )}
 
+          </TenantProvider>
         </AuthContext.Provider>
       </body>
     </html>
