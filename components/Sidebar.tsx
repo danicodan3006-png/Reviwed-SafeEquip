@@ -62,7 +62,6 @@ const sidebarSections = [
             { icon: UserCheck, label: 'Mon Espace', href: '/formateur' },
             { icon: Users, label: 'Trainer Dashboard', href: '/trainer-dashboard' },
             { icon: ClipboardCheck, label: 'Registre (Attendance)', href: '/attendance' },
-            { icon: BookOpen, label: 'Librairie', href: '/learning-library' },
         ]
     },
     {
@@ -80,14 +79,12 @@ const sidebarSections = [
         title: 'Permis & Validité',
         items: [
             { icon: IdCard, label: 'Permis', href: '/permits' },
-            { icon: KeyRound, label: 'Policy Engine', href: '/policy-engine' },
         ]
     },
     {
         title: 'Data & Config',
         items: [
             { icon: Database, label: 'Master Data', href: '/master-data' },
-            { icon: Archive, label: 'Archive Master', href: '/archive-master' },
             { icon: Settings, label: 'Settings', href: '/settings' },
         ]
     },
