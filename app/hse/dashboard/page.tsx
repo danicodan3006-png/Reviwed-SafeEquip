@@ -5,9 +5,10 @@ import Link from 'next/link';
 import {
     ShieldCheck, AlertTriangle, CheckCircle, Clock, TrendingUp, TrendingDown,
     Users, FileText, Activity, AlertOctagon, HardHat, Flame, Zap,
-    ChevronRight, Calendar, Building2, Grid3X3, Database, BarChart3
+    ChevronRight, Calendar, Building2, Grid3X3, Database, BarChart3, Loader2
 } from 'lucide-react';
 import { useTenant } from '@/lib/TenantProvider';
+import { getIncidents, getHRStats } from '@/lib/actions/hr';
 
 // Hook pour obtenir l'utilisateur et son companyId - utilise le TenantProvider global
 function useCurrentUser() {
@@ -86,24 +87,58 @@ const isRedZone = (severity: number, probability: number): boolean => {
 };
 
 export default function HSEDashboardPage() {
-    const { user, companyId } = useCurrentUser();
+    const { user, companyId, tenantName } = useCurrentUser();
     const [hoveredCell, setHoveredCell] = useState<{ sev: number; prob: number } | null>(null);
     const [viewMode, setViewMode] = useState<'DASHBOARD' | 'DATA'>('DASHBOARD');
+    const [loading, setLoading] = useState(true);
+    const [dbIncidents, setDbIncidents] = useState<any[]>([]);
+    const [dbStats, setDbStats] = useState<any>(null);
 
-    // Filtrer par companyId (Multi-Tenancy)
-    const incidents = ALL_INCIDENTS.filter(i => i.companyId === companyId);
+    // Fetch incidents from database
+    useEffect(() => {
+        async function loadData() {
+            try {
+                const [incidentsData, stats] = await Promise.all([
+                    getIncidents(companyId !== 'c1' ? companyId : undefined),
+                    getHRStats(companyId !== 'c1' ? companyId : undefined),
+                ]);
+                setDbIncidents(incidentsData.map((inc: any) => ({
+                    id: inc.id,
+                    type: inc.category || 'Incident',
+                    description: inc.title,
+                    severity: inc.severity === 'CRITICAL' ? 5 : inc.severity === 'HIGH' ? 4 : inc.severity === 'MEDIUM' ? 3 : 2,
+                    probability: 3, // Default probability
+                    status: inc.status?.toLowerCase() || 'open',
+                    date: inc.reportedAt ? new Date(inc.reportedAt).toISOString().split('T')[0] : new Date().toISOString().split('T')[0],
+                    location: inc.location || 'Non spécifié',
+                    agent: inc.reportedBy ? `${inc.reportedBy.firstName} ${inc.reportedBy.lastName}` : 'Anonyme',
+                    companyId: inc.companyId || companyId,
+                })));
+                setDbStats(stats);
+                console.log('🛡️ HSE DB loaded:', { tenant: tenantName, incidents: incidentsData.length, stats });
+            } catch (error) {
+                console.error('Error loading HSE data:', error);
+            } finally {
+                setLoading(false);
+            }
+        }
+        loadData();
+    }, [companyId, tenantName]);
+
+    // Use DB incidents if available, fallback to mock
+    const incidents = dbIncidents.length > 0 ? dbIncidents : ALL_INCIDENTS.filter(i => i.companyId === companyId);
     const actions = ALL_ACTIONS.filter(a => a.companyId === companyId);
 
     // KPIs calculés
-    const totalIncidents = incidents.length;
-    const openIncidents = incidents.filter(i => i.status !== 'closed').length;
+    const totalIncidents = dbStats?.totalIncidents || incidents.length;
+    const openIncidents = dbStats?.openIncidents || incidents.filter(i => i.status !== 'closed').length;
     const highSeverity = incidents.filter(i => i.severity >= 4).length;
 
     const pendingActions = actions.filter(a => a.status === 'pending').length;
     const overdueActions = actions.filter(a => a.status !== 'completed' && new Date(a.dueDate) < new Date()).length;
 
     // Jours sans incident (simulation)
-    const daysSinceLastIncident = 3;
+    const daysSinceLastIncident = incidents.length > 0 ? Math.max(1, Math.floor((Date.now() - new Date(incidents[0]?.date).getTime()) / 86400000)) : 30;
 
     // Build heatmap data - count incidents per cell
     const heatmapData: { [key: string]: typeof incidents } = {};
