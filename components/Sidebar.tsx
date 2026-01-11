@@ -29,7 +29,9 @@ import {
     KeyRound,
     Bell,
     Crown,
-    Zap
+    Zap,
+    MapPin,
+    Leaf
 } from 'lucide-react';
 import { useAlerts } from '@/lib/useAlerts';
 
@@ -68,6 +70,8 @@ const sidebarSections = [
             { icon: ShieldCheck, label: 'Dashboard HSE', href: '/hse/dashboard' },
             { icon: Shield, label: 'HSE Officer', href: '/hse-officer' },
             { icon: AlertTriangle, label: 'Incidents', href: '/hse/incidents' },
+            { icon: MapPin, label: 'Patrimoine', href: '/patrimoine' },
+            { icon: Leaf, label: 'EnviroGuard', href: '/environment' },
             { icon: Database, label: 'HSE Data', href: '/hse/data' },
         ]
     },
@@ -121,8 +125,8 @@ export default function Sidebar() {
                 <Link
                     href="/watchtower"
                     className={`flex items-center gap-3 p-3 rounded-xl border transition-all ${isActive('/watchtower')
-                            ? 'bg-gradient-to-r from-amber-600 to-amber-500 border-amber-400 text-white shadow-lg shadow-amber-600/30'
-                            : 'bg-gradient-to-r from-amber-900/40 to-amber-800/30 border-amber-700/50 text-amber-400 hover:border-amber-500/50 hover:shadow-lg hover:shadow-amber-900/30'
+                        ? 'bg-gradient-to-r from-amber-600 to-amber-500 border-amber-400 text-white shadow-lg shadow-amber-600/30'
+                        : 'bg-gradient-to-r from-amber-900/40 to-amber-800/30 border-amber-700/50 text-amber-400 hover:border-amber-500/50 hover:shadow-lg hover:shadow-amber-900/30'
                         }`}
                 >
                     <div className={`w-10 h-10 rounded-lg flex items-center justify-center ${isActive('/watchtower') ? 'bg-amber-400/30' : 'bg-amber-500/20'
@@ -151,10 +155,10 @@ export default function Sidebar() {
                     </div>
                     {summary.total > 0 && (
                         <span className={`px-2 py-0.5 rounded-full text-[10px] font-black ${summary.critical > 0
-                                ? 'bg-red-500 text-white animate-pulse'
-                                : summary.high > 0
-                                    ? 'bg-amber-500 text-black'
-                                    : 'bg-blue-500 text-white'
+                            ? 'bg-red-500 text-white animate-pulse'
+                            : summary.high > 0
+                                ? 'bg-amber-500 text-black'
+                                : 'bg-blue-500 text-white'
                             }`}>
                             {summary.total}
                         </span>
@@ -217,8 +221,8 @@ export default function Sidebar() {
                 <Link
                     href="/watchtower/assetforce"
                     className={`flex items-center gap-3 p-2 rounded-lg transition ${isActive('/watchtower/assetforce')
-                            ? 'bg-purple-600 text-white'
-                            : 'text-slate-400 hover:bg-slate-800 hover:text-white'
+                        ? 'bg-purple-600 text-white'
+                        : 'text-slate-400 hover:bg-slate-800 hover:text-white'
                         }`}
                 >
                     <Loader2 size={16} />
