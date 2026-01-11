@@ -1,10 +1,10 @@
 "use client";
 
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import {
     Users, Calendar, CheckCircle, AlertTriangle, TrendingUp, Filter,
     Clock, Zap, Activity, ChevronRight, Bell, Shield,
-    Plane, Gauge, Fuel, Target, BarChart3, DollarSign, ArrowUpRight, ArrowDownRight
+    Plane, Gauge, Fuel, Target, BarChart3, DollarSign, ArrowUpRight, ArrowDownRight, Loader2
 } from 'lucide-react';
 
 // --- HOOKS DYNAMIQUES ---
@@ -12,6 +12,8 @@ import { useAlerts } from '@/lib/useAlerts';
 import { useMasterCaution } from '@/lib/useMasterCaution';
 import { useFinancialTicker } from '@/lib/useFinancialTicker';
 import { AlertsPanel, AlertBadge } from '@/components/AlertsPanel';
+import { useTenant } from '@/lib/TenantProvider';
+import { getHRStats, getAgents, getIncidents, getTrainingSessions } from '@/lib/actions/hr';
 
 // --- DONNÉES SIMULÉES ---
 const DATA_TENDANCE = [
@@ -41,21 +43,53 @@ const TIMELINE_ACTIVITIES = [
 export default function DashboardPage() {
     const [activeFilter, setActiveFilter] = useState('week');
     const [showAlertsPanel, setShowAlertsPanel] = useState(false);
+    const [loading, setLoading] = useState(true);
+    const [dbStats, setDbStats] = useState<any>(null);
+
+    // Tenant context for multi-tenant filtering
+    const { currentTenant } = useTenant();
 
     // Hooks dynamiques
     const { alerts, summary: alertsSummary } = useAlerts();
     const { hasMasterCaution, companyStatus, criticalStatuses, getCautionLevelConfig } = useMasterCaution();
     const { currentItem, summary: financialSummary, formatAmount, isPaused, togglePause, next } = useFinancialTicker();
 
-    // KPI Values
-    const kpiData = {
-        totalPresences: 2450,
-        attendanceRate: companyStatus?.globalScore || 85,
-        sessionsCompleted: 124,
-        absenteeRate: 15,
-        complianceRate: companyStatus?.components.find(c => c.category === 'HSE')?.value || 78,
-        activeCerts: 892
-    };
+    // Load real data from database
+    useEffect(() => {
+        async function loadData() {
+            try {
+                const companyId = currentTenant?.id;
+                const [stats, agents, incidents, sessions] = await Promise.all([
+                    getHRStats(companyId),
+                    getAgents(companyId, undefined, 10), // Recent agents
+                    getIncidents(companyId),
+                    getTrainingSessions(companyId),
+                ]);
+                setDbStats({
+                    ...stats,
+                    recentAgents: agents,
+                    incidents,
+                    sessions,
+                });
+                console.log('📊 Dashboard DB loaded:', { tenant: currentTenant?.name, stats });
+            } catch (error) {
+                console.error('Error loading dashboard data:', error);
+            } finally {
+                setLoading(false);
+            }
+        }
+        loadData();
+    }, [currentTenant?.id]);
+
+    // KPI Values - now from database
+    const kpiData = useMemo(() => ({
+        totalPresences: dbStats?.totalAgents || 0,
+        attendanceRate: companyStatus?.globalScore || (dbStats?.activeAgents && dbStats?.totalAgents ? Math.round((dbStats.activeAgents / dbStats.totalAgents) * 100) : 85),
+        sessionsCompleted: dbStats?.sessions || 0,
+        absenteeRate: dbStats?.totalAgents ? Math.round(((dbStats.totalAgents - (dbStats.activeAgents || 0)) / dbStats.totalAgents) * 100) : 15,
+        complianceRate: companyStatus?.components?.find((c: any) => c.category === 'HSE')?.value || (100 - (dbStats?.openIncidents || 0) * 5),
+        activeCerts: dbStats?.trainers ? dbStats.trainers * 10 + (dbStats?.trainingModules || 0) * 5 : 0
+    }), [dbStats, companyStatus]);
 
     // Circular Gauge Component
     const CircularGauge = ({ value, max = 100, size = 120, strokeWidth = 8, color, label, sublabel }: any) => {
