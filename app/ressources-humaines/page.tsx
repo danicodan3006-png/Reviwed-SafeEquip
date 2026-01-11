@@ -8,6 +8,7 @@ import {
     ChevronRight, Grip, Activity, Link2, RefreshCw, Zap, PieChart, Save, Loader2
 } from 'lucide-react';
 import { getCompanies, getAgents, getTrainers, getTrainingModules, getHRStats, createAgent, deleteAgent } from '@/lib/actions/hr';
+import { useTenant } from '@/lib/TenantProvider';
 
 // ═══════════════════════════════════════════════════════════════════════
 // TRANSLATIONS
@@ -146,23 +147,27 @@ export default function MasterDataPage() {
     const [editingType, setEditingType] = useState<string | null>(null);
     const [currentItem, setCurrentItem] = useState<any>(null);
 
-    // Load data from database
+    // Tenant context for multi-tenant filtering
+    const { currentTenant } = useTenant();
+
+    // Load data from database - filtered by current tenant
     useEffect(() => {
         async function loadData() {
             try {
+                const companyId = currentTenant?.id;
                 const [companiesData, agentsData, trainersData, modulesData, statsData] = await Promise.all([
                     getCompanies(),
-                    getAgents(),
-                    getTrainers(),
+                    getAgents(companyId),
+                    getTrainers(companyId),
                     getTrainingModules(),
-                    getHRStats(),
+                    getHRStats(companyId),
                 ]);
                 setCompanies(companiesData.map((c: any) => ({ ...c, budget: 50000, type: c.type })));
                 setPeople(agentsData.map((a: any) => ({ ...a, deptId: 'd1', roleId: 'r1', status: a.status })));
                 setTrainers(trainersData.map((t: any) => ({ ...t, name: `${t.firstName} ${t.lastName}`, type: t.type === 'INTERNE' ? 'INTERNAL' : 'EXTERNAL', specialty: t.specializations?.join(', ') || t.certification })));
                 setModules(modulesData.map((m: any) => ({ ...m, costPerSession: m.costPerSession || 100 })));
                 setStats(statsData);
-                console.log('📊 HR Data loaded:', { agents: agentsData.length, companies: companiesData.length, trainers: trainersData.length, stats: statsData });
+                console.log('📊 HR Data loaded:', { tenant: currentTenant?.name, agents: agentsData.length, companies: companiesData.length });
             } catch (error) {
                 console.error('Error loading HR data:', error);
             } finally {
@@ -170,7 +175,7 @@ export default function MasterDataPage() {
             }
         }
         loadData();
-    }, []);
+    }, [currentTenant?.id]);
 
     // Load settings
     useEffect(() => {

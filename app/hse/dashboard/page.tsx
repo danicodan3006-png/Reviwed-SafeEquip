@@ -7,30 +7,26 @@ import {
     Users, FileText, Activity, AlertOctagon, HardHat, Flame, Zap,
     ChevronRight, Calendar, Building2, Grid3X3, Database, BarChart3
 } from 'lucide-react';
+import { useTenant } from '@/lib/TenantProvider';
 
-// Hook pour obtenir l'utilisateur et son companyId
+// Hook pour obtenir l'utilisateur et son companyId - utilise le TenantProvider global
 function useCurrentUser() {
+    const { currentTenant, isSuperAdmin } = useTenant();
     const [user, setUser] = useState<any>(null);
-    const [companyId, setCompanyId] = useState<string | null>(null);
 
     useEffect(() => {
         const session = localStorage.getItem('safeequip_session');
         if (session) {
-            const userData = JSON.parse(session);
-            setUser(userData);
-
-            // Check for Super Admin override
-            const SUPER_ADMIN_EMAIL = 'dank@opticampustech.com';
-            if (userData.email === SUPER_ADMIN_EMAIL) {
-                const override = localStorage.getItem('safeequip_admin_override_company');
-                setCompanyId(override || userData.companyId);
-            } else {
-                setCompanyId(userData.companyId);
-            }
+            setUser(JSON.parse(session));
         }
     }, []);
 
-    return { user, companyId };
+    // Use tenant ID from global context
+    return {
+        user,
+        companyId: currentTenant?.id || 'c1', // fallback to c1 for mock data
+        tenantName: currentTenant?.name
+    };
 }
 
 // Mock Data - Incidents HSE (avec companyId pour multi-tenancy + probability pour heatmap)
