@@ -53,6 +53,7 @@ const sidebarSections = [
             { icon: Target, label: 'Strategic Planning', href: '/strategic-planning' },
             { icon: LayoutGrid, label: 'Stratégie & Matrice', href: '/strategic-matrix' },
             { icon: PieChart, label: 'Skills Matrix', href: '/skills-matrix' },
+            { icon: BarChart3, label: 'Teams KPIs', href: '/teams-kpis' },
         ]
     },
     {
@@ -86,6 +87,7 @@ const sidebarSections = [
         items: [
             { icon: Database, label: 'Master Data', href: '/master-data' },
             { icon: Settings, label: 'Settings', href: '/settings' },
+            { icon: Crown, label: 'Portail Admin', href: '/olympe/portail' },
         ]
     },
 ];
