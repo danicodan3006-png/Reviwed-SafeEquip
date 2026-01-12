@@ -152,8 +152,15 @@ export default function PortailAdminPage() {
                 </div>
             </div>
 
-            {/* STATS ROW */}
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
+            {/* STATS ROW - Mixed DB + Pending */}
+            <div className="grid grid-cols-2 md:grid-cols-5 gap-4 mb-8">
+                <StatCard
+                    icon={Users}
+                    label="Agents Totaux"
+                    value={loading ? '...' : (dbStats?.totalAgents || 0)}
+                    color="bg-emerald-500"
+                    subvalue={`${dbCompanies.length} companies en DB`}
+                />
                 <StatCard icon={Building2} label="Demandes Enrôlement" value={PENDING_ENROLLMENTS.length} color="bg-blue-500" />
                 <StatCard icon={FileText} label="Cotations Draft" value={QUOTE_REQUESTS.filter(q => q.status === 'DRAFT').length} color="bg-purple-500" />
                 <StatCard icon={DollarSign} label="Paiements Attendus" value={`$${PENDING_PAYMENTS.reduce((s, p) => s + p.amount, 0).toLocaleString()}`} color="bg-amber-500" />

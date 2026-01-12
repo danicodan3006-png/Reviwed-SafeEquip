@@ -7,6 +7,7 @@ import {
     LayoutDashboard,
     Calendar,
     ClipboardCheck,
+    ClipboardList,
     Database,
     IdCard,
     LayoutGrid,
@@ -31,7 +32,9 @@ import {
     Crown,
     Zap,
     MapPin,
-    Leaf
+    Leaf,
+    Truck,
+    Wallet
 } from 'lucide-react';
 import { useAlerts } from '@/lib/useAlerts';
 import { useTenant } from '@/lib/TenantProvider';
@@ -71,6 +74,7 @@ const sidebarSections = [
             { icon: ShieldCheck, label: 'Dashboard HSE', href: '/hse/dashboard' },
             { icon: Shield, label: 'HSE Officer', href: '/hse-officer' },
             { icon: AlertTriangle, label: 'Incidents', href: '/hse/incidents' },
+            { icon: Truck, label: 'VME', href: '/vme' },
             { icon: MapPin, label: 'Patrimoine', href: '/patrimoine' },
             { icon: Leaf, label: 'EnviroGuard', href: '/environment' },
             { icon: Database, label: 'HSE Data', href: '/hse/data' },
@@ -85,6 +89,7 @@ const sidebarSections = [
     {
         title: 'Data & Config',
         items: [
+            { icon: Wallet, label: 'Trésorerie', href: '/treasury' },
             { icon: Database, label: 'Master Data', href: '/master-data' },
             { icon: Settings, label: 'Settings', href: '/settings' },
             { icon: Crown, label: 'Portail Admin', href: '/olympe/portail' },
@@ -146,7 +151,7 @@ export default function Sidebar() {
                     </button>
 
                     {showTenantDropdown && (
-                        <div className="absolute left-2 right-2 top-full mt-1 bg-slate-800 border border-slate-700 rounded-xl shadow-2xl z-50 max-h-48 overflow-y-auto">
+                        <div className="absolute left-2 right-2 top-full mt-1 bg-slate-800/95 backdrop-blur-xl border border-slate-700/50 rounded-xl shadow-2xl shadow-black/50 z-50 max-h-48 overflow-y-auto animate-in fade-in slide-in-from-top-2 duration-200">
                             {allTenants.map(tenant => (
                                 <button
                                     key={tenant.id}
@@ -154,7 +159,7 @@ export default function Sidebar() {
                                         switchTenant(tenant.id);
                                         setShowTenantDropdown(false);
                                     }}
-                                    className={`w-full flex items-center gap-3 p-3 text-left hover:bg-slate-700/50 transition ${currentTenant?.id === tenant.id ? 'bg-blue-500/20' : ''}`}
+                                    className={`w-full flex items-center gap-3 p-3 text-left hover:bg-slate-700/50 transition-all duration-150 hover:pl-4 ${currentTenant?.id === tenant.id ? 'bg-blue-500/20 border-l-2 border-blue-400' : ''}`}
                                 >
                                     <div className={`w-6 h-6 rounded-lg flex items-center justify-center text-xs font-black ${tenant.type === 'INTERNAL' ? 'bg-blue-500/30 text-blue-400' : 'bg-orange-500/30 text-orange-400'}`}>
                                         {tenant.name.charAt(0)}
@@ -241,7 +246,7 @@ export default function Sidebar() {
 
                             {/* Section Items */}
                             {isExpanded && (
-                                <div className="mt-1 space-y-0.5 ml-2">
+                                <div className="mt-1 space-y-0.5 ml-2 animate-in fade-in slide-in-from-top-1 duration-150">
                                     {section.items.map((item) => {
                                         const active = isActive(item.href);
                                         const ItemIcon = item.icon;
@@ -249,12 +254,12 @@ export default function Sidebar() {
                                             <Link
                                                 key={item.href}
                                                 href={item.href}
-                                                className={`flex items-center gap-3 px-3 py-2 rounded-lg transition-all duration-200 ${active
-                                                    ? 'bg-blue-600 text-white shadow-lg shadow-blue-600/20'
-                                                    : 'text-slate-400 hover:bg-slate-800 hover:text-white'
+                                                className={`sidebar-item group flex items-center gap-3 px-3 py-2.5 rounded-xl transition-all duration-200 ${active
+                                                    ? 'active bg-gradient-to-r from-blue-600 to-blue-500 text-white shadow-lg shadow-blue-600/30'
+                                                    : 'text-slate-400 hover:text-white'
                                                     }`}
                                             >
-                                                <ItemIcon size={18} />
+                                                <ItemIcon size={18} className={`icon-hover transition-transform duration-200 ${active ? '' : 'group-hover:scale-110'}`} />
                                                 <span className="text-sm font-medium">{item.label}</span>
                                             </Link>
                                         );
@@ -281,9 +286,12 @@ export default function Sidebar() {
             </div>
 
             <div className="border-t border-slate-800 pt-4 mt-4">
-                <div className="text-xs text-slate-600 px-4 flex justify-between">
-                    <span>v1.4.0</span>
-                    <span className="text-emerald-500">● Online</span>
+                <div className="text-xs text-slate-600 px-4 flex justify-between items-center">
+                    <span className="font-mono">v1.4.1</span>
+                    <span className="flex items-center gap-1.5">
+                        <span className="w-2 h-2 bg-emerald-500 rounded-full animate-pulse shadow-lg shadow-emerald-500/50"></span>
+                        <span className="text-emerald-400">Online</span>
+                    </span>
                 </div>
             </div>
         </aside>

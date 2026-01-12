@@ -115,6 +115,7 @@ model Company {
   trainers      Trainer[]
   sessions      TrainingSession[]
   incidents     Incident[]
+  checklistSubmissions ChecklistSubmission[]
   createdAt     DateTime          @default(now())
   updatedAt     DateTime          @updatedAt
 }
@@ -324,3 +325,73 @@ model EscalationTicket {
   @@index([status])
   @@index([priority])
 }
+
+// ═══════════════════════════════════════════════════════════════
+// SYSTÈME CHECKLISTS - TEMPLATES & SUBMISSIONS
+// ═══════════════════════════════════════════════════════════════
+
+model ChecklistTemplate {
+  id          String               @id @default(cuid())
+  code        String               @unique // e.g. "HSE-PRE-SHIFT", "VEHICLE-DAILY"
+  title       String               // "Pre-Shift Safety Checklist"
+  category    String               // SAFETY, EQUIPMENT, ENVIRONMENT, QUALITY
+  description String?
+  items       ChecklistItem[]
+  submissions ChecklistSubmission[]
+  isActive    Boolean              @default(true)
+  createdAt   DateTime             @default(now())
+  updatedAt   DateTime             @updatedAt
+}
+
+model ChecklistItem {
+  id          String            @id @default(cuid())
+  template    ChecklistTemplate @relation(fields: [templateId], references: [id], onDelete: Cascade)
+  templateId  String
+  order       Int               // Display order
+  question    String            // "Are all PPE items available?"
+  type        String            // BOOLEAN, TEXT, NUMBER, SELECT
+  options     String?           // JSON array for SELECT type
+  isRequired  Boolean           @default(true)
+  createdAt   DateTime          @default(now())
+
+  @@index([templateId])
+}
+
+model ChecklistSubmission {
+  id            String              @id @default(cuid())
+  template      ChecklistTemplate   @relation(fields: [templateId], references: [id], onDelete: Cascade)
+  templateId    String
+  submittedBy   String              // Agent matricule
+  submitterName String
+  company       Company             @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  companyId     String
+  location      String?             // Zone/Area where checklist was completed
+  shift         String?             // DAY, NIGHT
+  status        String              @default("PENDING") // PENDING, APPROVED, REJECTED
+  score         Float?              // Compliance percentage
+  responses     ChecklistResponse[]
+  notes         String?
+  approvedBy    String?             // Supervisor who approved
+  approvedAt    DateTime?
+  submittedAt   DateTime            @default(now())
+  createdAt     DateTime            @default(now())
+  updatedAt     DateTime            @updatedAt
+
+  @@index([companyId])
+  @@index([templateId])
+  @@index([status])
+}
+
+model ChecklistResponse {
+  id           String              @id @default(cuid())
+  submission   ChecklistSubmission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+  submissionId String
+  itemId       String              // Reference to ChecklistItem
+  question     String              // Snapshot of question at submission time
+  response     String              // The actual answer
+  isCompliant  Boolean?            // For BOOLEAN items
+  createdAt    DateTime            @default(now())
+
+  @@index([submissionId])
+}
+

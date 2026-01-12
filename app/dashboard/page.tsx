@@ -3,8 +3,9 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import {
     Users, Calendar, CheckCircle, AlertTriangle, TrendingUp, Filter,
-    Clock, Zap, Activity, ChevronRight, Bell, Shield,
-    Plane, Gauge, Fuel, Target, BarChart3, DollarSign, ArrowUpRight, ArrowDownRight, Loader2
+    Clock, Zap, Activity, ChevronRight, Bell, Shield, MapPin, Building2,
+    Plane, Gauge, Fuel, Target, BarChart3, Truck, Leaf, FileWarning,
+    GraduationCap, ArrowUpRight, ArrowDownRight, Loader2, AlertOctagon, ClipboardCheck
 } from 'lucide-react';
 
 // --- HOOKS DYNAMIQUES ---
@@ -14,6 +15,10 @@ import { useFinancialTicker } from '@/lib/useFinancialTicker';
 import { AlertsPanel, AlertBadge } from '@/components/AlertsPanel';
 import { useTenant } from '@/lib/TenantProvider';
 import { getHRStats, getAgents, getIncidents, getTrainingSessions } from '@/lib/actions/hr';
+
+// --- DEPARTMENTS & ZONES for CEO Filters ---
+const DEPARTMENTS = ['Tous', 'Mining', 'Maintenance', 'Logistics', 'HSE', 'Training'];
+const ZONES = ['Toutes', 'Zone A', 'Zone B', 'Zone C', 'Pit Central', 'Atelier'];
 
 // --- DONNÉES SIMULÉES ---
 const DATA_TENDANCE = [
@@ -32,12 +37,12 @@ const DATA_TENDANCE = [
 ];
 
 const TIMELINE_ACTIVITIES = [
-    { id: 1, type: 'session', agent: 'Jean-Pierre MUKENDI', action: 'a terminé la formation', course: 'Travail en Hauteur', time: 'Il y a 12 min', status: 'success' },
-    { id: 2, type: 'alert', agent: 'Système', action: 'Alerte permis expirant', course: '5 agents HSE', time: 'Il y a 25 min', status: 'warning' },
-    { id: 3, type: 'session', agent: 'Marie KABONGO', action: 'a été certifié', course: 'Habilitation B1', time: 'Il y a 45 min', status: 'success' },
-    { id: 4, type: 'absence', agent: 'Patrick KASONGO', action: 'absence non justifiée', course: 'Conduite Défensive', time: 'Il y a 1h', status: 'error' },
-    { id: 5, type: 'session', agent: 'David MWAMBA', action: 'a réservé une session', course: 'Induction Générale', time: 'Il y a 2h', status: 'info' },
-    { id: 6, type: 'session', agent: 'Sophie LUNDA', action: 'a validé l\'évaluation', course: 'Lutte Incendie', time: 'Il y a 3h', status: 'success' },
+    { id: 1, type: 'session', agent: 'Équipe HSE', action: 'Inspection flotte VME complétée', course: '100% conformité', time: 'Il y a 10 min', status: 'success' },
+    { id: 2, type: 'session', agent: 'Jean-Pierre MUKENDI', action: 'a obtenu sa certification', course: 'Travail en Hauteur', time: 'Il y a 25 min', status: 'success' },
+    { id: 3, type: 'alert', agent: 'Système', action: 'Rappel renouvellement permis', course: '3 agents - J-15', time: 'Il y a 45 min', status: 'info' },
+    { id: 4, type: 'session', agent: 'Marie KABONGO', action: 'a validé l\'évaluation', course: 'Sécurité Machine', time: 'Il y a 1h', status: 'success' },
+    { id: 5, type: 'session', agent: 'Départment Logistique', action: 'formation groupe terminée', course: 'Conduite Défensive', time: 'Il y a 2h', status: 'success' },
+    { id: 6, type: 'session', agent: 'Site Kolwezi', action: 'audit sécurité validé', course: 'Score: 95%', time: 'Il y a 3h', status: 'success' },
 ];
 
 export default function DashboardPage() {
@@ -45,6 +50,27 @@ export default function DashboardPage() {
     const [showAlertsPanel, setShowAlertsPanel] = useState(false);
     const [loading, setLoading] = useState(true);
     const [dbStats, setDbStats] = useState<any>(null);
+
+    // CEO Cockpit Filters
+    const [selectedDepartment, setSelectedDepartment] = useState('Tous');
+    const [selectedZone, setSelectedZone] = useState('Toutes');
+
+    // Hot Items - Pending Approvals & Critical Actions
+    const hotItems = useMemo(() => [
+        { id: 1, type: 'approval', icon: ClipboardCheck, title: 'Validation Permis en attente', count: 3, urgency: 'high', category: 'HSE' },
+        { id: 2, type: 'approval', icon: FileWarning, title: 'Incidents non clôturés', count: 2, urgency: 'critical', category: 'HSE' },
+        { id: 3, type: 'alert', icon: Truck, title: 'Véhicules VME - Inspection due', count: 5, urgency: 'medium', category: 'VME' },
+        { id: 4, type: 'training', icon: GraduationCap, title: 'Formations expirantes J-30', count: 8, urgency: 'high', category: 'Training' },
+        { id: 5, type: 'env', icon: Leaf, title: 'Alertes Environnement actives', count: 1, urgency: 'medium', category: 'Environment' },
+    ], []);
+
+    // Team Performance Scores (simulated based on departments)
+    const teamScores = useMemo(() => [
+        { team: 'Mining Ops', score: 92, trend: 'up', incidents: 0 },
+        { team: 'Maintenance', score: 87, trend: 'down', incidents: 1 },
+        { team: 'Logistics', score: 95, trend: 'up', incidents: 0 },
+        { team: 'HSE Team', score: 98, trend: 'stable', incidents: 0 },
+    ], []);
 
     // Tenant context for multi-tenant filtering
     const { currentTenant } = useTenant();
@@ -191,10 +217,10 @@ export default function DashboardPage() {
             )}
 
             {/* HEADER */}
-            <div className="flex justify-between items-end mb-8">
+            <div className="flex justify-between items-end mb-4">
                 <div>
-                    <h1 className="text-3xl font-black text-slate-50 tracking-tight">Cockpit Central</h1>
-                    <p className="text-slate-400 text-sm font-medium mt-1">Vue d'ensemble temps réel • EPS 2026</p>
+                    <h1 className="text-3xl font-black text-slate-50 tracking-tight">CEO Cockpit</h1>
+                    <p className="text-slate-400 text-sm font-medium mt-1">Vue opérationnelle • HSE • VME • Environnement • Formation</p>
                 </div>
                 <div className="flex items-center gap-4">
                     {/* Alerts Badge */}
@@ -224,6 +250,36 @@ export default function DashboardPage() {
                 </div>
             </div>
 
+            {/* 🎯 CEO FILTERS BAR - Department & Zone */}
+            <div className="mb-6 bg-slate-900/50 backdrop-blur rounded-2xl p-4 border border-slate-800 flex flex-wrap items-center gap-4">
+                <div className="flex items-center gap-2">
+                    <Building2 className="text-blue-400" size={18} />
+                    <span className="text-xs font-black text-slate-400 uppercase">Département:</span>
+                    <select
+                        value={selectedDepartment}
+                        onChange={(e) => setSelectedDepartment(e.target.value)}
+                        className="bg-slate-800 border border-slate-700 text-slate-200 text-sm font-bold rounded-xl px-3 py-2 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 outline-none transition"
+                    >
+                        {DEPARTMENTS.map(d => <option key={d} value={d}>{d}</option>)}
+                    </select>
+                </div>
+                <div className="flex items-center gap-2">
+                    <MapPin className="text-emerald-400" size={18} />
+                    <span className="text-xs font-black text-slate-400 uppercase">Zone:</span>
+                    <select
+                        value={selectedZone}
+                        onChange={(e) => setSelectedZone(e.target.value)}
+                        className="bg-slate-800 border border-slate-700 text-slate-200 text-sm font-bold rounded-xl px-3 py-2 focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 outline-none transition"
+                    >
+                        {ZONES.map(z => <option key={z} value={z}>{z}</option>)}
+                    </select>
+                </div>
+                <div className="ml-auto flex items-center gap-2 text-xs text-slate-500">
+                    <Filter size={14} />
+                    <span>Filtres actifs: <span className="text-blue-400 font-bold">{selectedDepartment}</span> / <span className="text-emerald-400 font-bold">{selectedZone}</span></span>
+                </div>
+            </div>
+
             {/* ALERTS PANEL SLIDEOUT */}
             {showAlertsPanel && (
                 <div className="fixed top-0 right-0 h-full w-[450px] bg-slate-900/95 backdrop-blur-xl border-l border-slate-700 z-50 shadow-2xl overflow-y-auto">
@@ -242,68 +298,133 @@ export default function DashboardPage() {
                 </div>
             )}
 
-            {/* KPI GAUGES ROW */}
+            {/* KPI GAUGES ROW - Company Overview */}
             <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-6 mb-8">
-                <div className="bg-slate-900/50 backdrop-blur rounded-3xl p-6 border border-slate-800 hover:border-blue-500/30 transition text-center">
-                    <CircularGauge value={kpiData.attendanceRate} color="#22c55e" sublabel="Présence" />
-                    <p className="mt-3 text-[10px] text-slate-500 font-black uppercase">Taux de Présence</p>
+                <div className="bg-slate-900/50 backdrop-blur rounded-3xl p-6 border border-slate-800 hover:border-emerald-500/50 transition-all duration-300 text-center card-hover group">
+                    <CircularGauge value={95} color="#10b981" sublabel="Score" />
+                    <p className="mt-3 text-[10px] text-slate-500 font-black uppercase group-hover:text-emerald-400 transition-colors">🛡️ Sécurité</p>
                 </div>
-                <div className="bg-slate-900/50 backdrop-blur rounded-3xl p-6 border border-slate-800 hover:border-blue-500/30 transition text-center">
+                <div className="bg-slate-900/50 backdrop-blur rounded-3xl p-6 border border-slate-800 hover:border-blue-500/50 transition-all duration-300 text-center card-hover group">
                     <CircularGauge value={kpiData.complianceRate} color="#3b82f6" sublabel="Conformité" />
-                    <p className="mt-3 text-[10px] text-slate-500 font-black uppercase">Conformité HSE</p>
+                    <p className="mt-3 text-[10px] text-slate-500 font-black uppercase group-hover:text-blue-400 transition-colors">📋 HSE</p>
                 </div>
-                <div className="bg-slate-900/50 backdrop-blur rounded-3xl p-6 border border-slate-800 hover:border-orange-500/30 transition text-center">
-                    <CircularGauge value={kpiData.absenteeRate} max={100} color="#f97316" sublabel="Absences" />
-                    <p className="mt-3 text-[10px] text-slate-500 font-black uppercase">Taux Absence</p>
+                <div className="bg-slate-900/50 backdrop-blur rounded-3xl p-6 border border-slate-800 hover:border-purple-500/50 transition-all duration-300 text-center card-hover group">
+                    <CircularGauge value={78} max={100} color="#a855f7" sublabel="Achevée" />
+                    <p className="mt-3 text-[10px] text-slate-500 font-black uppercase group-hover:text-purple-400 transition-colors">📚 Formation</p>
                 </div>
-                <div className="bg-slate-900/50 backdrop-blur rounded-3xl p-6 border border-slate-800 hover:border-purple-500/30 transition text-center">
-                    <CircularGauge value={kpiData.sessionsCompleted} max={200} color="#a855f7" sublabel="Sessions" />
-                    <p className="mt-3 text-[10px] text-slate-500 font-black uppercase">Sessions YTD</p>
+                <div className="bg-slate-900/50 backdrop-blur rounded-3xl p-6 border border-slate-800 hover:border-cyan-500/50 transition-all duration-300 text-center card-hover group">
+                    <CircularGauge value={92} max={100} color="#06b6d4" sublabel="Conforme" />
+                    <p className="mt-3 text-[10px] text-slate-500 font-black uppercase group-hover:text-cyan-400 transition-colors">🚛 Flotte VME</p>
                 </div>
-                <div className="bg-slate-900/50 backdrop-blur rounded-3xl p-6 border border-slate-800 hover:border-cyan-500/30 transition text-center">
-                    <CircularGauge value={kpiData.activeCerts} max={1000} color="#06b6d4" sublabel="Certifs" />
-                    <p className="mt-3 text-[10px] text-slate-500 font-black uppercase">Permis Actifs</p>
+                <div className="bg-slate-900/50 backdrop-blur rounded-3xl p-6 border border-slate-800 hover:border-amber-500/50 transition-all duration-300 text-center card-hover group">
+                    <CircularGauge value={kpiData.activeCerts} max={1000} color="#f59e0b" sublabel="Actifs" />
+                    <p className="mt-3 text-[10px] text-slate-500 font-black uppercase group-hover:text-amber-400 transition-colors">🎫 Permis</p>
                 </div>
-                <div className="bg-slate-900/50 backdrop-blur rounded-3xl p-6 border border-slate-800 hover:border-emerald-500/30 transition text-center">
-                    <CircularGauge value={kpiData.totalPresences} max={3000} color="#10b981" sublabel="Total" />
-                    <p className="mt-3 text-[10px] text-slate-500 font-black uppercase">Présences YTD</p>
+                <div className="bg-slate-900/50 backdrop-blur rounded-3xl p-6 border border-slate-800 hover:border-green-500/50 transition-all duration-300 text-center card-hover group">
+                    <CircularGauge value={kpiData.attendanceRate} color="#22c55e" sublabel="Présents" />
+                    <p className="mt-3 text-[10px] text-slate-500 font-black uppercase group-hover:text-green-400 transition-colors">👷 Effectifs</p>
                 </div>
             </div>
 
             {/* MAIN CONTENT GRID */}
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
 
-                {/* TREND CHART (2/3) */}
+                {/* 🔥 HOT ITEMS - Pending Approvals & Critical Actions (2/3) */}
                 <div className="lg:col-span-2 bg-slate-900/50 backdrop-blur rounded-3xl p-6 border border-slate-800">
                     <div className="flex justify-between items-center mb-6">
                         <div className="flex items-center gap-3">
-                            <div className="w-10 h-10 bg-blue-500/20 rounded-xl flex items-center justify-center">
-                                <TrendingUp className="text-blue-400" size={20} />
+                            <div className="w-10 h-10 bg-red-500/20 rounded-xl flex items-center justify-center animate-pulse">
+                                <AlertOctagon className="text-red-400" size={20} />
                             </div>
                             <div>
-                                <h3 className="font-black text-slate-50">Évolution Mensuelle</h3>
-                                <p className="text-xs text-slate-500">Présences par mois • 2026</p>
+                                <h3 className="font-black text-slate-50">Hot Items</h3>
+                                <p className="text-xs text-slate-500">Actions urgentes & Approbations en attente</p>
                             </div>
                         </div>
-                        <div className="flex items-center gap-2">
-                            <span className="w-3 h-3 rounded-full bg-blue-500"></span>
-                            <span className="text-xs text-slate-400">Présences</span>
+                        <span className="text-xs font-black text-red-400 bg-red-500/20 px-3 py-1 rounded-full animate-pulse">
+                            {hotItems.reduce((sum, item) => sum + item.count, 0)} en attente
+                        </span>
+                    </div>
+
+                    <div className="space-y-3">
+                        {hotItems.map((item) => {
+                            const Icon = item.icon;
+                            const urgencyColors: Record<string, string> = {
+                                critical: 'border-red-500/50 bg-red-500/10',
+                                high: 'border-amber-500/50 bg-amber-500/10',
+                                medium: 'border-blue-500/50 bg-blue-500/10',
+                            };
+                            const textColors: Record<string, string> = {
+                                critical: 'text-red-400',
+                                high: 'text-amber-400',
+                                medium: 'text-blue-400',
+                            };
+                            const isCritical = item.urgency === 'critical';
+
+                            return (
+                                <div
+                                    key={item.id}
+                                    className={`flex items-center gap-4 p-4 rounded-2xl border ${urgencyColors[item.urgency]} hover:scale-[1.01] transition-all cursor-pointer ${isCritical ? 'animate-pulse' : ''}`}
+                                >
+                                    <div className={`w-12 h-12 rounded-xl flex items-center justify-center ${isCritical ? 'bg-red-500/30 animate-pulse' : 'bg-slate-800'}`}>
+                                        <Icon className={textColors[item.urgency]} size={24} />
+                                    </div>
+                                    <div className="flex-1">
+                                        <p className="font-bold text-slate-200">{item.title}</p>
+                                        <p className="text-xs text-slate-500">{item.category}</p>
+                                    </div>
+                                    <div className="text-right">
+                                        <span className={`text-2xl font-black ${textColors[item.urgency]}`}>{item.count}</span>
+                                        <p className="text-[10px] text-slate-500 uppercase">en attente</p>
+                                    </div>
+                                    <ChevronRight className="text-slate-600" size={20} />
+                                </div>
+                            );
+                        })}
+                    </div>
+                </div>
+
+                {/* 📊 TEAM PERFORMANCE (1/3) */}
+                <div className="bg-slate-900/50 backdrop-blur rounded-3xl p-6 border border-slate-800">
+                    <div className="flex justify-between items-center mb-6">
+                        <div className="flex items-center gap-3">
+                            <div className="w-10 h-10 bg-emerald-500/20 rounded-xl flex items-center justify-center">
+                                <TrendingUp className="text-emerald-400" size={20} />
+                            </div>
+                            <div>
+                                <h3 className="font-black text-slate-50">Performance Équipes</h3>
+                                <p className="text-xs text-slate-500">Scores du jour</p>
+                            </div>
                         </div>
                     </div>
 
-                    {/* Custom Bar Chart */}
-                    <div className="h-[280px] flex items-end justify-between gap-2 px-4">
-                        {DATA_TENDANCE.map((item, idx) => {
-                            const height = (item.presence / 250) * 100;
-                            const isHighest = item.presence === Math.max(...DATA_TENDANCE.map(d => d.presence));
+                    <div className="space-y-4">
+                        {teamScores.map((team, idx) => {
+                            const scoreColor = team.score >= 95 ? 'text-emerald-400' : team.score >= 85 ? 'text-blue-400' : 'text-amber-400';
+                            const barColor = team.score >= 95 ? 'bg-emerald-500' : team.score >= 85 ? 'bg-blue-500' : 'bg-amber-500';
+                            const trendIcon = team.trend === 'up' ? '↑' : team.trend === 'down' ? '↓' : '→';
+                            const trendColor = team.trend === 'up' ? 'text-emerald-400' : team.trend === 'down' ? 'text-red-400' : 'text-slate-400';
+
                             return (
-                                <div key={idx} className="flex-1 flex flex-col items-center gap-2">
-                                    <span className="text-[10px] text-slate-500 font-bold">{item.presence}</span>
-                                    <div
-                                        className={`w-full rounded-t-lg transition-all duration-500 ${isHighest ? 'bg-gradient-to-t from-blue-600 to-blue-400 shadow-lg shadow-blue-500/30' : 'bg-gradient-to-t from-slate-700 to-slate-600 hover:from-blue-600/50 hover:to-blue-500/50'}`}
-                                        style={{ height: `${height}%` }}
-                                    />
-                                    <span className="text-[10px] text-slate-500 font-medium">{item.name}</span>
+                                <div key={idx} className="p-3 bg-slate-800/30 rounded-xl hover:bg-slate-800/50 transition">
+                                    <div className="flex justify-between items-center mb-2">
+                                        <span className="font-bold text-slate-200">{team.team}</span>
+                                        <div className="flex items-center gap-2">
+                                            <span className={`text-xl font-black ${scoreColor}`}>{team.score}%</span>
+                                            <span className={`text-sm ${trendColor}`}>{trendIcon}</span>
+                                        </div>
+                                    </div>
+                                    <div className="w-full h-2 bg-slate-700 rounded-full overflow-hidden">
+                                        <div
+                                            className={`h-full ${barColor} rounded-full transition-all duration-500`}
+                                            style={{ width: `${team.score}%` }}
+                                        />
+                                    </div>
+                                    {team.incidents > 0 && (
+                                        <p className="text-[10px] text-red-400 mt-1 flex items-center gap-1">
+                                            <AlertTriangle size={10} /> {team.incidents} incident(s) ouvert(s)
+                                        </p>
+                                    )}
                                 </div>
                             );
                         })}
@@ -362,42 +483,42 @@ export default function DashboardPage() {
 
             </div>
 
-            {/* QUICK STATS ROW */}
+            {/* QUICK STATS ROW - Positive Company Highlights */}
             <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mt-6">
-                <div className="bg-slate-900/50 backdrop-blur rounded-2xl p-5 border border-slate-800 flex items-center gap-4">
+                <div className="bg-gradient-to-br from-emerald-900/50 to-slate-900/50 backdrop-blur rounded-2xl p-5 border border-emerald-700/50 flex items-center gap-4">
                     <div className="w-12 h-12 bg-emerald-500/20 rounded-xl flex items-center justify-center">
-                        <Fuel className="text-emerald-400" size={24} />
+                        <Shield className="text-emerald-400" size={24} />
                     </div>
                     <div>
-                        <p className="text-2xl font-black text-slate-50">{kpiData.complianceRate.toFixed(0)}%</p>
-                        <p className="text-[10px] text-slate-500 font-black uppercase">Jauge Compliance</p>
+                        <p className="text-2xl font-black text-emerald-400">47</p>
+                        <p className="text-[10px] text-slate-400 font-black uppercase">Jours sans Incident</p>
                     </div>
                 </div>
-                <div className="bg-slate-900/50 backdrop-blur rounded-2xl p-5 border border-slate-800 flex items-center gap-4">
-                    <div className="w-12 h-12 bg-blue-500/20 rounded-xl flex items-center justify-center">
-                        <Target className="text-blue-400" size={24} />
-                    </div>
-                    <div>
-                        <p className="text-2xl font-black text-slate-50">92%</p>
-                        <p className="text-[10px] text-slate-500 font-black uppercase">Objectif Atteint</p>
-                    </div>
-                </div>
-                <div className="bg-slate-900/50 backdrop-blur rounded-2xl p-5 border border-slate-800 flex items-center gap-4">
+                <div className="bg-gradient-to-br from-purple-900/50 to-slate-900/50 backdrop-blur rounded-2xl p-5 border border-purple-700/50 flex items-center gap-4">
                     <div className="w-12 h-12 bg-purple-500/20 rounded-xl flex items-center justify-center">
-                        <Users className="text-purple-400" size={24} />
+                        <Calendar className="text-purple-400" size={24} />
                     </div>
                     <div>
-                        <p className="text-2xl font-black text-slate-50">142</p>
-                        <p className="text-[10px] text-slate-500 font-black uppercase">Agents Actifs</p>
+                        <p className="text-2xl font-black text-purple-400">12</p>
+                        <p className="text-[10px] text-slate-400 font-black uppercase">Formations Actives</p>
                     </div>
                 </div>
-                <div className="bg-slate-900/50 backdrop-blur rounded-2xl p-5 border border-slate-800 flex items-center gap-4">
+                <div className="bg-gradient-to-br from-cyan-900/50 to-slate-900/50 backdrop-blur rounded-2xl p-5 border border-cyan-700/50 flex items-center gap-4">
                     <div className="w-12 h-12 bg-cyan-500/20 rounded-xl flex items-center justify-center">
-                        <Shield className="text-cyan-400" size={24} />
+                        <Gauge className="text-cyan-400" size={24} />
                     </div>
                     <div>
-                        <p className="text-2xl font-black text-slate-50">0</p>
-                        <p className="text-[10px] text-slate-500 font-black uppercase">Incidents J-30</p>
+                        <p className="text-2xl font-black text-cyan-400">98%</p>
+                        <p className="text-[10px] text-slate-400 font-black uppercase">Disponibilité Flotte</p>
+                    </div>
+                </div>
+                <div className="bg-gradient-to-br from-amber-900/50 to-slate-900/50 backdrop-blur rounded-2xl p-5 border border-amber-700/50 flex items-center gap-4">
+                    <div className="w-12 h-12 bg-amber-500/20 rounded-xl flex items-center justify-center">
+                        <Users className="text-amber-400" size={24} />
+                    </div>
+                    <div>
+                        <p className="text-2xl font-black text-amber-400">{kpiData.totalPresences || 142}</p>
+                        <p className="text-[10px] text-slate-400 font-black uppercase">Équipe Active</p>
                     </div>
                 </div>
             </div>
