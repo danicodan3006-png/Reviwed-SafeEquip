@@ -60,6 +60,166 @@ type Prospect = {
     paymentConfirmedAt: Date | null;
 };
 
+// Payment Options Section Component
+function PaymentOptionsSection({ prospect }: { prospect: Prospect }) {
+    const [stripeLoading, setStripeLoading] = useState(false);
+    const [paypalLoading, setPaypalLoading] = useState(false);
+    const [error, setError] = useState<string | null>(null);
+
+    const handleStripePayment = async () => {
+        setStripeLoading(true);
+        setError(null);
+        try {
+            const response = await fetch('/api/payments/stripe/checkout', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ reference: prospect.reference }),
+            });
+            const data = await response.json();
+            if (data.success && data.url) {
+                window.location.href = data.url;
+            } else {
+                setError(data.error || 'Erreur Stripe');
+            }
+        } catch (err) {
+            setError('Erreur de connexion');
+        } finally {
+            setStripeLoading(false);
+        }
+    };
+
+    const handlePayPalPayment = async () => {
+        setPaypalLoading(true);
+        setError(null);
+        try {
+            const response = await fetch('/api/payments/paypal/create-order', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ reference: prospect.reference }),
+            });
+            const data = await response.json();
+            if (data.success && data.approvalUrl) {
+                window.location.href = data.approvalUrl;
+            } else {
+                setError(data.error || 'Erreur PayPal');
+            }
+        } catch (err) {
+            setError('Erreur de connexion');
+        } finally {
+            setPaypalLoading(false);
+        }
+    };
+
+    return (
+        <div className="mt-8 bg-white rounded-2xl p-6 shadow-sm border border-slate-200">
+            <h2 className="text-lg font-black text-slate-800 mb-2 flex items-center gap-2">
+                <CreditCard size={20} className="text-blue-600" />
+                Options de Paiement
+            </h2>
+            <p className="text-sm text-slate-500 mb-6">
+                Montant à payer: <span className="font-black text-slate-800">${prospect.totalFirstYear?.toLocaleString()}</span>
+            </p>
+
+            {error && (
+                <div className="mb-4 p-3 bg-red-50 border border-red-200 rounded-lg text-red-600 text-sm">
+                    {error}
+                </div>
+            )}
+
+            {/* Online Payment Options */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
+                {/* Stripe - Credit Card */}
+                <button
+                    onClick={handleStripePayment}
+                    disabled={stripeLoading}
+                    className="p-5 bg-gradient-to-r from-indigo-600 to-purple-600 rounded-xl text-white hover:from-indigo-700 hover:to-purple-700 transition disabled:opacity-50 group"
+                >
+                    <div className="flex items-center justify-between mb-3">
+                        <div className="flex items-center gap-2">
+                            <CreditCard size={24} />
+                            <span className="font-black text-lg">Carte Bancaire</span>
+                        </div>
+                        {stripeLoading && <Loader2 size={20} className="animate-spin" />}
+                    </div>
+                    <p className="text-sm text-white/80 text-left">Visa, Mastercard, Amex</p>
+                    <p className="text-xs text-white/60 text-left mt-1">Paiement sécurisé par Stripe</p>
+                </button>
+
+                {/* PayPal */}
+                <button
+                    onClick={handlePayPalPayment}
+                    disabled={paypalLoading}
+                    className="p-5 bg-gradient-to-r from-blue-500 to-blue-600 rounded-xl text-white hover:from-blue-600 hover:to-blue-700 transition disabled:opacity-50 group"
+                >
+                    <div className="flex items-center justify-between mb-3">
+                        <div className="flex items-center gap-2">
+                            <svg className="w-6 h-6" viewBox="0 0 24 24" fill="currentColor">
+                                <path d="M20.067 8.478c.492.88.556 2.014.3 3.327-.74 3.806-3.276 5.12-6.514 5.12h-.5a.805.805 0 0 0-.794.68l-.04.22-.63 3.993-.032.17a.804.804 0 0 1-.794.679H7.72a.483.483 0 0 1-.477-.558L7.418 21h1.518l.95-6.02h1.385c4.678 0 7.75-2.203 8.796-6.502zm-2.96-5.09c.762.868.983 1.81.647 3.203-.053.22-.112.428-.18.627-.864 2.55-2.865 3.936-5.81 3.936H9.49l-1.07 6.8H5.15l2.78-17.6h5.56c1.645 0 2.873.372 3.617 1.034z" />
+                            </svg>
+                            <span className="font-black text-lg">PayPal</span>
+                        </div>
+                        {paypalLoading && <Loader2 size={20} className="animate-spin" />}
+                    </div>
+                    <p className="text-sm text-white/80 text-left">Compte PayPal ou Carte</p>
+                    <p className="text-xs text-white/60 text-left mt-1">Protection des achats PayPal</p>
+                </button>
+            </div>
+
+            {/* Alternative Payment Methods */}
+            <div className="border-t border-slate-200 pt-6">
+                <h3 className="text-sm font-bold text-slate-500 uppercase tracking-wide mb-4">
+                    Autres options de paiement
+                </h3>
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    {/* Virement Bancaire */}
+                    <div className="p-4 bg-slate-50 rounded-xl border border-slate-200">
+                        <div className="flex items-center gap-2 mb-3">
+                            <Banknote size={20} className="text-blue-600" />
+                            <span className="font-bold text-slate-800">Virement Bancaire</span>
+                        </div>
+                        <div className="text-xs text-slate-500 space-y-1">
+                            <p><span className="font-medium">Banque:</span> Equity Bank</p>
+                            <p><span className="font-medium">Compte:</span> 0001-0234567-89</p>
+                            <p><span className="font-medium">SWIFT:</span> EQBLCDKI</p>
+                            <p><span className="font-medium">Réf:</span> {prospect.reference}</p>
+                        </div>
+                    </div>
+
+                    {/* Mobile Money */}
+                    <div className="p-4 bg-slate-50 rounded-xl border border-slate-200">
+                        <div className="flex items-center gap-2 mb-3">
+                            <Smartphone size={20} className="text-green-600" />
+                            <span className="font-bold text-slate-800">Mobile Money</span>
+                        </div>
+                        <div className="text-xs text-slate-500 space-y-1">
+                            <p><span className="font-medium">M-Pesa:</span> +243 81 XXX XXXX</p>
+                            <p><span className="font-medium">Airtel:</span> +243 99 XXX XXXX</p>
+                            <p><span className="font-medium">Orange:</span> +243 84 XXX XXXX</p>
+                            <p><span className="font-medium">Réf:</span> {prospect.reference}</p>
+                        </div>
+                    </div>
+
+                    {/* Upload Preuve */}
+                    <div className="p-4 bg-blue-50 rounded-xl border border-blue-200">
+                        <div className="flex items-center gap-2 mb-3">
+                            <Upload size={20} className="text-blue-600" />
+                            <span className="font-bold text-blue-800">Preuve de Paiement</span>
+                        </div>
+                        <p className="text-xs text-blue-600 mb-3">
+                            Après virement/Mobile Money
+                        </p>
+                        <label className="w-full py-2 px-3 bg-blue-600 text-white rounded-lg font-bold text-xs text-center cursor-pointer hover:bg-blue-700 transition flex items-center justify-center gap-2">
+                            <Upload size={14} />
+                            Télécharger Reçu
+                            <input type="file" className="hidden" accept="image/*,.pdf" title="Upload payment proof" />
+                        </label>
+                    </div>
+                </div>
+            </div>
+        </div>
+    );
+}
+
 export default function OnboardingWaitingPage() {
     const params = useParams();
     const reference = params.ref as string;
@@ -187,8 +347,8 @@ export default function OnboardingWaitingPage() {
                             return (
                                 <div key={step.key} className="relative z-10 flex flex-col items-center">
                                     <div className={`w-12 h-12 rounded-full flex items-center justify-center transition-all ${isCompleted ? 'bg-blue-600 text-white' :
-                                            isCurrent ? 'bg-blue-100 text-blue-600 ring-4 ring-blue-200' :
-                                                'bg-slate-100 text-slate-400'
+                                        isCurrent ? 'bg-blue-100 text-blue-600 ring-4 ring-blue-200' :
+                                            'bg-slate-100 text-slate-400'
                                         }`}>
                                         {isCompleted ? <CheckCircle size={24} /> : <Icon size={20} />}
                                     </div>
@@ -292,58 +452,7 @@ export default function OnboardingWaitingPage() {
 
                 {/* Payment Options - Show when waiting for payment */}
                 {(prospect.status === 'QUOTATION_APPROVED' || prospect.status === 'INVOICE_SENT') && (
-                    <div className="mt-8 bg-white rounded-2xl p-6 shadow-sm border border-slate-200">
-                        <h2 className="text-lg font-black text-slate-800 mb-6 flex items-center gap-2">
-                            <CreditCard size={20} className="text-blue-600" />
-                            Options de Paiement
-                        </h2>
-
-                        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                            {/* Virement Bancaire */}
-                            <div className="p-4 bg-slate-50 rounded-xl border border-slate-200">
-                                <div className="flex items-center gap-2 mb-3">
-                                    <Banknote size={20} className="text-blue-600" />
-                                    <span className="font-bold text-slate-800">Virement Bancaire</span>
-                                </div>
-                                <div className="text-xs text-slate-500 space-y-1">
-                                    <p><span className="font-medium">Banque:</span> Equity Bank</p>
-                                    <p><span className="font-medium">Compte:</span> 0001-0234567-89</p>
-                                    <p><span className="font-medium">SWIFT:</span> EQBLCDKI</p>
-                                    <p><span className="font-medium">Référence:</span> {prospect.reference}</p>
-                                </div>
-                            </div>
-
-                            {/* Mobile Money */}
-                            <div className="p-4 bg-slate-50 rounded-xl border border-slate-200">
-                                <div className="flex items-center gap-2 mb-3">
-                                    <Smartphone size={20} className="text-green-600" />
-                                    <span className="font-bold text-slate-800">Mobile Money</span>
-                                </div>
-                                <div className="text-xs text-slate-500 space-y-1">
-                                    <p><span className="font-medium">M-Pesa:</span> +243 81 XXX XXXX</p>
-                                    <p><span className="font-medium">Airtel:</span> +243 99 XXX XXXX</p>
-                                    <p><span className="font-medium">Orange:</span> +243 84 XXX XXXX</p>
-                                    <p><span className="font-medium">Référence:</span> {prospect.reference}</p>
-                                </div>
-                            </div>
-
-                            {/* Upload Preuve */}
-                            <div className="p-4 bg-blue-50 rounded-xl border border-blue-200">
-                                <div className="flex items-center gap-2 mb-3">
-                                    <Upload size={20} className="text-blue-600" />
-                                    <span className="font-bold text-blue-800">Preuve de Paiement</span>
-                                </div>
-                                <p className="text-xs text-blue-600 mb-3">
-                                    Après paiement, téléchargez votre reçu ici.
-                                </p>
-                                <label className="w-full py-3 px-4 bg-blue-600 text-white rounded-lg font-bold text-sm text-center cursor-pointer hover:bg-blue-700 transition flex items-center justify-center gap-2">
-                                    <Upload size={16} />
-                                    Télécharger Reçu
-                                    <input type="file" className="hidden" accept="image/*,.pdf" />
-                                </label>
-                            </div>
-                        </div>
-                    </div>
+                    <PaymentOptionsSection prospect={prospect} />
                 )}
 
                 {/* Payment Proof Submitted */}
