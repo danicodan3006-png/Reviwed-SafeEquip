@@ -1,0 +1,380 @@
+'use client';
+
+import { useState, useEffect } from 'react';
+import { useParams } from 'next/navigation';
+import Link from 'next/link';
+import {
+    Shield,
+    CheckCircle,
+    Clock,
+    FileText,
+    CreditCard,
+    Upload,
+    ArrowRight,
+    Phone,
+    Mail,
+    Building2,
+    Banknote,
+    Smartphone,
+    AlertCircle,
+    Loader2,
+    Eye,
+    Download
+} from 'lucide-react';
+import { getProspectByReference } from '@/lib/actions/onboarding';
+
+// Status steps configuration
+const STEPS = [
+    { key: 'PENDING_APPROVAL', label: 'Demande Reçue', icon: FileText },
+    { key: 'QUOTATION_APPROVED', label: 'Cotation Approuvée', icon: CheckCircle },
+    { key: 'INVOICE_SENT', label: 'Facture Envoyée', icon: FileText },
+    { key: 'PAYMENT_SUBMITTED', label: 'Paiement Soumis', icon: CreditCard },
+    { key: 'PAYMENT_CONFIRMED', label: 'Compte Actif', icon: CheckCircle },
+];
+
+const STATUS_ORDER = ['PENDING_APPROVAL', 'QUOTATION_APPROVED', 'INVOICE_SENT', 'PAYMENT_SUBMITTED', 'PAYMENT_CONFIRMED', 'ACTIVE'];
+
+type Prospect = {
+    id: string;
+    reference: string;
+    fullName: string;
+    companyName: string;
+    email: string;
+    status: string;
+    admins: number;
+    managers: number;
+    instructors: number;
+    dataclercs: number;
+    agents: number;
+    estimatedAnnual: number | null;
+    trainingFees: number | null;
+    deploymentFee: number;
+    totalFirstYear: number | null;
+    quotationPdfUrl: string | null;
+    invoicePdfUrl: string | null;
+    paymentProofUrl: string | null;
+    createdAt: Date;
+    approvedAt: Date | null;
+    invoiceSentAt: Date | null;
+    paymentSubmittedAt: Date | null;
+    paymentConfirmedAt: Date | null;
+};
+
+export default function OnboardingWaitingPage() {
+    const params = useParams();
+    const reference = params.ref as string;
+
+    const [prospect, setProspect] = useState<Prospect | null>(null);
+    const [loading, setLoading] = useState(true);
+    const [error, setError] = useState<string | null>(null);
+
+    useEffect(() => {
+        async function loadProspect() {
+            const result = await getProspectByReference(reference);
+            if (result.success && result.prospect) {
+                setProspect(result.prospect as Prospect);
+            } else {
+                setError(result.error || 'Référence non trouvée');
+            }
+            setLoading(false);
+        }
+        loadProspect();
+    }, [reference]);
+
+    const getCurrentStepIndex = () => {
+        if (!prospect) return 0;
+        return STATUS_ORDER.indexOf(prospect.status);
+    };
+
+    const getStatusColor = (status: string) => {
+        switch (status) {
+            case 'PENDING_APPROVAL': return 'bg-yellow-100 text-yellow-600 border-yellow-200';
+            case 'QUOTATION_APPROVED': return 'bg-blue-100 text-blue-600 border-blue-200';
+            case 'INVOICE_SENT': return 'bg-indigo-100 text-indigo-600 border-indigo-200';
+            case 'PAYMENT_SUBMITTED': return 'bg-orange-100 text-orange-600 border-orange-200';
+            case 'PAYMENT_CONFIRMED':
+            case 'ACTIVE': return 'bg-green-100 text-green-600 border-green-200';
+            default: return 'bg-slate-100 text-slate-600 border-slate-200';
+        }
+    };
+
+    const getStatusMessage = (status: string) => {
+        switch (status) {
+            case 'PENDING_APPROVAL': return 'Votre demande est en cours d\'analyse par notre équipe.';
+            case 'QUOTATION_APPROVED': return 'Votre cotation a été approuvée. Veuillez effectuer le paiement.';
+            case 'INVOICE_SENT': return 'La facture pro-forma vous a été envoyée. Procédez au paiement.';
+            case 'PAYMENT_SUBMITTED': return 'Votre preuve de paiement est en cours de vérification.';
+            case 'PAYMENT_CONFIRMED':
+            case 'ACTIVE': return 'Félicitations! Votre compte est activé. Vous pouvez vous connecter.';
+            default: return '';
+        }
+    };
+
+    if (loading) {
+        return (
+            <div className="min-h-screen bg-slate-50 flex items-center justify-center">
+                <div className="text-center">
+                    <Loader2 className="w-12 h-12 text-blue-600 animate-spin mx-auto mb-4" />
+                    <p className="text-slate-500">Chargement de votre dossier...</p>
+                </div>
+            </div>
+        );
+    }
+
+    if (error || !prospect) {
+        return (
+            <div className="min-h-screen bg-slate-50 flex items-center justify-center">
+                <div className="text-center max-w-md">
+                    <AlertCircle className="w-16 h-16 text-red-500 mx-auto mb-4" />
+                    <h1 className="text-2xl font-black text-slate-800 mb-2">Référence Non Trouvée</h1>
+                    <p className="text-slate-500 mb-6">{error || 'Cette référence n\'existe pas ou a expiré.'}</p>
+                    <Link href="/" className="inline-flex items-center gap-2 px-6 py-3 bg-blue-600 text-white rounded-xl font-bold hover:bg-blue-700 transition">
+                        Retour à l&apos;accueil
+                    </Link>
+                </div>
+            </div>
+        );
+    }
+
+    const currentStep = getCurrentStepIndex();
+    const isActive = prospect.status === 'PAYMENT_CONFIRMED' || prospect.status === 'ACTIVE';
+
+    return (
+        <div className="min-h-screen bg-gradient-to-br from-slate-50 to-blue-50/30">
+            {/* Header */}
+            <header className="bg-white border-b border-slate-100 py-4 px-8">
+                <div className="max-w-5xl mx-auto flex items-center justify-between">
+                    <div className="flex items-center gap-3">
+                        <div className="bg-blue-600 p-2 rounded-xl">
+                            <Shield className="text-white" size={24} />
+                        </div>
+                        <span className="text-xl font-black text-slate-800">SafeEquip</span>
+                    </div>
+                    <div className="text-sm text-slate-500">
+                        Réf: <span className="font-bold text-slate-800">{prospect.reference}</span>
+                    </div>
+                </div>
+            </header>
+
+            <main className="max-w-5xl mx-auto px-8 py-12">
+                {/* Welcome Message */}
+                <div className="text-center mb-12">
+                    <h1 className="text-3xl font-black text-slate-800 mb-2">
+                        Bienvenue, {prospect.fullName}
+                    </h1>
+                    <p className="text-slate-500">
+                        <Building2 className="inline w-4 h-4 mr-1" />
+                        {prospect.companyName}
+                    </p>
+                </div>
+
+                {/* Stepper */}
+                <div className="bg-white rounded-2xl p-8 shadow-sm border border-slate-200 mb-8">
+                    <div className="flex items-center justify-between relative">
+                        {/* Progress Line */}
+                        <div className="absolute left-0 right-0 top-6 h-1 bg-slate-200 mx-8">
+                            <div
+                                className="h-full bg-blue-600 transition-all duration-500"
+                                style={{ width: `${(currentStep / (STEPS.length - 1)) * 100}%` }}
+                            />
+                        </div>
+
+                        {STEPS.map((step, index) => {
+                            const Icon = step.icon;
+                            const isCompleted = index < currentStep;
+                            const isCurrent = index === currentStep;
+
+                            return (
+                                <div key={step.key} className="relative z-10 flex flex-col items-center">
+                                    <div className={`w-12 h-12 rounded-full flex items-center justify-center transition-all ${isCompleted ? 'bg-blue-600 text-white' :
+                                            isCurrent ? 'bg-blue-100 text-blue-600 ring-4 ring-blue-200' :
+                                                'bg-slate-100 text-slate-400'
+                                        }`}>
+                                        {isCompleted ? <CheckCircle size={24} /> : <Icon size={20} />}
+                                    </div>
+                                    <span className={`text-xs font-bold mt-2 text-center max-w-[80px] ${isCurrent ? 'text-blue-600' : isCompleted ? 'text-slate-700' : 'text-slate-400'
+                                        }`}>
+                                        {step.label}
+                                    </span>
+                                </div>
+                            );
+                        })}
+                    </div>
+                </div>
+
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                    {/* Status Card */}
+                    <div className="bg-white rounded-2xl p-6 shadow-sm border border-slate-200">
+                        <h2 className="text-lg font-black text-slate-800 mb-4 flex items-center gap-2">
+                            <Clock size={20} className="text-blue-600" />
+                            Statut Actuel
+                        </h2>
+
+                        <div className={`p-4 rounded-xl border-2 ${getStatusColor(prospect.status)}`}>
+                            <p className="font-bold text-lg mb-1">
+                                {STEPS[currentStep]?.label || prospect.status}
+                            </p>
+                            <p className="text-sm opacity-80">
+                                {getStatusMessage(prospect.status)}
+                            </p>
+                        </div>
+
+                        {/* Documents */}
+                        {(prospect.quotationPdfUrl || prospect.invoicePdfUrl) && (
+                            <div className="mt-6">
+                                <h3 className="text-sm font-bold text-slate-500 uppercase tracking-wide mb-3">Documents</h3>
+                                <div className="space-y-2">
+                                    {prospect.quotationPdfUrl && (
+                                        <a href={prospect.quotationPdfUrl} target="_blank" rel="noopener noreferrer"
+                                            className="flex items-center gap-3 p-3 bg-slate-50 rounded-lg hover:bg-slate-100 transition">
+                                            <Download size={18} className="text-blue-600" />
+                                            <span className="text-sm font-medium">Télécharger la Cotation</span>
+                                        </a>
+                                    )}
+                                    {prospect.invoicePdfUrl && (
+                                        <a href={prospect.invoicePdfUrl} target="_blank" rel="noopener noreferrer"
+                                            className="flex items-center gap-3 p-3 bg-slate-50 rounded-lg hover:bg-slate-100 transition">
+                                            <Download size={18} className="text-green-600" />
+                                            <span className="text-sm font-medium">Télécharger la Facture</span>
+                                        </a>
+                                    )}
+                                </div>
+                            </div>
+                        )}
+                    </div>
+
+                    {/* Next Steps / Payment Options */}
+                    {!isActive ? (
+                        <div className="bg-white rounded-2xl p-6 shadow-sm border border-slate-200">
+                            <h2 className="text-lg font-black text-slate-800 mb-4">Prochaines Étapes</h2>
+                            <ol className="space-y-3">
+                                <li className={`flex items-start gap-3 ${currentStep >= 0 ? 'text-green-600' : 'text-slate-400'}`}>
+                                    <CheckCircle size={20} className="mt-0.5 flex-shrink-0" />
+                                    <span className="text-sm">Demande de devis soumise</span>
+                                </li>
+                                <li className={`flex items-start gap-3 ${currentStep >= 1 ? 'text-green-600' : 'text-slate-400'}`}>
+                                    <CheckCircle size={20} className="mt-0.5 flex-shrink-0" />
+                                    <span className="text-sm">Analyse et approbation de la cotation</span>
+                                </li>
+                                <li className={`flex items-start gap-3 ${currentStep >= 2 ? 'text-green-600' : 'text-slate-400'}`}>
+                                    <CheckCircle size={20} className="mt-0.5 flex-shrink-0" />
+                                    <span className="text-sm">Réception de la facture pro-forma</span>
+                                </li>
+                                <li className={`flex items-start gap-3 ${currentStep >= 3 ? 'text-green-600' : 'text-slate-400'}`}>
+                                    <CheckCircle size={20} className="mt-0.5 flex-shrink-0" />
+                                    <span className="text-sm">Effectuer le paiement</span>
+                                </li>
+                                <li className={`flex items-start gap-3 ${currentStep >= 4 ? 'text-green-600' : 'text-slate-400'}`}>
+                                    <CheckCircle size={20} className="mt-0.5 flex-shrink-0" />
+                                    <span className="text-sm">Activation du compte</span>
+                                </li>
+                            </ol>
+                        </div>
+                    ) : (
+                        /* Login Form - Shown when account is active */
+                        <div className="bg-gradient-to-br from-green-50 to-emerald-50 rounded-2xl p-6 shadow-sm border border-green-200">
+                            <h2 className="text-lg font-black text-green-800 mb-4 flex items-center gap-2">
+                                <CheckCircle size={20} />
+                                Votre Compte est Prêt!
+                            </h2>
+                            <p className="text-sm text-green-700 mb-6">
+                                Vous pouvez maintenant vous connecter et configurer votre espace SafeEquip.
+                            </p>
+                            <Link
+                                href="/login"
+                                className="w-full inline-flex items-center justify-center gap-2 px-6 py-4 bg-green-600 text-white rounded-xl font-black hover:bg-green-700 transition"
+                            >
+                                Accéder à la Connexion <ArrowRight size={18} />
+                            </Link>
+                        </div>
+                    )}
+                </div>
+
+                {/* Payment Options - Show when waiting for payment */}
+                {(prospect.status === 'QUOTATION_APPROVED' || prospect.status === 'INVOICE_SENT') && (
+                    <div className="mt-8 bg-white rounded-2xl p-6 shadow-sm border border-slate-200">
+                        <h2 className="text-lg font-black text-slate-800 mb-6 flex items-center gap-2">
+                            <CreditCard size={20} className="text-blue-600" />
+                            Options de Paiement
+                        </h2>
+
+                        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                            {/* Virement Bancaire */}
+                            <div className="p-4 bg-slate-50 rounded-xl border border-slate-200">
+                                <div className="flex items-center gap-2 mb-3">
+                                    <Banknote size={20} className="text-blue-600" />
+                                    <span className="font-bold text-slate-800">Virement Bancaire</span>
+                                </div>
+                                <div className="text-xs text-slate-500 space-y-1">
+                                    <p><span className="font-medium">Banque:</span> Equity Bank</p>
+                                    <p><span className="font-medium">Compte:</span> 0001-0234567-89</p>
+                                    <p><span className="font-medium">SWIFT:</span> EQBLCDKI</p>
+                                    <p><span className="font-medium">Référence:</span> {prospect.reference}</p>
+                                </div>
+                            </div>
+
+                            {/* Mobile Money */}
+                            <div className="p-4 bg-slate-50 rounded-xl border border-slate-200">
+                                <div className="flex items-center gap-2 mb-3">
+                                    <Smartphone size={20} className="text-green-600" />
+                                    <span className="font-bold text-slate-800">Mobile Money</span>
+                                </div>
+                                <div className="text-xs text-slate-500 space-y-1">
+                                    <p><span className="font-medium">M-Pesa:</span> +243 81 XXX XXXX</p>
+                                    <p><span className="font-medium">Airtel:</span> +243 99 XXX XXXX</p>
+                                    <p><span className="font-medium">Orange:</span> +243 84 XXX XXXX</p>
+                                    <p><span className="font-medium">Référence:</span> {prospect.reference}</p>
+                                </div>
+                            </div>
+
+                            {/* Upload Preuve */}
+                            <div className="p-4 bg-blue-50 rounded-xl border border-blue-200">
+                                <div className="flex items-center gap-2 mb-3">
+                                    <Upload size={20} className="text-blue-600" />
+                                    <span className="font-bold text-blue-800">Preuve de Paiement</span>
+                                </div>
+                                <p className="text-xs text-blue-600 mb-3">
+                                    Après paiement, téléchargez votre reçu ici.
+                                </p>
+                                <label className="w-full py-3 px-4 bg-blue-600 text-white rounded-lg font-bold text-sm text-center cursor-pointer hover:bg-blue-700 transition flex items-center justify-center gap-2">
+                                    <Upload size={16} />
+                                    Télécharger Reçu
+                                    <input type="file" className="hidden" accept="image/*,.pdf" />
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+                )}
+
+                {/* Payment Proof Submitted */}
+                {prospect.paymentProofUrl && prospect.status === 'PAYMENT_SUBMITTED' && (
+                    <div className="mt-8 bg-orange-50 rounded-2xl p-6 border border-orange-200">
+                        <div className="flex items-center gap-3">
+                            <Eye size={24} className="text-orange-600" />
+                            <div>
+                                <h3 className="font-bold text-orange-800">Preuve de Paiement Soumise</h3>
+                                <p className="text-sm text-orange-600">
+                                    Notre équipe vérifie votre paiement. Vous recevrez une confirmation sous 24-48h.
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+                )}
+
+                {/* Support Section */}
+                <div className="mt-8 bg-slate-100 rounded-2xl p-6 text-center">
+                    <h3 className="font-bold text-slate-700 mb-2">Besoin d&apos;aide?</h3>
+                    <p className="text-sm text-slate-500 mb-4">Notre équipe est disponible pour vous accompagner.</p>
+                    <div className="flex items-center justify-center gap-6 text-sm">
+                        <a href="mailto:support@safeequip.io" className="flex items-center gap-2 text-blue-600 hover:underline">
+                            <Mail size={16} /> support@safeequip.io
+                        </a>
+                        <a href="tel:+243000000000" className="flex items-center gap-2 text-blue-600 hover:underline">
+                            <Phone size={16} /> +243 XXX XXX XXX
+                        </a>
+                    </div>
+                </div>
+            </main>
+        </div>
+    );
+}

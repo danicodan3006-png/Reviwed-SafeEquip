@@ -111,6 +111,10 @@ model Company {
   domain        String?           // Email domain for matching
   contactPerson String?
   email         String?
+  
+  // Onboarding Status
+  setupCompletedAt DateTime?      // Null = wizard not completed
+  
   agents        Agent[]
   trainers      Trainer[]
   sessions      TrainingSession[]
@@ -119,6 +123,108 @@ model Company {
   vmeEquipment  VMEEquipment[]
   createdAt     DateTime          @default(now())
   updatedAt     DateTime          @updatedAt
+}
+
+// ═══════════════════════════════════════════════════════════════
+// SYSTÈME ONBOARDING - PROSPECTS & CONFIGURATION
+// ═══════════════════════════════════════════════════════════════
+
+model Prospect {
+  id              String    @id @default(cuid())
+  reference       String    @unique // COT-2026-XXXXX
+  
+  // Contact Info
+  fullName        String
+  companyName     String
+  email           String
+  phone           String?
+  position        String?
+  message         String?
+  
+  // Configuration demandée
+  admins          Int       @default(1)
+  managers        Int       @default(0)
+  instructors     Int       @default(0)
+  dataclercs      Int       @default(0)
+  agents          Int       @default(0)
+  
+  // Calculs
+  estimatedMonthly  Float?
+  estimatedAnnual   Float?
+  trainingFees      Float?
+  deploymentFee     Float     @default(10000)
+  totalFirstYear    Float?
+  
+  // Statut workflow
+  status          String    @default("PENDING_APPROVAL")
+  // PENDING_APPROVAL, QUOTATION_APPROVED, INVOICE_SENT, 
+  // PAYMENT_SUBMITTED, PAYMENT_CONFIRMED, ACTIVE, REJECTED
+  
+  // IDs temporaires
+  tempEmail       String?
+  tempPasswordHash String?
+  
+  // Documents
+  quotationPdfUrl   String?
+  invoicePdfUrl     String?
+  paymentProofUrl   String?
+  
+  // Timestamps
+  approvedAt          DateTime?
+  invoiceSentAt       DateTime?
+  paymentSubmittedAt  DateTime?
+  paymentConfirmedAt  DateTime?
+  activatedAt         DateTime?
+  
+  // Admin qui a traité
+  approvedBy      String?
+  confirmedBy     String?
+  
+  // Tenant créé
+  createdCompanyId String?
+  
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+  
+  @@index([status])
+  @@index([reference])
+  @@index([email])
+}
+
+model EmailTemplate {
+  id            String    @id @default(cuid())
+  triggerEvent  String    @unique
+  // NEW_REQUEST, QUOTATION_SENT, INVOICE_SENT, PAYMENT_CONFIRMED, ACCOUNT_ACTIVATED
+  subjectTemplate String
+  bodyTemplate    String   // HTML template with {{variables}}
+  isActive        Boolean  @default(true)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+}
+
+model QuotationConfig {
+  id              String    @id @default(cuid())
+  logoUrl         String?
+  companyName     String    @default("SafeEquip Mining Solutions")
+  headerText      String?
+  footerText      String?
+  termsConditions String?
+  validityDays    Int       @default(30)
+  
+  // Pricing Grid
+  priceAdmin      Float     @default(840)
+  priceManager    Float     @default(600)
+  priceInstructor Float     @default(240)
+  priceDataclerc  Float     @default(120)
+  priceAgentMonth Float     @default(0.20)
+  priceTraining   Float     @default(250)
+  priceDeployment Float     @default(10000)
+  
+  // Payment Info (JSON)
+  bankDetails     String?   // JSON: {iban, swift, bankName, accountNumber}
+  mobileMoney     String?   // JSON: {mpesa, airtel, orange}
+  
+  updatedAt       DateTime  @default(now()) @updatedAt
 }
 
 model Agent {

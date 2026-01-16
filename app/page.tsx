@@ -3,7 +3,9 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
 import Head from 'next/head';
-import { Shield, BookOpen, Users, BarChart3, CheckCircle, ArrowRight, Zap, ShieldCheck, AlertTriangle, Target, Quote, Crown, Sparkles, Info, Calculator, Send, TrendingDown, TrendingUp, Clock, Award, Lock, Wifi, FileCheck, Bell, ClipboardCheck, DollarSign, Factory, Pickaxe, Fuel, Building2, ChevronDown } from 'lucide-react';
+import { useRouter } from 'next/navigation';
+import { Shield, BookOpen, Users, BarChart3, CheckCircle, ArrowRight, Zap, ShieldCheck, AlertTriangle, Target, Quote, Crown, Sparkles, Info, Calculator, Send, TrendingDown, TrendingUp, Clock, Award, Lock, Wifi, FileCheck, Bell, ClipboardCheck, DollarSign, Factory, Pickaxe, Fuel, Building2, ChevronDown, Loader2 } from 'lucide-react';
+import { submitQuoteRequest } from '@/lib/actions/onboarding';
 
 export default function LandingPage() {
   return (
@@ -969,6 +971,7 @@ const FAQItem = ({ question, answer }: { question: string; answer: string }) => 
 
 // BUDGET SIMULATOR WIDGET WITH IDENTIFICATION FORM
 const BudgetSimulator = () => {
+  const router = useRouter();
   const [admins, setAdmins] = useState(1);
   const [managers, setManagers] = useState(2);
   const [instructors, setInstructors] = useState(3);
@@ -976,6 +979,8 @@ const BudgetSimulator = () => {
   const [agents, setAgents] = useState(100);
   const [showTooltip, setShowTooltip] = useState(false);
   const [submitted, setSubmitted] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
 
   // Identification fields
   const [contactInfo, setContactInfo] = useState({
@@ -1038,28 +1043,41 @@ const BudgetSimulator = () => {
     );
   };
 
-  // Submit Prospect to Watchtower
-  const submitProspect = () => {
-    if (!isFormValid) return;
+  // Submit Prospect to Backend and Redirect to Waiting Page
+  const submitProspect = async () => {
+    if (!isFormValid || isSubmitting) return;
 
-    const prospects = JSON.parse(localStorage.getItem('safeequip_prospects') || '[]');
-    prospects.push({
-      id: `prospect_${Date.now()}`,
-      ...contactInfo,
+    setIsSubmitting(true);
+    setSubmitError(null);
+
+    const result = await submitQuoteRequest({
+      fullName: contactInfo.fullName,
+      companyName: contactInfo.company,
+      email: contactInfo.email,
+      phone: contactInfo.phone,
+      position: contactInfo.position,
+      message: contactInfo.message,
       admins,
       managers,
       instructors,
       dataclercs,
       agents,
-      trainingFees: trainingFeesTotal,
       estimatedMonthly: totalMonthly,
       estimatedAnnual: totalAnnual,
-      grandTotalFirstYear,
-      createdAt: new Date().toISOString(),
-      status: 'new'
+      trainingFees: trainingFeesTotal,
+      totalFirstYear: grandTotalFirstYear,
     });
-    localStorage.setItem('safeequip_prospects', JSON.stringify(prospects));
-    setSubmitted(true);
+
+    if (result.success && result.redirectUrl) {
+      setSubmitted(true);
+      // Redirect to waiting page after 2 seconds
+      setTimeout(() => {
+        router.push(result.redirectUrl!);
+      }, 2000);
+    } else {
+      setSubmitError(result.error || 'Une erreur s\'est produite');
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -1288,17 +1306,31 @@ const BudgetSimulator = () => {
                   {/* Submit Button */}
                   <button
                     onClick={submitProspect}
-                    disabled={!isFormValid}
-                    className={`w-full flex items-center justify-center gap-3 px-8 py-5 rounded-2xl font-black text-base uppercase tracking-wide shadow-xl transition-all ${isFormValid
+                    disabled={!isFormValid || isSubmitting}
+                    className={`w-full flex items-center justify-center gap-3 px-8 py-5 rounded-2xl font-black text-base uppercase tracking-wide shadow-xl transition-all ${isFormValid && !isSubmitting
                       ? 'bg-gradient-to-r from-amber-500 to-orange-500 text-white hover:shadow-2xl hover:-translate-y-1'
                       : 'bg-white/20 text-white/40 cursor-not-allowed'
                       }`}
                   >
-                    <Send size={20} /> Recevoir Mon Devis Personnalisé
+                    {isSubmitting ? (
+                      <>
+                        <Loader2 size={20} className="animate-spin" /> Envoi en cours...
+                      </>
+                    ) : (
+                      <>
+                        <Send size={20} /> Recevoir Mon Devis Personnalisé
+                      </>
+                    )}
                   </button>
 
+                  {submitError && (
+                    <p className="text-center text-red-400 text-sm bg-red-500/20 rounded-lg p-3">
+                      {submitError}
+                    </p>
+                  )}
+
                   <p className="text-center text-white/40 text-xs">
-                    En soumettant, vous acceptez d'être contacté par notre équipe commerciale.
+                    En soumettant, vous acceptez d&apos;être contacté par notre équipe commerciale.
                   </p>
                 </div>
               ) : (
