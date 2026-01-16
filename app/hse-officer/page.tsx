@@ -11,6 +11,9 @@ import { useCurrentUser, getCurrentCompanyId } from '@/lib/useCurrentUser';
 import { getIncidents } from '@/lib/actions/hr';
 import Link from 'next/link';
 
+// --- EPSYLON SEED DATA (fallback) ---
+import { HSE_INCIDENTS, SITE_ZONES, EMPLOYEES } from '@/lib/seed';
+
 // Types HSE
 interface HSEIncident {
     id: string;

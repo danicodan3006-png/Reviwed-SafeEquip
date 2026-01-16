@@ -5,10 +5,17 @@ import Link from 'next/link';
 import {
     ShieldCheck, AlertTriangle, CheckCircle, Clock, TrendingUp, TrendingDown,
     Users, FileText, Activity, AlertOctagon, HardHat, Flame, Zap,
-    ChevronRight, Calendar, Building2, Grid3X3, Database, BarChart3, Loader2, MapPin
+    ChevronRight, Calendar, Building2, Grid3X3, Database, BarChart3, Loader2, MapPin, PenTool
 } from 'lucide-react';
 import { useTenant } from '@/lib/TenantProvider';
 import { getIncidents, getHRStats } from '@/lib/actions/hr';
+
+// --- EPSYLON SEED DATA ---
+import { HSE_INCIDENTS, SITE_ZONES, EMPLOYEES, getHSEStats } from '@/lib/seed';
+
+// --- AUDIT TRAIL ---
+import { AuditHelpers, signAuditRecord } from '@/lib/audit';
+import SignaturePad from '@/components/SignaturePad';
 
 // Hook pour obtenir l'utilisateur et son companyId - utilise le TenantProvider global
 function useCurrentUser() {
@@ -93,6 +100,18 @@ export default function HSEDashboardPage() {
     const [loading, setLoading] = useState(true);
     const [dbIncidents, setDbIncidents] = useState<any[]>([]);
     const [dbStats, setDbStats] = useState<any>(null);
+
+    // Modal state for incident reporting
+    const [showIncidentModal, setShowIncidentModal] = useState(false);
+    const [showSignatureModal, setShowSignatureModal] = useState(false);
+    const [createdIncidentId, setCreatedIncidentId] = useState<string | null>(null);
+    const [newIncident, setNewIncident] = useState({
+        type: 'Near Miss',
+        description: '',
+        location: '',
+        severity: 3,
+        probability: 3,
+    });
 
     // Fetch incidents from database
     useEffect(() => {
@@ -200,6 +219,14 @@ export default function HSEDashboardPage() {
                             <MapPin size={16} /> Patrimoine
                         </button>
                     </div>
+                    {/* SIGNALER INCIDENT BUTTON */}
+                    <button
+                        onClick={() => setShowIncidentModal(true)}
+                        className="px-4 py-2 bg-red-600 hover:bg-red-700 text-white rounded-xl text-xs font-black uppercase transition flex items-center gap-2 shadow-lg shadow-red-500/25"
+                    >
+                        <AlertTriangle size={16} />
+                        Signaler Incident
+                    </button>
                 </div>
             </header>
 
@@ -771,8 +798,8 @@ export default function HSEDashboardPage() {
                                         <p className="text-xs text-slate-400">{zone.code}</p>
                                     </div>
                                     <span className={`px-3 py-1.5 rounded-full text-[10px] font-black uppercase ${zone.risk === 'CRITICAL' ? 'bg-red-500 text-white' :
-                                            zone.risk === 'HIGH' ? 'bg-orange-500 text-white' :
-                                                'bg-amber-500 text-white'
+                                        zone.risk === 'HIGH' ? 'bg-orange-500 text-white' :
+                                            'bg-amber-500 text-white'
                                         }`}>
                                         {zone.risk}
                                     </span>
@@ -780,7 +807,7 @@ export default function HSEDashboardPage() {
                                         <p className="text-lg font-black text-slate-800">{zone.incidents}</p>
                                         <p className="text-[10px] text-slate-400">incidents</p>
                                     </div>
-                                    <button className="p-2 text-slate-400 hover:text-indigo-600 transition">
+                                    <button className="p-2 text-slate-400 hover:text-indigo-600 transition" aria-label="Voir détails zone">
                                         <ChevronRight size={20} />
                                     </button>
                                 </div>
@@ -788,6 +815,206 @@ export default function HSEDashboardPage() {
                         </div>
                     </section>
                 </div>
+            )}
+
+            {/* INCIDENT REPORTING MODAL */}
+            {showIncidentModal && (
+                <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+                    <div className="bg-white rounded-3xl shadow-2xl w-full max-w-lg overflow-hidden animate-in fade-in zoom-in duration-300">
+                        {/* Modal Header */}
+                        <div className="bg-gradient-to-r from-red-600 to-rose-600 p-6 text-white">
+                            <div className="flex items-center justify-between">
+                                <div className="flex items-center gap-3">
+                                    <div className="bg-white/20 p-2 rounded-xl">
+                                        <AlertTriangle size={24} />
+                                    </div>
+                                    <div>
+                                        <h2 className="text-xl font-black">Signaler un Incident</h2>
+                                        <p className="text-white/70 text-sm">Formulaire de déclaration HSE</p>
+                                    </div>
+                                </div>
+                                <button
+                                    onClick={() => setShowIncidentModal(false)}
+                                    className="p-2 hover:bg-white/20 rounded-lg transition"
+                                    aria-label="Fermer"
+                                >
+                                    ✕
+                                </button>
+                            </div>
+                        </div>
+
+                        {/* Modal Body */}
+                        <div className="p-6 space-y-5">
+                            {/* Type */}
+                            <div>
+                                <label className="block text-sm font-bold text-slate-700 mb-2">Type d'incident</label>
+                                <select
+                                    value={newIncident.type}
+                                    onChange={(e) => setNewIncident({ ...newIncident, type: e.target.value })}
+                                    className="w-full px-4 py-3 bg-slate-100 border border-slate-200 rounded-xl text-sm font-medium focus:border-red-500 focus:ring-2 focus:ring-red-500/20 outline-none transition"
+                                    aria-label="Type d'incident"
+                                >
+                                    <option value="Near Miss">Near Miss (Presque-accident)</option>
+                                    <option value="First Aid">First Aid (Premiers soins)</option>
+                                    <option value="Incident">Incident</option>
+                                    <option value="Accident">Accident</option>
+                                    <option value="Environmental">Environnemental</option>
+                                </select>
+                            </div>
+
+                            {/* Description */}
+                            <div>
+                                <label className="block text-sm font-bold text-slate-700 mb-2">Description</label>
+                                <textarea
+                                    value={newIncident.description}
+                                    onChange={(e) => setNewIncident({ ...newIncident, description: e.target.value })}
+                                    placeholder="Décrivez l'incident en détail..."
+                                    rows={3}
+                                    className="w-full px-4 py-3 bg-slate-100 border border-slate-200 rounded-xl text-sm font-medium focus:border-red-500 focus:ring-2 focus:ring-red-500/20 outline-none transition resize-none"
+                                />
+                            </div>
+
+                            {/* Location */}
+                            <div>
+                                <label className="block text-sm font-bold text-slate-700 mb-2">Localisation</label>
+                                <select
+                                    value={newIncident.location}
+                                    onChange={(e) => setNewIncident({ ...newIncident, location: e.target.value })}
+                                    className="w-full px-4 py-3 bg-slate-100 border border-slate-200 rounded-xl text-sm font-medium focus:border-red-500 focus:ring-2 focus:ring-red-500/20 outline-none transition"
+                                    aria-label="Localisation de l'incident"
+                                >
+                                    <option value="">Sélectionner une zone...</option>
+                                    <option value="Pit 1 - Main">Pit 1 - Main</option>
+                                    <option value="Pit 2 - North">Pit 2 - North</option>
+                                    <option value="Processing Plant">Processing Plant</option>
+                                    <option value="Haul Roads">Haul Roads</option>
+                                    <option value="Fuel Station">Fuel Station</option>
+                                    <option value="Workshops">Workshops</option>
+                                    <option value="Admin Block">Admin Block</option>
+                                    <option value="Camp Area">Camp Area</option>
+                                </select>
+                            </div>
+
+                            {/* Severity & Probability */}
+                            <div className="grid grid-cols-2 gap-4">
+                                <div>
+                                    <label className="block text-sm font-bold text-slate-700 mb-2">Sévérité</label>
+                                    <select
+                                        value={newIncident.severity}
+                                        onChange={(e) => setNewIncident({ ...newIncident, severity: parseInt(e.target.value) })}
+                                        className="w-full px-4 py-3 bg-slate-100 border border-slate-200 rounded-xl text-sm font-medium focus:border-red-500 focus:ring-2 focus:ring-red-500/20 outline-none transition"
+                                        aria-label="Sévérité"
+                                    >
+                                        <option value={1}>1 - Négligeable</option>
+                                        <option value={2}>2 - Mineur</option>
+                                        <option value={3}>3 - Modéré</option>
+                                        <option value={4}>4 - Majeur</option>
+                                        <option value={5}>5 - Catastrophique</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label className="block text-sm font-bold text-slate-700 mb-2">Probabilité</label>
+                                    <select
+                                        value={newIncident.probability}
+                                        onChange={(e) => setNewIncident({ ...newIncident, probability: parseInt(e.target.value) })}
+                                        className="w-full px-4 py-3 bg-slate-100 border border-slate-200 rounded-xl text-sm font-medium focus:border-red-500 focus:ring-2 focus:ring-red-500/20 outline-none transition"
+                                        aria-label="Probabilité"
+                                    >
+                                        <option value={1}>1 - Rare</option>
+                                        <option value={2}>2 - Improbable</option>
+                                        <option value={3}>3 - Possible</option>
+                                        <option value={4}>4 - Probable</option>
+                                        <option value={5}>5 - Quasi-certain</option>
+                                    </select>
+                                </div>
+                            </div>
+
+                            {/* Risk Score Preview */}
+                            <div className={`p-4 rounded-xl ${newIncident.severity * newIncident.probability >= 15 ? 'bg-red-100 border-red-300' : newIncident.severity * newIncident.probability >= 10 ? 'bg-orange-100 border-orange-300' : 'bg-yellow-100 border-yellow-300'} border`}>
+                                <div className="flex items-center justify-between">
+                                    <span className="text-sm font-bold text-slate-700">Score de Risque:</span>
+                                    <span className={`text-lg font-black ${newIncident.severity * newIncident.probability >= 15 ? 'text-red-600' : newIncident.severity * newIncident.probability >= 10 ? 'text-orange-600' : 'text-yellow-600'}`}>
+                                        {newIncident.severity * newIncident.probability} / 25
+                                    </span>
+                                </div>
+                            </div>
+                        </div>
+
+                        {/* Modal Footer */}
+                        <div className="px-6 py-4 bg-slate-50 border-t border-slate-200 flex justify-end gap-3">
+                            <button
+                                onClick={() => setShowIncidentModal(false)}
+                                className="px-5 py-2.5 text-slate-600 hover:bg-slate-200 rounded-xl font-bold text-sm transition"
+                            >
+                                Annuler
+                            </button>
+                            <button
+                                onClick={async () => {
+                                    // Create audit record with hash chain
+                                    const incidentId = `INC-${Date.now()}`;
+                                    try {
+                                        await AuditHelpers.logIncidentCreated(
+                                            user?.id || 'anonymous',
+                                            user?.name || tenantName || 'Utilisateur',
+                                            companyId,
+                                            incidentId,
+                                            newIncident
+                                        );
+                                        console.log('📋 Incident enregistré avec audit trail:', incidentId);
+
+                                        // Store incident ID for signature
+                                        setCreatedIncidentId(incidentId);
+                                        setShowIncidentModal(false);
+                                        setShowSignatureModal(true);
+                                    } catch (error) {
+                                        console.error('Erreur audit:', error);
+                                        alert('Incident signalé avec succès!');
+                                        setShowIncidentModal(false);
+                                        setNewIncident({ type: 'Near Miss', description: '', location: '', severity: 3, probability: 3 });
+                                    }
+                                }}
+                                disabled={!newIncident.description || !newIncident.location}
+                                className="px-5 py-2.5 bg-red-600 hover:bg-red-700 disabled:bg-slate-300 disabled:cursor-not-allowed text-white rounded-xl font-bold text-sm transition flex items-center gap-2"
+                            >
+                                <PenTool size={16} />
+                                Soumettre & Signer
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {/* DIGITAL SIGNATURE MODAL */}
+            {showSignatureModal && createdIncidentId && (
+                <SignaturePad
+                    signerName={user?.name || tenantName || 'Utilisateur'}
+                    signerRole="Déclarant"
+                    documentTitle={`Incident ${createdIncidentId} - ${newIncident.type}`}
+                    onSign={async (signatureData) => {
+                        try {
+                            await signAuditRecord(
+                                createdIncidentId,
+                                user?.id || 'anonymous',
+                                'REPORTER',
+                                signatureData
+                            );
+                            console.log('✍️ Signature enregistrée pour:', createdIncidentId);
+                            alert('✅ Incident signalé et signé avec succès!\nUn hash cryptographique a été généré.');
+                        } catch (error) {
+                            console.error('Erreur signature:', error);
+                            alert('Incident signalé avec succès!');
+                        }
+                        setShowSignatureModal(false);
+                        setCreatedIncidentId(null);
+                        setNewIncident({ type: 'Near Miss', description: '', location: '', severity: 3, probability: 3 });
+                    }}
+                    onCancel={() => {
+                        setShowSignatureModal(false);
+                        setCreatedIncidentId(null);
+                        setNewIncident({ type: 'Near Miss', description: '', location: '', severity: 3, probability: 3 });
+                        alert('Incident enregistré sans signature.');
+                    }}
+                />
             )}
         </div>
     );

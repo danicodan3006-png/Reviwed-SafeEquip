@@ -16,9 +16,12 @@ import { AlertsPanel, AlertBadge } from '@/components/AlertsPanel';
 import { useTenant } from '@/lib/TenantProvider';
 import { getHRStats, getAgents, getIncidents, getTrainingSessions } from '@/lib/actions/hr';
 
-// --- DEPARTMENTS & ZONES for CEO Filters ---
-const DEPARTMENTS = ['Tous', 'Mining', 'Maintenance', 'Logistics', 'HSE', 'Training'];
-const ZONES = ['Toutes', 'Zone A', 'Zone B', 'Zone C', 'Pit Central', 'Atelier'];
+// --- EPSYLON SEED DATA ---
+import { DEPARTMENTS as EPSYLON_DEPTS, SITE_ZONES, getDashboardStats, getHSEStats, getVMEStats, getDepartmentKPIs, getZoneRiskStatus, HSE_INCIDENTS, VME_EQUIPMENT, EMPLOYEES } from '@/lib/seed';
+
+// --- DEPARTMENTS & ZONES from Epsylon Data ---
+const DEPARTMENTS = ['Tous', ...EPSYLON_DEPTS.map(d => d.name)];
+const ZONES = ['Toutes', ...SITE_ZONES.map(z => z.name)];
 
 // --- DONNÉES SIMULÉES ---
 const DATA_TENDANCE = [
@@ -55,22 +58,68 @@ export default function DashboardPage() {
     const [selectedDepartment, setSelectedDepartment] = useState('Tous');
     const [selectedZone, setSelectedZone] = useState('Toutes');
 
-    // Hot Items - Pending Approvals & Critical Actions
+    // Filtered data based on department/zone selection
+    const filteredData = useMemo(() => {
+        const deptFilter = selectedDepartment === 'Tous' ? null : selectedDepartment;
+        const zoneFilter = selectedZone === 'Toutes' ? null : selectedZone;
+
+        // Filter employees by department
+        const filteredEmployees = deptFilter
+            ? EMPLOYEES.filter(e => e.department === deptFilter)
+            : EMPLOYEES;
+
+        // Filter VME by department
+        const filteredVME = deptFilter
+            ? VME_EQUIPMENT.filter(v => v.department === deptFilter)
+            : VME_EQUIPMENT;
+
+        // Filter incidents by department and zone
+        let filteredIncidents = HSE_INCIDENTS;
+        if (deptFilter) {
+            filteredIncidents = filteredIncidents.filter(i => i.department === deptFilter);
+        }
+        if (zoneFilter) {
+            filteredIncidents = filteredIncidents.filter(i => i.location.includes(zoneFilter));
+        }
+
+        return {
+            employees: filteredEmployees,
+            vme: filteredVME,
+            incidents: filteredIncidents,
+            openIncidents: filteredIncidents.filter(i => i.status !== 'CLOSED').length,
+            vmeActive: filteredVME.filter(v => v.status === 'ACTIVE').length,
+            vmeMaintenance: filteredVME.filter(v => v.status === 'MAINTENANCE').length,
+        };
+    }, [selectedDepartment, selectedZone]);
+
+    // Hot Items - Pending Approvals & Critical Actions (now with filtered counts)
     const hotItems = useMemo(() => [
         { id: 1, type: 'approval', icon: ClipboardCheck, title: 'Validation Permis en attente', count: 3, urgency: 'high', category: 'HSE' },
-        { id: 2, type: 'approval', icon: FileWarning, title: 'Incidents non clôturés', count: 2, urgency: 'critical', category: 'HSE' },
-        { id: 3, type: 'alert', icon: Truck, title: 'Véhicules VME - Inspection due', count: 5, urgency: 'medium', category: 'VME' },
+        { id: 2, type: 'approval', icon: FileWarning, title: 'Incidents non clôturés', count: filteredData.openIncidents, urgency: filteredData.openIncidents > 3 ? 'critical' : 'high', category: 'HSE' },
+        { id: 3, type: 'alert', icon: Truck, title: 'Véhicules VME - Maintenance', count: filteredData.vmeMaintenance, urgency: filteredData.vmeMaintenance > 3 ? 'critical' : 'medium', category: 'VME' },
         { id: 4, type: 'training', icon: GraduationCap, title: 'Formations expirantes J-30', count: 8, urgency: 'high', category: 'Training' },
         { id: 5, type: 'env', icon: Leaf, title: 'Alertes Environnement actives', count: 1, urgency: 'medium', category: 'Environment' },
-    ], []);
+    ], [filteredData]);
 
-    // Team Performance Scores (simulated based on departments)
-    const teamScores = useMemo(() => [
-        { team: 'Mining Ops', score: 92, trend: 'up', incidents: 0 },
-        { team: 'Maintenance', score: 87, trend: 'down', incidents: 1 },
-        { team: 'Logistics', score: 95, trend: 'up', incidents: 0 },
-        { team: 'HSE Team', score: 98, trend: 'stable', incidents: 0 },
-    ], []);
+    // Team Performance Scores (filtered by department if selected)
+    const teamScores = useMemo(() => {
+        const hseStats = getHSEStats();
+        const allTeams = [
+            { team: 'Mining (L. Crabbe)', dept: 'Mining', score: 92, trend: 'up', incidents: hseStats.byType.accident },
+            { team: 'Process Plant (J.C. Sindani)', dept: 'Process Plant', score: 94, trend: 'up', incidents: 0 },
+            { team: 'Engineering (A. Thiel)', dept: 'Engineering', score: 88, trend: 'down', incidents: 1 },
+            { team: 'Security (P. Sinyembo)', dept: 'Security', score: 98, trend: 'stable', incidents: 0 },
+            { team: 'Supply Chain (R. De Wet)', dept: 'Supply Chain', score: 95, trend: 'up', incidents: 0 },
+            { team: 'Environment (H. Munung)', dept: 'Environment and Community', score: 91, trend: 'up', incidents: 0 },
+            { team: 'HR (M. Eliane)', dept: 'Human Ressources', score: 96, trend: 'stable', incidents: 0 },
+            { team: 'Medical (O. Sadovyi)', dept: 'Medical', score: 99, trend: 'up', incidents: 0 },
+        ];
+
+        if (selectedDepartment !== 'Tous') {
+            return allTeams.filter(t => t.dept === selectedDepartment);
+        }
+        return allTeams.slice(0, 5); // Show top 5 when not filtered
+    }, [selectedDepartment]);
 
     // Tenant context for multi-tenant filtering
     const { currentTenant } = useTenant();

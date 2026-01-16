@@ -1,638 +1,514 @@
-"use client";
+'use client';
 
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useEffect } from 'react';
+import Link from 'next/link';
 import {
-    Search, FileBadge, X, Printer, CheckCircle2, XCircle,
-    AlertTriangle, Eye, Download, Building2, FileCheck, QrCode,
-    Sun, Moon, Globe, Shield, Lock, Settings, Palette, Upload,
-    Users, BadgeCheck, UserCheck, Layers, Activity
+    ClipboardCheck, Shield, AlertTriangle, CheckCircle, Clock, Plus,
+    Users, FileText, MapPin, Calendar, Flame, Mountain, Zap, Radio,
+    ChevronRight, Search, Filter, XCircle, AlertOctagon, ArrowRight,
+    UserPlus, Trash2, Eye, Lock, Unlock
 } from 'lucide-react';
-import { useAuth } from '../layout';
+import { useTenant } from '@/lib/TenantProvider';
 
-// ═══════════════════════════════════════════════════════════════════════
-// TRANSLATIONS
-// ═══════════════════════════════════════════════════════════════════════
-const TRANSLATIONS = {
-    FR: {
-        title: 'Centre de Certification',
-        subtitle: 'Gestion des Permis & Validité',
-        search: 'Rechercher par nom ou matricule...',
-        allCompanies: 'Toutes les Sociétés',
-        agents: 'Agents',
-        designer: 'Badge Designer',
-        matricule: 'Matricule',
-        identity: 'Identité',
-        company: 'Société',
-        activeTypes: 'Types Actifs',
-        status: 'État',
-        actions: 'Actions',
-        valid: 'VALIDES',
-        permits: 'Permis du porteur',
-        noPermits: 'Aucun permis actif',
-        printBadge: 'Imprimer Badge',
-        groupCert: 'Certificat Groupe',
-        excelReport: 'Rapport Excel',
-        viewOnly: 'Consultation Seule',
-        qrVerify: 'QR Vérification',
-        logoConfig: 'Logo Société',
-        fieldsConfig: 'Champs Affichés',
-        preview: 'Aperçu Badge',
-        sync: 'Synchro Master Data',
-    },
-    EN: {
-        title: 'Certification Center',
-        subtitle: 'Permits & Validity Management',
-        search: 'Search by name or ID...',
-        allCompanies: 'All Companies',
-        agents: 'Agents',
-        designer: 'Badge Designer',
-        matricule: 'ID Number',
-        identity: 'Name',
-        company: 'Company',
-        activeTypes: 'Active Types',
-        status: 'Status',
-        actions: 'Actions',
-        valid: 'VALID',
-        permits: 'Agent Permits',
-        noPermits: 'No active permits',
-        printBadge: 'Print Badge',
-        groupCert: 'Group Certificate',
-        excelReport: 'Excel Report',
-        viewOnly: 'View Only',
-        qrVerify: 'QR Verification',
-        logoConfig: 'Company Logo',
-        fieldsConfig: 'Display Fields',
-        preview: 'Badge Preview',
-        sync: 'Master Data Sync',
-    },
-    CN: {
-        title: '认证中心',
-        subtitle: '许可证与有效期管理',
-        search: '按姓名或ID搜索...',
-        allCompanies: '所有公司',
-        agents: '代理人',
-        designer: '徽章设计',
-        matricule: 'ID号',
-        identity: '姓名',
-        company: '公司',
-        activeTypes: '活跃类型',
-        status: '状态',
-        actions: '操作',
-        valid: '有效',
-        permits: '代理许可证',
-        noPermits: '无有效许可证',
-        printBadge: '打印徽章',
-        groupCert: '团体证书',
-        excelReport: 'Excel报告',
-        viewOnly: '仅查看',
-        qrVerify: 'QR验证',
-        logoConfig: '公司标志',
-        fieldsConfig: '显示字段',
-        preview: '徽章预览',
-        sync: '主数据同步',
-    }
+// Permit Engine
+import {
+    createPermit,
+    addTeamMember,
+    transitionPermit,
+    getAllPermits,
+    validateTeamMemberCompetency,
+    getRequiredTrainingsForPermit,
+    checkSIMOPSConflicts,
+    Permit,
+    PermitStatus,
+    WorkType,
+    RiskType,
+    TeamMember,
+    WORK_TYPE_TO_RISKS,
+    RISK_TO_REQUIRED_TRAINING,
+    initializeDemoPermits,
+} from '@/lib/permits';
+
+// Training Data
+import { getTrainedEmployees, getTrainingStats, TrainedEmployee } from '@/lib/seed/training-data';
+import { SITE_ZONES } from '@/lib/seed';
+
+// Status colors and labels
+const STATUS_CONFIG: Record<PermitStatus, { color: string; bg: string; label: string; icon: React.ReactNode }> = {
+    DRAFT: { color: 'text-slate-600', bg: 'bg-slate-100', label: 'Brouillon', icon: <FileText size={14} /> },
+    TECHNICAL_REVIEW: { color: 'text-blue-600', bg: 'bg-blue-100', label: 'Revue Technique', icon: <Eye size={14} /> },
+    MANAGER_APPROVAL: { color: 'text-purple-600', bg: 'bg-purple-100', label: 'Approbation Manager', icon: <Users size={14} /> },
+    AREA_AUTHORIZATION: { color: 'text-orange-600', bg: 'bg-orange-100', label: 'Autorisation Zone', icon: <MapPin size={14} /> },
+    ACTIVE: { color: 'text-green-600', bg: 'bg-green-100', label: 'Actif', icon: <Unlock size={14} /> },
+    SUSPENDED: { color: 'text-amber-600', bg: 'bg-amber-100', label: 'Suspendu', icon: <Lock size={14} /> },
+    COMPLETED: { color: 'text-emerald-600', bg: 'bg-emerald-100', label: 'Terminé', icon: <CheckCircle size={14} /> },
+    CANCELLED: { color: 'text-red-600', bg: 'bg-red-100', label: 'Annulé', icon: <XCircle size={14} /> },
+    CONFLICT: { color: 'text-red-600', bg: 'bg-red-100', label: 'Conflit SIMOPS', icon: <AlertOctagon size={14} /> },
 };
 
-// ═══════════════════════════════════════════════════════════════════════
-// MOCK DATA (linked to Master Data)
-// ═══════════════════════════════════════════════════════════════════════
-const COMPANIES = [
-    { id: 'c1', name: 'MMG Kinsevere', logo: '🏭' },
-    { id: 'c2', name: 'EPS', logo: '⚡' },
-    { id: 'c3', name: 'NB Mining', logo: '⛏️' },
-    { id: 'c4', name: 'Kamoa Copper', logo: '🔶' },
-    { id: 'c5', name: 'Sandvik', logo: '🔧' },
-];
-
-const PERMITS_DATA = [
-    { id: '1', matricule: 'MAT-203158', name: 'Dan Kabeya', companyId: 'c1', status: 'valid', count: 3, permits: [{ label: 'LV License', icon: '🚗' }, { label: 'Forklift', icon: '🏗️' }, { label: 'HSE Induction', icon: '🛡️' }], lang: 'FR' },
-    { id: '2', matricule: 'MAT-203176', name: 'Jean Kabeya', companyId: 'c1', status: 'none', count: 0, permits: [], lang: 'FR' },
-    { id: '3', matricule: 'MAT-203075', name: 'Sarah Mbiya', companyId: 'c4', status: 'warning', count: 1, permits: [{ label: 'HSE Expert', icon: '🛡️' }], lang: 'EN' },
-    { id: '4', matricule: 'MAT-203126', name: 'Moise Tshibangu', companyId: 'c5', status: 'valid', count: 2, permits: [{ label: 'Technician', icon: '🔧' }, { label: 'Crane Operator', icon: '🏗️' }], lang: 'FR' },
-    { id: '5', matricule: 'EPS-001', name: 'Pierre Lunda', companyId: 'c2', status: 'valid', count: 2, permits: [{ label: 'Electrical', icon: '⚡' }, { label: 'HSE Induction', icon: '🛡️' }], lang: 'EN' },
-    { id: '6', matricule: 'NB-045', name: 'Marie Kasongo', companyId: 'c3', status: 'valid', count: 1, permits: [{ label: 'Heavy Vehicle', icon: '🚚' }], lang: 'CN' },
-];
-
-// ═══════════════════════════════════════════════════════════════════════
-// QR CODE COMPONENT (SVG)
-// ═══════════════════════════════════════════════════════════════════════
-const QRCodeSVG = ({ agentId, size = 80 }: { agentId: string; size?: number }) => {
-    // Simple QR-like pattern (visual representation)
-    const pattern = agentId.split('').map((c, i) => (c.charCodeAt(0) + i) % 2);
-    const gridSize = 8;
-
-    return (
-        <svg width={size} height={size} viewBox="0 0 100 100" className="rounded-lg">
-            <rect width="100" height="100" fill="white" />
-            {/* Corner squares */}
-            <rect x="5" y="5" width="25" height="25" fill="#1e293b" />
-            <rect x="10" y="10" width="15" height="15" fill="white" />
-            <rect x="13" y="13" width="9" height="9" fill="#1e293b" />
-
-            <rect x="70" y="5" width="25" height="25" fill="#1e293b" />
-            <rect x="75" y="10" width="15" height="15" fill="white" />
-            <rect x="78" y="13" width="9" height="9" fill="#1e293b" />
-
-            <rect x="5" y="70" width="25" height="25" fill="#1e293b" />
-            <rect x="10" y="75" width="15" height="15" fill="white" />
-            <rect x="13" y="78" width="9" height="9" fill="#1e293b" />
-
-            {/* Data pattern */}
-            {pattern.map((bit, i) => (
-                <rect
-                    key={i}
-                    x={35 + (i % 5) * 8}
-                    y={35 + Math.floor(i / 5) * 8}
-                    width="6"
-                    height="6"
-                    fill={bit ? "#1e293b" : "#e2e8f0"}
-                />
-            ))}
-        </svg>
-    );
+const WORK_TYPE_CONFIG: Record<WorkType, { label: string; icon: React.ReactNode; color: string }> = {
+    HOT_WORK: { label: 'Travaux par Points Chauds', icon: <Flame size={16} />, color: 'text-orange-500' },
+    CONFINED_SPACE: { label: 'Espace Confiné', icon: <Mountain size={16} />, color: 'text-slate-500' },
+    WORKING_AT_HEIGHT: { label: 'Travail en Hauteur', icon: <ArrowRight size={16} className="rotate-[-90deg]" />, color: 'text-blue-500' },
+    EXCAVATION: { label: 'Excavation', icon: <Mountain size={16} />, color: 'text-amber-500' },
+    LIFTING: { label: 'Levage', icon: <ArrowRight size={16} className="rotate-[-90deg]" />, color: 'text-indigo-500' },
+    ELECTRICAL: { label: 'Électrique', icon: <Zap size={16} />, color: 'text-yellow-500' },
+    RADIOGRAPHY: { label: 'Radiographie', icon: <Radio size={16} />, color: 'text-red-500' },
+    GENERAL: { label: 'Général', icon: <FileText size={16} />, color: 'text-slate-400' },
 };
 
-// ═══════════════════════════════════════════════════════════════════════
-// MAIN PAGE
-// ═══════════════════════════════════════════════════════════════════════
 export default function PermitsPage() {
-    const [lang, setLang] = useState<'FR' | 'EN' | 'CN'>('FR');
-    const [theme, setTheme] = useState<'dark' | 'light'>('dark');
-    const [search, setSearch] = useState('');
-    const [selectedCompany, setSelectedCompany] = useState('all');
-    const [selectedAgent, setSelectedAgent] = useState<any>(null);
-    const [activeTab, setActiveTab] = useState<'agents' | 'designer'>('agents');
+    const { currentTenant } = useTenant();
+    const [permits, setPermits] = useState<Permit[]>([]);
+    const [employees, setEmployees] = useState<TrainedEmployee[]>([]);
+    const [showCreateModal, setShowCreateModal] = useState(false);
+    const [selectedPermit, setSelectedPermit] = useState<Permit | null>(null);
+    const [filterStatus, setFilterStatus] = useState<PermitStatus | 'ALL'>('ALL');
 
-    // Badge Designer State
-    const [badgeConfig, setBadgeConfig] = useState({
-        showMatricule: true,
-        showCompany: true,
-        showTypes: true,
-        showPhoto: true,
-        showQR: true,
-        selectedCompanyId: 'c1'
+    // Form state
+    const [newPermit, setNewPermit] = useState({
+        workDescription: '',
+        workType: 'HOT_WORK' as WorkType,
+        zoneId: '',
+        startDateTime: '',
+        endDateTime: '',
     });
+    const [teamToAdd, setTeamToAdd] = useState('');
+    const [validationError, setValidationError] = useState<string | null>(null);
+    const [pendingTeam, setPendingTeam] = useState<(TeamMember & { validationResult: string })[]>([]);
 
-    // Auth context for role-based access
-    const auth = useAuth();
-    const canPrint = auth?.isSuperAdmin || auth?.user?.role === 'SUPERVISOR' || auth?.user?.role === 'ADMIN';
-
-    // Load settings
     useEffect(() => {
-        if (typeof window !== 'undefined') {
-            const savedLang = localStorage.getItem('safeequip_language') as any;
-            const savedTheme = localStorage.getItem('safeequip_theme') as any;
-            if (savedLang) setLang(savedLang);
-            if (savedTheme) setTheme(savedTheme);
+        // Initialize demo data
+        if (getAllPermits().length === 0) {
+            initializeDemoPermits();
         }
+        setPermits(getAllPermits());
+        setEmployees(getTrainedEmployees());
     }, []);
 
-    const t = TRANSLATIONS[lang];
+    // Get risks for selected work type
+    const currentRisks = WORK_TYPE_TO_RISKS[newPermit.workType] || [];
+    const requiredTrainings = getRequiredTrainingsForPermit(currentRisks);
 
-    // Theme classes
-    const bg = theme === 'dark' ? 'bg-slate-900' : 'bg-slate-50';
-    const card = theme === 'dark' ? 'bg-slate-800/50 border-slate-700' : 'bg-white border-slate-200';
-    const text = theme === 'dark' ? 'text-white' : 'text-slate-800';
-    const muted = theme === 'dark' ? 'text-slate-400' : 'text-slate-500';
+    // Handle team member validation
+    const handleValidateAndAddTeam = () => {
+        if (!teamToAdd) return;
 
-    // Filtered agents
-    const filteredAgents = useMemo(() => {
-        return PERMITS_DATA.filter(agent => {
-            const matchesSearch = agent.name.toLowerCase().includes(search.toLowerCase()) ||
-                agent.matricule.toLowerCase().includes(search.toLowerCase());
-            const matchesCompany = selectedCompany === 'all' || agent.companyId === selectedCompany;
-            return matchesSearch && matchesCompany;
+        const validation = validateTeamMemberCompetency(teamToAdd, currentRisks);
+
+        if (validation.validationResult === 'BLOCKED') {
+            setValidationError(`🚫 BLOQUÉ: ${teamToAdd} n'a pas la formation requise: ${validation.missingTrainings.join(', ')}`);
+            return;
+        }
+
+        setPendingTeam([...pendingTeam, validation]);
+        setTeamToAdd('');
+        setValidationError(null);
+
+        if (validation.validationResult === 'WARNING') {
+            setValidationError(`⚠️ AVERTISSEMENT: ${teamToAdd} a une formation expirée: ${validation.expiredTrainings.join(', ')}`);
+        }
+    };
+
+    // Handle permit creation
+    const handleCreatePermit = () => {
+        if (!newPermit.workDescription || !newPermit.zoneId || !newPermit.startDateTime || !newPermit.endDateTime) {
+            setValidationError('Veuillez remplir tous les champs obligatoires');
+            return;
+        }
+
+        const zone = SITE_ZONES.find(z => z.id === newPermit.zoneId);
+
+        const permit = createPermit({
+            requesterId: 'current-user',
+            requesterName: currentTenant?.name || 'Utilisateur',
+            departmentId: 'ENG',
+            departmentName: 'Engineering',
+            workDescription: newPermit.workDescription,
+            workType: newPermit.workType,
+            risks: currentRisks,
+            zoneId: newPermit.zoneId,
+            zoneName: zone?.name || 'Zone inconnue',
+            startDateTime: newPermit.startDateTime,
+            endDateTime: newPermit.endDateTime,
         });
-    }, [search, selectedCompany]);
 
-    // Stats
-    const stats = useMemo(() => ({
-        total: PERMITS_DATA.length,
-        valid: PERMITS_DATA.filter(a => a.status === 'valid').length,
-        warning: PERMITS_DATA.filter(a => a.status === 'warning').length,
-        none: PERMITS_DATA.filter(a => a.status === 'none').length,
-    }), []);
+        // Add validated team members
+        pendingTeam.forEach(member => {
+            addTeamMember(permit.id, member.employeeName, member.role);
+        });
 
-    const getCompanyName = (id: string) => COMPANIES.find(c => c.id === id)?.name || id;
-    const getCompanyLogo = (id: string) => COMPANIES.find(c => c.id === id)?.logo || '🏢';
+        setPermits(getAllPermits());
+        setShowCreateModal(false);
+        setNewPermit({ workDescription: '', workType: 'HOT_WORK', zoneId: '', startDateTime: '', endDateTime: '' });
+        setPendingTeam([]);
+        setValidationError(null);
+    };
+
+    // Filter permits
+    const filteredPermits = filterStatus === 'ALL'
+        ? permits
+        : permits.filter(p => p.status === filterStatus);
+
+    const stats = getTrainingStats();
 
     return (
-        <div className={`min-h-screen ${bg} font-sans transition-colors duration-300`}>
-            {/* DRAFT WATERMARK for non-authorized users */}
-            {!canPrint && (
-                <div className="fixed inset-0 pointer-events-none z-50 flex items-center justify-center opacity-[0.03]">
-                    <span className="text-[200px] font-black text-slate-500 rotate-[-30deg] select-none">DRAFT</span>
-                </div>
-            )}
-
-            {/* ═══ HEADER ═══ */}
-            <header className={`sticky top-0 z-40 px-8 py-4 border-b backdrop-blur-sm ${theme === 'dark' ? 'bg-slate-900/95 border-slate-700' : 'bg-white/95 border-slate-200'}`}>
-                <div className="flex justify-between items-center">
+        <div className="min-h-screen bg-slate-50 p-8">
+            {/* HEADER */}
+            <header className="mb-8">
+                <div className="flex items-center justify-between">
                     <div className="flex items-center gap-4">
-                        <div className="p-3 bg-gradient-to-br from-indigo-500 to-purple-600 text-white rounded-2xl shadow-lg">
-                            <FileBadge size={24} />
+                        <div className="bg-gradient-to-br from-amber-500 to-orange-600 p-3 rounded-2xl shadow-lg">
+                            <ClipboardCheck className="text-white" size={28} />
                         </div>
                         <div>
-                            <h1 className={`text-xl font-black ${text}`}>{t.title}</h1>
-                            <p className={`text-[10px] font-bold uppercase tracking-widest ${muted}`}>{t.subtitle}</p>
+                            <h1 className="text-3xl font-black text-slate-800 tracking-tight">Permit to Work</h1>
+                            <p className="text-sm text-slate-400 font-bold">Gestion des Permis de Travail à Risque</p>
                         </div>
                     </div>
-
-                    <div className="flex items-center gap-4">
-                        {/* Role Badge */}
-                        {!canPrint ? (
-                            <div className="flex items-center gap-2 px-4 py-2 bg-amber-500/20 border border-amber-500/30 rounded-xl">
-                                <Eye size={14} className="text-amber-400" />
-                                <span className="text-[10px] font-black text-amber-400 uppercase">{t.viewOnly}</span>
-                            </div>
-                        ) : (
-                            <div className="flex items-center gap-2 px-4 py-2 bg-green-500/20 border border-green-500/30 rounded-xl">
-                                <Shield size={14} className="text-green-400" />
-                                <span className="text-[10px] font-black text-green-400 uppercase">Admin</span>
-                            </div>
-                        )}
-
-                        {/* Language Selector */}
-                        <div className={`flex items-center gap-1 p-1 rounded-xl ${theme === 'dark' ? 'bg-slate-800' : 'bg-slate-100'}`}>
-                            {(['FR', 'EN', 'CN'] as const).map((l) => (
-                                <button
-                                    key={l}
-                                    onClick={() => setLang(l)}
-                                    className={`px-3 py-1.5 rounded-lg text-[10px] font-black uppercase transition-all ${lang === l
-                                            ? 'bg-indigo-600 text-white shadow-lg'
-                                            : theme === 'dark' ? 'text-slate-400 hover:text-white' : 'text-slate-500 hover:text-slate-800'
-                                        }`}
-                                >
-                                    {l === 'FR' ? '🇫🇷' : l === 'EN' ? '🇬🇧' : '🇨🇳'}
-                                </button>
-                            ))}
-                        </div>
-
-                        {/* Theme Toggle */}
-                        <button
-                            onClick={() => setTheme(theme === 'light' ? 'dark' : 'light')}
-                            className={`p-2.5 rounded-xl transition-all ${theme === 'dark'
-                                    ? 'bg-slate-800 text-yellow-400 hover:bg-slate-700'
-                                    : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-                                }`}
-                        >
-                            {theme === 'light' ? <Moon size={18} /> : <Sun size={18} />}
-                        </button>
-
-                        {/* Action Buttons - Only for authorized users */}
-                        {canPrint && (
-                            <>
-                                <button className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-[10px] font-black uppercase transition ${theme === 'dark' ? 'bg-slate-800 text-slate-300 hover:bg-slate-700' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}>
-                                    <Download size={14} /> {t.excelReport}
-                                </button>
-                                <button className="flex items-center gap-2 px-4 py-2.5 bg-indigo-600 text-white rounded-xl text-[10px] font-black uppercase shadow-lg hover:bg-indigo-700 transition">
-                                    <FileCheck size={14} /> {t.groupCert}
-                                </button>
-                            </>
-                        )}
-                    </div>
-                </div>
-
-                {/* Tab Bar */}
-                <div className="flex gap-2 mt-4">
                     <button
-                        onClick={() => setActiveTab('agents')}
-                        className={`flex items-center gap-2 px-6 py-3 rounded-xl text-sm font-black transition ${activeTab === 'agents'
-                                ? 'bg-indigo-600 text-white shadow-lg'
-                                : theme === 'dark' ? 'bg-slate-800 text-slate-400 hover:bg-slate-700' : 'bg-slate-100 text-slate-500 hover:bg-slate-200'
-                            }`}
+                        onClick={() => setShowCreateModal(true)}
+                        className="px-5 py-3 bg-amber-500 hover:bg-amber-600 text-white rounded-xl font-bold text-sm transition flex items-center gap-2 shadow-lg shadow-amber-500/25"
                     >
-                        <Users size={16} /> {t.agents}
+                        <Plus size={18} />
+                        Nouveau Permis
                     </button>
-                    {canPrint && (
-                        <button
-                            onClick={() => setActiveTab('designer')}
-                            className={`flex items-center gap-2 px-6 py-3 rounded-xl text-sm font-black transition ${activeTab === 'designer'
-                                    ? 'bg-indigo-600 text-white shadow-lg'
-                                    : theme === 'dark' ? 'bg-slate-800 text-slate-400 hover:bg-slate-700' : 'bg-slate-100 text-slate-500 hover:bg-slate-200'
-                                }`}
-                        >
-                            <Palette size={16} /> {t.designer}
-                        </button>
-                    )}
                 </div>
             </header>
 
-            {/* ═══ MAIN CONTENT ═══ */}
-            <main className={`p-8 transition-all ${selectedAgent ? 'mr-[450px]' : ''}`}>
+            {/* KPI CARDS */}
+            <section className="grid grid-cols-5 gap-4 mb-8">
+                <div className="bg-white rounded-2xl p-5 shadow-sm border border-slate-200">
+                    <p className="text-xs font-bold text-slate-400 uppercase mb-1">Total Permis</p>
+                    <p className="text-3xl font-black text-slate-800">{permits.length}</p>
+                </div>
+                <div className="bg-white rounded-2xl p-5 shadow-sm border border-slate-200">
+                    <p className="text-xs font-bold text-green-500 uppercase mb-1">Actifs</p>
+                    <p className="text-3xl font-black text-green-600">{permits.filter(p => p.status === 'ACTIVE').length}</p>
+                </div>
+                <div className="bg-white rounded-2xl p-5 shadow-sm border border-slate-200">
+                    <p className="text-xs font-bold text-orange-500 uppercase mb-1">En Attente</p>
+                    <p className="text-3xl font-black text-orange-600">{permits.filter(p => ['TECHNICAL_REVIEW', 'MANAGER_APPROVAL', 'AREA_AUTHORIZATION'].includes(p.status)).length}</p>
+                </div>
+                <div className="bg-white rounded-2xl p-5 shadow-sm border border-slate-200">
+                    <p className="text-xs font-bold text-red-500 uppercase mb-1">Conflits</p>
+                    <p className="text-3xl font-black text-red-600">{permits.filter(p => p.status === 'CONFLICT').length}</p>
+                </div>
+                <div className="bg-white rounded-2xl p-5 shadow-sm border border-slate-200">
+                    <p className="text-xs font-bold text-blue-500 uppercase mb-1">Employés Formés</p>
+                    <p className="text-3xl font-black text-blue-600">{stats.uniqueEmployees}</p>
+                </div>
+            </section>
 
-                {/* ═══ TAB: AGENTS ═══ */}
-                {activeTab === 'agents' && (
-                    <div className="space-y-6">
-                        {/* KPI Bar */}
-                        <div className="grid grid-cols-4 gap-4">
-                            <div className={`rounded-2xl border p-4 ${card}`}>
-                                <div className="flex items-center gap-3">
-                                    <div className="w-10 h-10 rounded-xl bg-indigo-500/20 flex items-center justify-center">
-                                        <Users size={18} className="text-indigo-400" />
-                                    </div>
-                                    <div>
-                                        <p className={`text-2xl font-black ${text}`}>{stats.total}</p>
-                                        <p className={`text-[10px] uppercase font-bold ${muted}`}>Total</p>
-                                    </div>
-                                </div>
-                            </div>
-                            <div className={`rounded-2xl border p-4 ${card}`}>
-                                <div className="flex items-center gap-3">
-                                    <div className="w-10 h-10 rounded-xl bg-green-500/20 flex items-center justify-center">
-                                        <CheckCircle2 size={18} className="text-green-400" />
-                                    </div>
-                                    <div>
-                                        <p className={`text-2xl font-black text-green-400`}>{stats.valid}</p>
-                                        <p className={`text-[10px] uppercase font-bold ${muted}`}>{t.valid}</p>
-                                    </div>
-                                </div>
-                            </div>
-                            <div className={`rounded-2xl border p-4 ${card}`}>
-                                <div className="flex items-center gap-3">
-                                    <div className="w-10 h-10 rounded-xl bg-amber-500/20 flex items-center justify-center">
-                                        <AlertTriangle size={18} className="text-amber-400" />
-                                    </div>
-                                    <div>
-                                        <p className={`text-2xl font-black text-amber-400`}>{stats.warning}</p>
-                                        <p className={`text-[10px] uppercase font-bold ${muted}`}>Expiring</p>
-                                    </div>
-                                </div>
-                            </div>
-                            <div className={`rounded-2xl border p-4 ${card}`}>
-                                <div className="flex items-center gap-3">
-                                    <div className="w-10 h-10 rounded-xl bg-red-500/20 flex items-center justify-center">
-                                        <XCircle size={18} className="text-red-400" />
-                                    </div>
-                                    <div>
-                                        <p className={`text-2xl font-black text-red-400`}>{stats.none}</p>
-                                        <p className={`text-[10px] uppercase font-bold ${muted}`}>0 {t.valid}</p>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
+            {/* FILTERS */}
+            <section className="flex gap-2 mb-6 flex-wrap">
+                <button
+                    onClick={() => setFilterStatus('ALL')}
+                    className={`px-4 py-2 rounded-lg text-xs font-bold uppercase transition ${filterStatus === 'ALL' ? 'bg-slate-800 text-white' : 'bg-white text-slate-600 hover:bg-slate-100'}`}
+                >
+                    Tous
+                </button>
+                {Object.entries(STATUS_CONFIG).map(([status, config]) => (
+                    <button
+                        key={status}
+                        onClick={() => setFilterStatus(status as PermitStatus)}
+                        className={`px-4 py-2 rounded-lg text-xs font-bold uppercase transition flex items-center gap-2 ${filterStatus === status ? `${config.bg} ${config.color}` : 'bg-white text-slate-600 hover:bg-slate-100'}`}
+                    >
+                        {config.icon}
+                        {config.label}
+                    </button>
+                ))}
+            </section>
 
-                        {/* Filters */}
-                        <div className="flex gap-4">
-                            <div className={`flex-1 relative rounded-2xl border ${card}`}>
-                                <Search className={`absolute left-5 top-1/2 -translate-y-1/2 ${muted}`} size={18} />
-                                <input
-                                    type="text"
-                                    placeholder={t.search}
-                                    className={`w-full pl-14 pr-6 py-4 bg-transparent rounded-2xl font-bold outline-none ${text}`}
-                                    value={search}
-                                    onChange={(e) => setSearch(e.target.value)}
-                                />
-                            </div>
-                            <div className={`flex items-center gap-3 px-5 rounded-2xl border ${card}`}>
-                                <Building2 size={16} className={muted} />
-                                <select
-                                    className={`bg-transparent py-4 font-black text-sm outline-none cursor-pointer ${text}`}
-                                    value={selectedCompany}
-                                    onChange={(e) => setSelectedCompany(e.target.value)}
-                                >
-                                    <option value="all">{t.allCompanies}</option>
-                                    {COMPANIES.map(c => (
-                                        <option key={c.id} value={c.id}>{c.logo} {c.name}</option>
-                                    ))}
-                                </select>
-                            </div>
-                        </div>
+            {/* PERMITS LIST */}
+            <section className="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+                <div className="p-4 border-b border-slate-200">
+                    <h2 className="font-bold text-slate-800">Liste des Permis</h2>
+                </div>
 
-                        {/* Agents Table */}
-                        <div className={`rounded-3xl border overflow-hidden ${card}`}>
-                            <table className="w-full text-left">
-                                <thead className={`border-b ${theme === 'dark' ? 'bg-slate-800/50 border-slate-700' : 'bg-slate-50 border-slate-200'}`}>
-                                    <tr className={`text-[10px] font-black uppercase tracking-widest ${muted}`}>
-                                        <th className="px-6 py-4">{t.matricule}</th>
-                                        <th className="px-6 py-4">{t.identity}</th>
-                                        <th className="px-6 py-4">{t.company}</th>
-                                        <th className="px-6 py-4">{t.activeTypes}</th>
-                                        <th className="px-6 py-4 text-center">{t.status}</th>
-                                        <th className="px-6 py-4 text-center">{t.qrVerify}</th>
-                                        <th className="px-6 py-4 text-right">{t.actions}</th>
-                                    </tr>
-                                </thead>
-                                <tbody className={`divide-y ${theme === 'dark' ? 'divide-slate-700' : 'divide-slate-100'}`}>
-                                    {filteredAgents.map((agent) => (
-                                        <tr
-                                            key={agent.id}
-                                            onClick={() => setSelectedAgent(agent)}
-                                            className={`cursor-pointer transition ${theme === 'dark' ? 'hover:bg-slate-700/50' : 'hover:bg-indigo-50/50'}`}
-                                        >
-                                            <td className={`px-6 py-5 font-mono text-xs ${muted}`}>{agent.matricule}</td>
-                                            <td className={`px-6 py-5 font-black ${text}`}>{agent.name}</td>
-                                            <td className="px-6 py-5">
-                                                <span className={`inline-flex items-center gap-2 px-3 py-1 rounded-xl text-[10px] font-black ${theme === 'dark' ? 'bg-slate-700 text-slate-300' : 'bg-slate-100 text-slate-600'}`}>
-                                                    {getCompanyLogo(agent.companyId)} {getCompanyName(agent.companyId)}
-                                                </span>
-                                            </td>
-                                            <td className="px-6 py-5">
-                                                <div className="flex gap-1">
-                                                    {agent.permits?.map((p: any, i: number) => (
-                                                        <div key={i} className={`w-8 h-8 rounded-lg flex items-center justify-center shadow-sm ${theme === 'dark' ? 'bg-slate-700' : 'bg-white border border-slate-200'}`} title={p.label}>
-                                                            {p.icon}
-                                                        </div>
-                                                    ))}
-                                                    {agent.permits?.length === 0 && <span className={`text-xs ${muted}`}>—</span>}
-                                                </div>
-                                            </td>
-                                            <td className="px-6 py-5 text-center">
-                                                <span className={`inline-block px-4 py-1.5 rounded-full text-[10px] font-black uppercase ${agent.status === 'valid'
-                                                        ? 'bg-green-500/20 text-green-400 border border-green-500/30'
-                                                        : agent.status === 'warning'
-                                                            ? 'bg-amber-500/20 text-amber-400 border border-amber-500/30 animate-pulse'
-                                                            : 'bg-red-500/20 text-red-400 border border-red-500/30'
-                                                    }`}>
-                                                    {agent.count} {t.valid}
-                                                </span>
-                                            </td>
-                                            <td className="px-6 py-5 text-center">
-                                                <div className="flex justify-center">
-                                                    <QRCodeSVG agentId={agent.id} size={40} />
-                                                </div>
-                                            </td>
-                                            <td className="px-6 py-5 text-right">
-                                                <Eye size={18} className={`ml-auto ${muted} hover:text-indigo-400 transition`} />
-                                            </td>
-                                        </tr>
-                                    ))}
-                                </tbody>
-                            </table>
-                        </div>
+                {filteredPermits.length === 0 ? (
+                    <div className="p-12 text-center text-slate-400">
+                        <ClipboardCheck size={48} className="mx-auto mb-4 opacity-50" />
+                        <p>Aucun permis trouvé</p>
+                    </div>
+                ) : (
+                    <div className="divide-y divide-slate-100">
+                        {filteredPermits.map(permit => {
+                            const statusConfig = STATUS_CONFIG[permit.status];
+                            const workConfig = WORK_TYPE_CONFIG[permit.workType];
+
+                            return (
+                                <div key={permit.id} className="p-4 hover:bg-slate-50 transition cursor-pointer" onClick={() => setSelectedPermit(permit)}>
+                                    <div className="flex items-center justify-between">
+                                        <div className="flex items-center gap-4">
+                                            <div className={`p-2 rounded-xl ${workConfig.color} bg-slate-100`}>
+                                                {workConfig.icon}
+                                            </div>
+                                            <div>
+                                                <p className="font-bold text-slate-800">{permit.requestNumber}</p>
+                                                <p className="text-sm text-slate-500">{permit.workDescription}</p>
+                                            </div>
+                                        </div>
+
+                                        <div className="flex items-center gap-4">
+                                            <div className="text-right">
+                                                <p className="text-xs text-slate-400">{permit.zoneName}</p>
+                                                <p className="text-xs text-slate-500">{new Date(permit.startDateTime).toLocaleDateString('fr-FR')}</p>
+                                            </div>
+
+                                            <span className={`px-3 py-1 rounded-full text-xs font-bold flex items-center gap-2 ${statusConfig.bg} ${statusConfig.color}`}>
+                                                {statusConfig.icon}
+                                                {statusConfig.label}
+                                            </span>
+
+                                            <ChevronRight size={16} className="text-slate-300" />
+                                        </div>
+                                    </div>
+
+                                    {/* Team preview */}
+                                    {permit.teamMembers.length > 0 && (
+                                        <div className="mt-3 flex items-center gap-2">
+                                            <Users size={14} className="text-slate-400" />
+                                            <div className="flex -space-x-2">
+                                                {permit.teamMembers.slice(0, 4).map((member, i) => (
+                                                    <div key={i} className={`w-7 h-7 rounded-full flex items-center justify-center text-[10px] font-bold text-white ${member.competencyStatus === 'VALID' ? 'bg-green-500' : member.competencyStatus === 'EXPIRED' ? 'bg-amber-500' : 'bg-red-500'}`}>
+                                                        {member.employeeName.split(' ').map(n => n[0]).join('').slice(0, 2)}
+                                                    </div>
+                                                ))}
+                                                {permit.teamMembers.length > 4 && (
+                                                    <div className="w-7 h-7 rounded-full bg-slate-300 flex items-center justify-center text-[10px] font-bold text-slate-600">
+                                                        +{permit.teamMembers.length - 4}
+                                                    </div>
+                                                )}
+                                            </div>
+                                        </div>
+                                    )}
+
+                                    {/* SIMOPS Conflict Alert */}
+                                    {permit.simopsConflicts.length > 0 && (
+                                        <div className="mt-3 px-3 py-2 bg-red-50 border border-red-200 rounded-lg flex items-center gap-2">
+                                            <AlertOctagon size={16} className="text-red-500" />
+                                            <span className="text-xs font-bold text-red-600">
+                                                CONFLIT SIMOPS: {permit.simopsConflicts[0].reason}
+                                            </span>
+                                        </div>
+                                    )}
+                                </div>
+                            );
+                        })}
                     </div>
                 )}
+            </section>
 
-                {/* ═══ TAB: BADGE DESIGNER ═══ */}
-                {activeTab === 'designer' && canPrint && (
-                    <div className="grid grid-cols-2 gap-8">
-                        {/* Configuration Panel */}
-                        <div className={`rounded-3xl border p-6 ${card}`}>
-                            <h3 className={`text-lg font-black mb-6 flex items-center gap-2 ${text}`}>
-                                <Settings size={20} className="text-indigo-400" />
-                                Configuration Template
-                            </h3>
-
-                            {/* Company Selection */}
-                            <div className="mb-6">
-                                <label className={`block text-[10px] font-black uppercase mb-2 ${muted}`}>{t.logoConfig}</label>
-                                <select
-                                    value={badgeConfig.selectedCompanyId}
-                                    onChange={(e) => setBadgeConfig({ ...badgeConfig, selectedCompanyId: e.target.value })}
-                                    className={`w-full p-4 rounded-xl border font-bold ${theme === 'dark' ? 'bg-slate-700 border-slate-600 text-white' : 'bg-white border-slate-200 text-slate-800'}`}
-                                >
-                                    {COMPANIES.map(c => (
-                                        <option key={c.id} value={c.id}>{c.logo} {c.name}</option>
-                                    ))}
-                                </select>
-                            </div>
-
-                            {/* Field Toggles */}
-                            <div className="space-y-3">
-                                <label className={`block text-[10px] font-black uppercase mb-2 ${muted}`}>{t.fieldsConfig}</label>
-                                {[
-                                    { key: 'showMatricule', label: 'Matricule', icon: '🔢' },
-                                    { key: 'showCompany', label: 'Société', icon: '🏢' },
-                                    { key: 'showTypes', label: 'Types Actifs', icon: '📋' },
-                                    { key: 'showPhoto', label: 'Photo Agent', icon: '📷' },
-                                    { key: 'showQR', label: 'QR Code', icon: '📱' },
-                                ].map(field => (
-                                    <label key={field.key} className={`flex items-center justify-between p-4 rounded-xl border cursor-pointer transition ${theme === 'dark' ? 'bg-slate-700/50 border-slate-600 hover:bg-slate-700' : 'bg-slate-50 border-slate-200 hover:bg-slate-100'}`}>
-                                        <span className={`flex items-center gap-3 font-bold ${text}`}>
-                                            <span>{field.icon}</span> {field.label}
-                                        </span>
-                                        <input
-                                            type="checkbox"
-                                            checked={badgeConfig[field.key as keyof typeof badgeConfig] as boolean}
-                                            onChange={(e) => setBadgeConfig({ ...badgeConfig, [field.key]: e.target.checked })}
-                                            className="w-5 h-5 rounded accent-indigo-600"
-                                        />
-                                    </label>
-                                ))}
-                            </div>
-
-                            {/* Sync Indicator */}
-                            <div className={`mt-6 p-4 rounded-xl border ${theme === 'dark' ? 'bg-green-500/10 border-green-500/30' : 'bg-green-50 border-green-200'}`}>
-                                <div className="flex items-center gap-2">
-                                    <Activity size={14} className="text-green-500 animate-pulse" />
-                                    <span className="text-[10px] font-black text-green-500">{t.sync}</span>
+            {/* CREATE PERMIT MODAL */}
+            {showCreateModal && (
+                <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+                    <div className="bg-white rounded-3xl shadow-2xl w-full max-w-2xl max-h-[90vh] overflow-y-auto">
+                        {/* Modal Header */}
+                        <div className="bg-gradient-to-r from-amber-500 to-orange-600 p-6 text-white sticky top-0">
+                            <div className="flex items-center justify-between">
+                                <div className="flex items-center gap-3">
+                                    <div className="bg-white/20 p-2 rounded-xl">
+                                        <ClipboardCheck size={24} />
+                                    </div>
+                                    <div>
+                                        <h2 className="text-xl font-black">Nouveau Permis de Travail</h2>
+                                        <p className="text-white/70 text-sm">Création avec validation des compétences</p>
+                                    </div>
                                 </div>
+                                <button
+                                    onClick={() => setShowCreateModal(false)}
+                                    className="p-2 hover:bg-white/20 rounded-lg transition"
+                                    aria-label="Fermer"
+                                >
+                                    ✕
+                                </button>
                             </div>
                         </div>
 
-                        {/* Badge Preview */}
-                        <div className={`rounded-3xl border p-6 ${card}`}>
-                            <h3 className={`text-lg font-black mb-6 flex items-center gap-2 ${text}`}>
-                                <BadgeCheck size={20} className="text-indigo-400" />
-                                {t.preview}
-                            </h3>
+                        {/* Modal Body */}
+                        <div className="p-6 space-y-5">
+                            {/* Work Type */}
+                            <div>
+                                <label className="block text-sm font-bold text-slate-700 mb-2">Type de Travail *</label>
+                                <div className="grid grid-cols-4 gap-2">
+                                    {Object.entries(WORK_TYPE_CONFIG).map(([type, config]) => (
+                                        <button
+                                            key={type}
+                                            onClick={() => setNewPermit({ ...newPermit, workType: type as WorkType })}
+                                            className={`p-3 rounded-xl border-2 transition flex flex-col items-center gap-1 ${newPermit.workType === type ? 'border-amber-500 bg-amber-50' : 'border-slate-200 hover:border-slate-300'}`}
+                                        >
+                                            <span className={config.color}>{config.icon}</span>
+                                            <span className="text-[10px] font-bold text-slate-600 text-center">{config.label}</span>
+                                        </button>
+                                    ))}
+                                </div>
+                            </div>
 
-                            {/* Badge Card Preview */}
-                            <div className="bg-gradient-to-br from-slate-800 to-slate-900 rounded-2xl p-6 shadow-2xl text-white aspect-[1.6/1]">
-                                <div className="flex justify-between items-start mb-4">
-                                    <div className="text-3xl">{COMPANIES.find(c => c.id === badgeConfig.selectedCompanyId)?.logo}</div>
-                                    {badgeConfig.showQR && <QRCodeSVG agentId="preview" size={60} />}
+                            {/* Required Trainings Info */}
+                            {requiredTrainings.length > 0 && (
+                                <div className="p-4 bg-amber-50 border border-amber-200 rounded-xl">
+                                    <p className="text-xs font-bold text-amber-700 mb-2 flex items-center gap-2">
+                                        <AlertTriangle size={14} />
+                                        Formations Requises pour ce Type de Travail:
+                                    </p>
+                                    <div className="flex flex-wrap gap-2">
+                                        {requiredTrainings.map(t => (
+                                            <span key={t} className="px-2 py-1 bg-amber-100 text-amber-700 rounded-lg text-xs font-bold">
+                                                {t}
+                                            </span>
+                                        ))}
+                                    </div>
+                                </div>
+                            )}
+
+                            {/* Description */}
+                            <div>
+                                <label className="block text-sm font-bold text-slate-700 mb-2">Description du Travail *</label>
+                                <textarea
+                                    value={newPermit.workDescription}
+                                    onChange={(e) => setNewPermit({ ...newPermit, workDescription: e.target.value })}
+                                    placeholder="Décrire les travaux à effectuer..."
+                                    rows={3}
+                                    className="w-full px-4 py-3 bg-slate-100 border border-slate-200 rounded-xl text-sm font-medium focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20 outline-none transition resize-none"
+                                />
+                            </div>
+
+                            {/* Zone & Time */}
+                            <div className="grid grid-cols-2 gap-4">
+                                <div>
+                                    <label className="block text-sm font-bold text-slate-700 mb-2">Zone *</label>
+                                    <select
+                                        value={newPermit.zoneId}
+                                        onChange={(e) => setNewPermit({ ...newPermit, zoneId: e.target.value })}
+                                        className="w-full px-4 py-3 bg-slate-100 border border-slate-200 rounded-xl text-sm font-medium focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20 outline-none transition"
+                                        aria-label="Zone de travail"
+                                    >
+                                        <option value="">Sélectionner...</option>
+                                        {SITE_ZONES.map(zone => (
+                                            <option key={zone.id} value={zone.id}>{zone.name}</option>
+                                        ))}
+                                    </select>
+                                </div>
+                                <div className="grid grid-cols-2 gap-2">
+                                    <div>
+                                        <label className="block text-sm font-bold text-slate-700 mb-2">Début *</label>
+                                        <input
+                                            type="datetime-local"
+                                            value={newPermit.startDateTime}
+                                            onChange={(e) => setNewPermit({ ...newPermit, startDateTime: e.target.value })}
+                                            className="w-full px-3 py-3 bg-slate-100 border border-slate-200 rounded-xl text-sm font-medium focus:border-amber-500 outline-none transition"
+                                        />
+                                    </div>
+                                    <div>
+                                        <label className="block text-sm font-bold text-slate-700 mb-2">Fin *</label>
+                                        <input
+                                            type="datetime-local"
+                                            value={newPermit.endDateTime}
+                                            onChange={(e) => setNewPermit({ ...newPermit, endDateTime: e.target.value })}
+                                            className="w-full px-3 py-3 bg-slate-100 border border-slate-200 rounded-xl text-sm font-medium focus:border-amber-500 outline-none transition"
+                                        />
+                                    </div>
+                                </div>
+                            </div>
+
+                            {/* Team Members with Validation */}
+                            <div>
+                                <label className="block text-sm font-bold text-slate-700 mb-2">Équipe (Validation Compétences)</label>
+                                <div className="flex gap-2 mb-3">
+                                    <select
+                                        value={teamToAdd}
+                                        onChange={(e) => setTeamToAdd(e.target.value)}
+                                        className="flex-1 px-4 py-3 bg-slate-100 border border-slate-200 rounded-xl text-sm font-medium focus:border-amber-500 outline-none transition"
+                                        aria-label="Sélectionner un employé"
+                                    >
+                                        <option value="">Sélectionner un employé...</option>
+                                        {employees.map(emp => (
+                                            <option key={emp.id} value={emp.name}>{emp.name} - {emp.department}</option>
+                                        ))}
+                                    </select>
+                                    <button
+                                        onClick={handleValidateAndAddTeam}
+                                        className="px-4 py-2 bg-amber-500 hover:bg-amber-600 text-white rounded-xl font-bold text-sm transition flex items-center gap-2"
+                                    >
+                                        <UserPlus size={16} />
+                                        Valider & Ajouter
+                                    </button>
                                 </div>
 
-                                <div className="space-y-2">
-                                    {badgeConfig.showCompany && (
-                                        <p className="text-[10px] font-black uppercase tracking-widest text-slate-400">
-                                            {COMPANIES.find(c => c.id === badgeConfig.selectedCompanyId)?.name}
+                                {/* Validation Error/Warning */}
+                                {validationError && (
+                                    <div className={`p-3 rounded-xl mb-3 ${validationError.includes('BLOQUÉ') ? 'bg-red-50 border border-red-200' : 'bg-amber-50 border border-amber-200'}`}>
+                                        <p className={`text-sm font-bold ${validationError.includes('BLOQUÉ') ? 'text-red-600' : 'text-amber-600'}`}>
+                                            {validationError}
                                         </p>
-                                    )}
-                                    <p className="text-xl font-black">Dan Kabeya</p>
-                                    {badgeConfig.showMatricule && (
-                                        <p className="text-sm font-mono text-indigo-400">MAT-203158</p>
-                                    )}
-                                </div>
+                                    </div>
+                                )}
 
-                                {badgeConfig.showTypes && (
-                                    <div className="flex gap-2 mt-4">
-                                        {['🚗', '🏗️', '🛡️'].map((icon, i) => (
-                                            <div key={i} className="w-8 h-8 bg-slate-700 rounded-lg flex items-center justify-center text-sm">
-                                                {icon}
+                                {/* Pending Team */}
+                                {pendingTeam.length > 0 && (
+                                    <div className="space-y-2">
+                                        {pendingTeam.map((member, i) => (
+                                            <div key={i} className={`p-3 rounded-xl flex items-center justify-between ${member.competencyStatus === 'VALID' ? 'bg-green-50 border border-green-200' : 'bg-amber-50 border border-amber-200'}`}>
+                                                <div className="flex items-center gap-3">
+                                                    <div className={`w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold text-white ${member.competencyStatus === 'VALID' ? 'bg-green-500' : 'bg-amber-500'}`}>
+                                                        {member.employeeName.split(' ').map(n => n[0]).join('').slice(0, 2)}
+                                                    </div>
+                                                    <div>
+                                                        <p className="text-sm font-bold text-slate-800">{member.employeeName}</p>
+                                                        <p className="text-xs text-slate-500">{member.department}</p>
+                                                    </div>
+                                                </div>
+                                                <div className="flex items-center gap-2">
+                                                    {member.competencyStatus === 'VALID' ? (
+                                                        <span className="px-2 py-1 bg-green-100 text-green-600 rounded-lg text-xs font-bold flex items-center gap-1">
+                                                            <CheckCircle size={12} /> Compétences OK
+                                                        </span>
+                                                    ) : (
+                                                        <span className="px-2 py-1 bg-amber-100 text-amber-600 rounded-lg text-xs font-bold flex items-center gap-1">
+                                                            <AlertTriangle size={12} /> Expirée
+                                                        </span>
+                                                    )}
+                                                    <button
+                                                        onClick={() => setPendingTeam(pendingTeam.filter((_, j) => j !== i))}
+                                                        className="p-1 text-slate-400 hover:text-red-500 transition"
+                                                        aria-label="Retirer"
+                                                    >
+                                                        <Trash2 size={16} />
+                                                    </button>
+                                                </div>
                                             </div>
                                         ))}
                                     </div>
                                 )}
                             </div>
+                        </div>
 
-                            {/* Print Button */}
-                            <button className="w-full mt-6 flex items-center justify-center gap-2 py-4 bg-indigo-600 text-white rounded-2xl font-black text-sm uppercase shadow-lg hover:bg-indigo-700 transition">
-                                <Printer size={18} /> {t.printBadge}
+                        {/* Modal Footer */}
+                        <div className="px-6 py-4 bg-slate-50 border-t border-slate-200 flex justify-end gap-3 sticky bottom-0">
+                            <button
+                                onClick={() => {
+                                    setShowCreateModal(false);
+                                    setNewPermit({ workDescription: '', workType: 'HOT_WORK', zoneId: '', startDateTime: '', endDateTime: '' });
+                                    setPendingTeam([]);
+                                    setValidationError(null);
+                                }}
+                                className="px-5 py-2.5 text-slate-600 hover:bg-slate-200 rounded-xl font-bold text-sm transition"
+                            >
+                                Annuler
+                            </button>
+                            <button
+                                onClick={handleCreatePermit}
+                                disabled={!newPermit.workDescription || !newPermit.zoneId || pendingTeam.length === 0}
+                                className="px-5 py-2.5 bg-amber-500 hover:bg-amber-600 disabled:bg-slate-300 disabled:cursor-not-allowed text-white rounded-xl font-bold text-sm transition flex items-center gap-2"
+                            >
+                                <ClipboardCheck size={16} />
+                                Créer le Permis
                             </button>
                         </div>
                     </div>
-                )}
-            </main>
-
-            {/* ═══ SIDE PANEL ═══ */}
-            <aside className={`fixed top-0 right-0 h-full w-[450px] shadow-2xl z-40 transform transition-transform duration-500 ${selectedAgent ? 'translate-x-0' : 'translate-x-full'
-                } ${theme === 'dark' ? 'bg-slate-800' : 'bg-white'}`}>
-                {selectedAgent && (
-                    <div className="flex flex-col h-full">
-                        {/* Header */}
-                        <div className={`p-6 border-b flex justify-between items-center ${theme === 'dark' ? 'bg-slate-900 border-slate-700' : 'bg-slate-50 border-slate-200'}`}>
-                            <div className="flex items-center gap-4">
-                                <div className="w-14 h-14 bg-gradient-to-br from-indigo-500 to-purple-600 rounded-2xl flex items-center justify-center font-black text-xl text-white shadow-lg">
-                                    {selectedAgent.name.charAt(0)}
-                                </div>
-                                <div>
-                                    <h2 className={`font-black text-lg ${text}`}>{selectedAgent.name}</h2>
-                                    <p className="text-[10px] font-mono text-indigo-400">{selectedAgent.matricule}</p>
-                                    <p className={`text-[10px] ${muted}`}>{getCompanyName(selectedAgent.companyId)}</p>
-                                </div>
-                            </div>
-                            <button onClick={() => setSelectedAgent(null)} className={`p-2 rounded-full transition ${theme === 'dark' ? 'hover:bg-slate-700 text-slate-400' : 'hover:bg-slate-200 text-slate-400'} hover:text-red-500`}>
-                                <X size={24} />
-                            </button>
-                        </div>
-
-                        {/* Content */}
-                        <div className="flex-1 overflow-y-auto p-6 space-y-6">
-                            {/* QR Code Section */}
-                            <div className={`rounded-2xl border p-6 text-center ${card}`}>
-                                <h4 className={`text-[10px] font-black uppercase tracking-widest mb-4 ${muted}`}>{t.qrVerify}</h4>
-                                <div className="flex justify-center mb-3">
-                                    <QRCodeSVG agentId={selectedAgent.id} size={120} />
-                                </div>
-                                <p className={`text-[10px] ${muted}`}>
-                                    Scan → /verify/{selectedAgent.id}
-                                </p>
-                            </div>
-
-                            {/* Permits */}
-                            <div>
-                                <h4 className={`text-[10px] font-black uppercase tracking-widest mb-4 ${muted}`}>{t.permits}</h4>
-                                <div className="space-y-2">
-                                    {selectedAgent.permits?.length > 0 ? selectedAgent.permits.map((p: any, i: number) => (
-                                        <div key={i} className={`flex items-center gap-4 p-4 rounded-2xl border ${card}`}>
-                                            <span className="text-2xl">{p.icon}</span>
-                                            <div className={`flex-1 font-black text-sm ${text}`}>{p.label}</div>
-                                            <CheckCircle2 size={18} className="text-green-500" />
-                                        </div>
-                                    )) : (
-                                        <p className={`text-sm italic ${muted}`}>{t.noPermits}</p>
-                                    )}
-                                </div>
-                            </div>
-                        </div>
-
-                        {/* Footer - Print Button */}
-                        <div className={`p-6 border-t ${theme === 'dark' ? 'bg-slate-900 border-slate-700' : 'bg-slate-50 border-slate-200'}`}>
-                            {canPrint ? (
-                                <button className="w-full flex items-center justify-center gap-2 py-4 bg-gradient-to-r from-indigo-600 to-purple-600 text-white rounded-2xl font-black text-sm uppercase shadow-xl hover:opacity-90 transition">
-                                    <Printer size={18} /> {t.printBadge}
-                                </button>
-                            ) : (
-                                <div className="w-full flex items-center justify-center gap-2 py-4 bg-slate-600/50 text-slate-400 rounded-2xl font-black text-sm uppercase cursor-not-allowed">
-                                    <Lock size={18} /> {t.viewOnly}
-                                </div>
-                            )}
-                        </div>
-                    </div>
-                )}
-            </aside>
+                </div>
+            )}
         </div>
     );
 }

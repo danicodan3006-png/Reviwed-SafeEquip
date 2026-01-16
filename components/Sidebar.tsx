@@ -67,7 +67,6 @@ const sidebarSections = [
         items: [
             { icon: UserCheck, label: 'Mon Espace', href: '/formateur' },
             { icon: ClipboardCheck, label: 'Registre (Attendance)', href: '/attendance' },
-            { icon: IdCard, label: 'Permis', href: '/permits' },
         ]
     },
     {
@@ -76,6 +75,12 @@ const sidebarSections = [
             { icon: ShieldCheck, label: 'Dashboard HSE', href: '/hse/dashboard' },
             { icon: Shield, label: 'HSE Officer', href: '/hse-officer' },
             { icon: Leaf, label: 'EnviroGuard', href: '/environment' },
+        ]
+    },
+    {
+        title: 'Autorisation de Travail',
+        items: [
+            { icon: IdCard, label: 'Permit to Work', href: '/permits' },
         ]
     },
     {
@@ -118,7 +123,7 @@ export default function Sidebar() {
     const isActive = (href: string) => pathname === href || pathname?.startsWith(href + '/');
 
     return (
-        <aside className="w-64 bg-slate-900 text-white min-h-screen p-4 flex flex-col fixed left-0 top-0 h-full z-10 overflow-y-auto">
+        <aside className="w-72 bg-slate-900 text-white min-h-screen p-4 flex flex-col fixed left-0 top-0 h-full z-10 overflow-y-auto">
             {/* HEADER */}
             <div className="mb-6 px-2">
                 <h1 className="text-xl font-bold text-blue-400">
@@ -265,9 +270,9 @@ export default function Sidebar() {
                             {/* Section Header */}
                             <button
                                 onClick={() => toggleSection(section.title)}
-                                className={`w-full flex items-center justify-between px-3 py-2 text-xs font-semibold uppercase tracking-wider rounded-lg transition-colors ${hasActiveItem
-                                    ? 'text-blue-400 bg-slate-800/50'
-                                    : 'text-slate-500 hover:text-slate-300 hover:bg-slate-800/30'
+                                className={`w-full flex items-center justify-between px-3 py-2.5 text-[11px] font-bold uppercase tracking-wide rounded-lg transition-colors whitespace-nowrap ${hasActiveItem
+                                    ? 'text-blue-300 bg-blue-900/40 border-l-2 border-blue-400'
+                                    : 'text-slate-400 hover:text-blue-300 hover:bg-slate-800/50'
                                     }`}
                             >
                                 <span>{section.title}</span>

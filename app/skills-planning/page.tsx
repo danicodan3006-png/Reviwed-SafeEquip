@@ -8,6 +8,9 @@ import {
     BarChart3, Clock, Calendar, LayoutGrid, XCircle, Building2
 } from 'lucide-react';
 
+// --- EPSYLON SEED DATA ---
+import { EMPLOYEES as EPSYLON_EMPLOYEES, DEPARTMENTS as EPSYLON_DEPTS } from '@/lib/seed';
+
 // ═══════════════════════════════════════════════════════════════════════
 // TYPES
 // ═══════════════════════════════════════════════════════════════════════

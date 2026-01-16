@@ -10,6 +10,9 @@ import {
 } from 'lucide-react';
 import { useEnviroGuard } from '@/lib/useEnviroGuard';
 
+// --- EPSYLON SEED DATA ---
+import { SITE_ZONES, EMPLOYEES } from '@/lib/seed';
+
 // ═══════════════════════════════════════════════════════════════════════
 // METRIC CARDS COMPONENT
 // ═══════════════════════════════════════════════════════════════════════
@@ -443,8 +446,8 @@ export default function EnviroGuardPage() {
                             { name: 'Sonomètre Digital', type: 'Niveau Sonore', status: 'offline', battery: 15, lastReading: '72 dB', icon: Volume2 },
                         ].map((device, idx) => (
                             <div key={idx} className={`rounded-2xl p-4 border transition-all ${device.status === 'online'
-                                    ? 'bg-emerald-500/10 border-emerald-500/30 hover:border-emerald-500/50'
-                                    : 'bg-slate-800/50 border-slate-700 hover:border-slate-600'
+                                ? 'bg-emerald-500/10 border-emerald-500/30 hover:border-emerald-500/50'
+                                : 'bg-slate-800/50 border-slate-700 hover:border-slate-600'
                                 }`}>
                                 <div className="flex items-start justify-between mb-3">
                                     <div className={`w-10 h-10 rounded-lg flex items-center justify-center ${device.status === 'online' ? 'bg-emerald-500/20' : 'bg-slate-700'

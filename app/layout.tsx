@@ -68,7 +68,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             {showSidebar ? (
               <div className="flex min-h-screen">
                 <Sidebar />
-                <main className="flex-1 ml-64 min-h-screen bg-slate-50">
+                <main className="flex-1 ml-72 min-h-screen bg-slate-50">
                   {children}
                 </main>
               </div>

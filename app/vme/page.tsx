@@ -15,6 +15,9 @@ import {
     type VMEEquipmentWithInspections, type InspectionAlert
 } from '@/lib/actions/vme';
 
+// --- EPSYLON SEED DATA ---
+import { DEPARTMENTS as EPSYLON_DEPTS, SITE_ZONES, EMPLOYEES, VME_EQUIPMENT as EPSYLON_VME } from '@/lib/seed';
+
 // ═══════════════════════════════════════════════════════════════
 // TYPES & CONSTANTS
 // ═══════════════════════════════════════════════════════════════
@@ -68,25 +71,15 @@ const SANCTION_TYPES = [
     { value: 'TERMINATION', label: 'Renvoi', days: -1, color: 'bg-slate-700 text-slate-300' },
 ];
 
-const DEPARTMENTS = [
-    { id: 'dep1', name: 'Operations', color: 'blue' },
-    { id: 'dep2', name: 'Maintenance', color: 'amber' },
-    { id: 'dep3', name: 'Logistics', color: 'green' },
-    { id: 'dep4', name: 'HSE', color: 'red' },
-    { id: 'dep5', name: 'Production', color: 'purple' },
-    { id: 'dep6', name: 'Mining', color: 'cyan' },
-];
+// Departments from Epsylon data
+const DEPARTMENTS = EPSYLON_DEPTS.map((d, idx) => ({
+    id: `dep-${idx}`,
+    name: d.name,
+    color: d.color.replace('#', ''),
+}));
 
-const SECTORS = [
-    'Zone A - Extraction',
-    'Zone B - Processing',
-    'Zone C - Stockage',
-    'Parking Principal',
-    'Atelier Mécanique',
-    'Fuel Station',
-    'Administration',
-    'Route Principale',
-];
+// Sectors from Epsylon site zones
+const SECTORS = SITE_ZONES.map(z => z.name);
 
 // Equipment Types for VME
 const VME_EQUIPMENT_TYPES = [
