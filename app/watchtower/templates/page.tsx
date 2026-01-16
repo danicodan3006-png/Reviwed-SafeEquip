@@ -55,7 +55,7 @@ export default function WatchtowerTemplatesPage() {
 Merci pour votre intérêt pour SafeEquip! Voici les détails de votre demande de cotation pour {{companyName}}.
 
 Référence: {{reference}}
-Montant Estimé: ${{ totalAmount }}
+Montant Estimé: \${{totalAmount}}
 
 Vos identifiants temporaires:
 - Email: {{tempEmail}}
@@ -104,12 +104,35 @@ L'équipe SafeEquip`
     const currentTemplate = TEMPLATE_TYPES.find(t => t.id === selectedTemplate);
 
     return (
-        <div className="p-8">
+        <div className="min-h-screen bg-slate-900 p-8">
             {/* Header */}
-            <div className="mb-8">
-                <h1 className="text-3xl font-black text-white mb-2">Templates Email</h1>
-                <p className="text-slate-400">Personnalisez les emails automatiques envoyés aux prospects</p>
-            </div>
+            <header className="mb-6 flex justify-between items-start">
+                <div className="flex items-center gap-4">
+                    <div className="bg-gradient-to-br from-amber-500 to-orange-600 p-3 rounded-2xl shadow-lg">
+                        <Mail className="text-white" size={28} />
+                    </div>
+                    <div>
+                        <h1 className="text-3xl font-black text-white tracking-tight">Templates Email</h1>
+                        <p className="text-sm text-slate-400 font-bold">Personnalisez les emails automatiques</p>
+                    </div>
+                </div>
+            </header>
+
+            {/* NAVIGATION TABS */}
+            <nav className="mb-8 flex items-center gap-2 bg-slate-800 rounded-2xl p-2 border border-slate-700">
+                <a href="/watchtower" className="px-5 py-3 text-slate-400 hover:bg-slate-700 rounded-xl font-bold text-sm transition">
+                    📊 Dashboard
+                </a>
+                <a href="/watchtower/prospects" className="px-5 py-3 text-slate-400 hover:bg-slate-700 rounded-xl font-bold text-sm transition">
+                    👥 Prospects
+                </a>
+                <a href="/watchtower/templates" className="px-5 py-3 bg-amber-500 text-white rounded-xl font-bold text-sm">
+                    ✉️ Templates Email
+                </a>
+                <a href="/watchtower/config" className="px-5 py-3 text-slate-400 hover:bg-slate-700 rounded-xl font-bold text-sm transition">
+                    ⚙️ Configuration
+                </a>
+            </nav>
 
             <div className="grid grid-cols-3 gap-6">
                 {/* Template List */}
@@ -125,8 +148,8 @@ L'équipe SafeEquip`
                                 key={template.id}
                                 onClick={() => setSelectedTemplate(template.id)}
                                 className={`w-full text-left p-4 transition ${selectedTemplate === template.id
-                                        ? 'bg-amber-500/20 border-l-4 border-amber-500'
-                                        : 'hover:bg-slate-700/50'
+                                    ? 'bg-amber-500/20 border-l-4 border-amber-500'
+                                    : 'hover:bg-slate-700/50'
                                     }`}
                             >
                                 <p className={`font-bold ${selectedTemplate === template.id ? 'text-amber-400' : 'text-white'}`}>

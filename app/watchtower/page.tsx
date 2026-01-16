@@ -398,7 +398,7 @@ export default function WatchtowerPage() {
     return (
         <div className="min-h-screen bg-slate-50 p-8">
             {/* HEADER */}
-            <header className="mb-10 flex justify-between items-start">
+            <header className="mb-6 flex justify-between items-start">
                 <div className="flex items-center gap-4">
                     <div className="bg-gradient-to-br from-amber-500 to-orange-600 p-3 rounded-2xl shadow-lg">
                         <Eye className="text-white" size={28} />
@@ -419,6 +419,34 @@ export default function WatchtowerPage() {
                     <Plus size={18} /> Inviter un Client
                 </button>
             </header>
+
+            {/* NAVIGATION TABS */}
+            <nav className="mb-8 flex items-center gap-2 bg-white rounded-2xl p-2 shadow-sm border border-slate-100">
+                <Link
+                    href="/watchtower"
+                    className="px-5 py-3 bg-amber-500 text-white rounded-xl font-bold text-sm"
+                >
+                    📊 Dashboard
+                </Link>
+                <Link
+                    href="/watchtower/prospects"
+                    className="px-5 py-3 text-slate-600 hover:bg-slate-100 rounded-xl font-bold text-sm transition"
+                >
+                    👥 Prospects Onboarding
+                </Link>
+                <Link
+                    href="/watchtower/templates"
+                    className="px-5 py-3 text-slate-600 hover:bg-slate-100 rounded-xl font-bold text-sm transition"
+                >
+                    ✉️ Templates Email
+                </Link>
+                <Link
+                    href="/watchtower/config"
+                    className="px-5 py-3 text-slate-600 hover:bg-slate-100 rounded-xl font-bold text-sm transition"
+                >
+                    ⚙️ Configuration
+                </Link>
+            </nav>
 
             {/* RENEWAL ALERTS */}
             {upcomingRenewals > 0 && (

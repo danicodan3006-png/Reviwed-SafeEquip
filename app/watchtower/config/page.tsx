@@ -65,12 +65,17 @@ export default function WatchtowerConfigPage() {
     };
 
     return (
-        <div className="p-8">
+        <div className="min-h-screen bg-slate-900 p-8">
             {/* Header */}
-            <div className="mb-8 flex items-center justify-between">
-                <div>
-                    <h1 className="text-3xl font-black text-white mb-2">Configuration</h1>
-                    <p className="text-slate-400">Paramètres globaux de cotation et facturation</p>
+            <header className="mb-6 flex justify-between items-start">
+                <div className="flex items-center gap-4">
+                    <div className="bg-gradient-to-br from-amber-500 to-orange-600 p-3 rounded-2xl shadow-lg">
+                        <Settings className="text-white" size={28} />
+                    </div>
+                    <div>
+                        <h1 className="text-3xl font-black text-white tracking-tight">Configuration</h1>
+                        <p className="text-sm text-slate-400 font-bold">Paramètres globaux de cotation et facturation</p>
+                    </div>
                 </div>
                 <button
                     onClick={handleSave}
@@ -85,7 +90,23 @@ export default function WatchtowerConfigPage() {
                         <><Save size={18} /> Sauvegarder Tout</>
                     )}
                 </button>
-            </div>
+            </header>
+
+            {/* NAVIGATION TABS */}
+            <nav className="mb-8 flex items-center gap-2 bg-slate-800 rounded-2xl p-2 border border-slate-700">
+                <a href="/watchtower" className="px-5 py-3 text-slate-400 hover:bg-slate-700 rounded-xl font-bold text-sm transition">
+                    📊 Dashboard
+                </a>
+                <a href="/watchtower/prospects" className="px-5 py-3 text-slate-400 hover:bg-slate-700 rounded-xl font-bold text-sm transition">
+                    👥 Prospects
+                </a>
+                <a href="/watchtower/templates" className="px-5 py-3 text-slate-400 hover:bg-slate-700 rounded-xl font-bold text-sm transition">
+                    ✉️ Templates Email
+                </a>
+                <a href="/watchtower/config" className="px-5 py-3 bg-amber-500 text-white rounded-xl font-bold text-sm">
+                    ⚙️ Configuration
+                </a>
+            </nav>
 
             <div className="grid grid-cols-2 gap-6">
                 {/* Pricing Grid */}
