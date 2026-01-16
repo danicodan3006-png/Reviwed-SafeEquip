@@ -116,6 +116,7 @@ model Company {
   sessions      TrainingSession[]
   incidents     Incident[]
   checklistSubmissions ChecklistSubmission[]
+  vmeEquipment  VMEEquipment[]
   createdAt     DateTime          @default(now())
   updatedAt     DateTime          @updatedAt
 }
@@ -395,3 +396,65 @@ model ChecklistResponse {
   @@index([submissionId])
 }
 
+// ═══════════════════════════════════════════════════════════════
+// SYSTÈME VME - ÉQUIPEMENTS & INSPECTIONS
+// ═══════════════════════════════════════════════════════════════
+
+model VMEEquipment {
+  id                String          @id @default(cuid())
+  plateNumber       String          @unique  // Plaque immatriculation
+  type              String          // TRUCK, LOADER, EXCAVATOR, GRADER, BUS, UTILITY, FORKLIFT
+  brand             String
+  model             String
+  yearOfManufacture Int?
+  department        String          // Département propriétaire
+  currentDriver     String?         // Matricule du conducteur assigné
+  status            String          @default("ACTIVE") // ACTIVE, SUSPENDED, DECOMMISSIONED
+  
+  // Inspection & Conformité
+  lastInspectionDate    DateTime?
+  nextInspectionDue     DateTime
+  inspectionStatus      String      @default("PENDING") // VALID, PENDING, DUE_SOON, OVERDUE
+  
+  // Relations
+  company           Company         @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  companyId         String
+  inspections       VMEInspection[]
+  
+  createdAt         DateTime        @default(now())
+  updatedAt         DateTime        @updatedAt
+  
+  @@index([companyId])
+  @@index([inspectionStatus])
+  @@index([nextInspectionDue])
+}
+
+model VMEInspection {
+  id              String        @id @default(cuid())
+  equipment       VMEEquipment  @relation(fields: [equipmentId], references: [id], onDelete: Cascade)
+  equipmentId     String
+  
+  inspectionDate  DateTime
+  expiryDate      DateTime      // Date d'expiration (1 an après inspection)
+  inspector       String        // Nom de l'inspecteur
+  inspectorOrg    String?       // Organisation de l'inspecteur
+  
+  // Résultats
+  result          String        // PASSED, FAILED, CONDITIONAL
+  score           Float?        // Score de conformité (0-100)
+  findings        String?       // Observations / problèmes détectés
+  
+  // Documents
+  certificateNumber String?     // Numéro du certificat
+  
+  // Actions correctives (si CONDITIONAL ou FAILED)
+  correctiveActions String?
+  correctiveDeadline DateTime?
+  correctionVerified Boolean    @default(false)
+  
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+  
+  @@index([equipmentId])
+  @@index([inspectionDate])
+}

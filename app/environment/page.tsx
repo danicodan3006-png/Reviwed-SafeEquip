@@ -5,7 +5,8 @@ import {
     Leaf, Wind, Droplets, Zap, Trash2, Volume2, Cloud,
     AlertTriangle, CheckCircle, TrendingUp, TrendingDown,
     RefreshCw, Download, Filter, Calendar, MapPin, Activity,
-    ThermometerSun, Gauge, BarChart3, FileText, Bell
+    ThermometerSun, Gauge, BarChart3, FileText, Bell,
+    ClipboardList, Wifi, WifiOff, Radio, Users, Plus, Check, Settings, Smartphone
 } from 'lucide-react';
 import { useEnviroGuard } from '@/lib/useEnviroGuard';
 
@@ -168,7 +169,7 @@ export default function EnviroGuardPage() {
         acknowledgeTrigger,
     } = useEnviroGuard();
 
-    const [activeTab, setActiveTab] = useState<'overview' | 'triggers' | 'reports'>('overview');
+    const [activeTab, setActiveTab] = useState<'overview' | 'triggers' | 'reports' | 'formulaires'>('overview');
     const [selectedMetric, setSelectedMetric] = useState<string | null>(null);
     const [dateRange, setDateRange] = useState('month');
 
@@ -276,6 +277,7 @@ export default function EnviroGuardPage() {
                     { id: 'overview', label: 'Vue d\'ensemble', icon: BarChart3 },
                     { id: 'triggers', label: 'Alertes', icon: Bell, count: activeTriggers.filter(t => !t.acknowledged).length },
                     { id: 'reports', label: 'Rapports', icon: FileText },
+                    { id: 'formulaires', label: 'Formulaires', icon: ClipboardList },
                 ].map(tab => (
                     <button
                         key={tab.id}
@@ -404,6 +406,257 @@ export default function EnviroGuardPage() {
                             className="px-6 py-3 bg-blue-600 hover:bg-blue-500 rounded-xl font-bold transition"
                         >
                             📈 Rapport Trimestriel
+                        </button>
+                    </div>
+                </div>
+            )}
+
+            {/* FORMULAIRES TAB */}
+            {activeTab === 'formulaires' && (
+                <div className="space-y-6">
+                    {/* Connected Devices Banner */}
+                    <div className="bg-gradient-to-r from-indigo-600 to-purple-700 rounded-2xl p-5 flex items-center justify-between">
+                        <div className="flex items-center gap-4">
+                            <div className="w-14 h-14 bg-white/20 rounded-xl flex items-center justify-center backdrop-blur">
+                                <Radio className="text-white" size={28} />
+                            </div>
+                            <div>
+                                <h3 className="font-black text-white text-lg">Outils & Capteurs Connectés</h3>
+                                <p className="text-white/70 text-sm">3 appareils actifs • Dernière sync: 2 min</p>
+                            </div>
+                        </div>
+                        <div className="flex gap-3">
+                            <button className="px-4 py-2 bg-white/20 hover:bg-white/30 rounded-xl text-sm font-bold text-white transition flex items-center gap-2 backdrop-blur">
+                                <Settings size={16} /> Configurer
+                            </button>
+                            <button className="px-4 py-2 bg-white hover:bg-white/90 rounded-xl text-sm font-bold text-indigo-700 transition flex items-center gap-2">
+                                <Plus size={16} /> Connecter Appareil
+                            </button>
+                        </div>
+                    </div>
+
+                    {/* Connected Devices Grid */}
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                        {[
+                            { name: 'Analyseur Air PM2.5', type: 'Capteur Émissions', status: 'online', battery: 87, lastReading: '42 mg/m³', icon: Wind },
+                            { name: 'Sonde pH Eau', type: 'Qualité Eau', status: 'online', battery: 62, lastReading: 'pH 7.2', icon: Droplets },
+                            { name: 'Sonomètre Digital', type: 'Niveau Sonore', status: 'offline', battery: 15, lastReading: '72 dB', icon: Volume2 },
+                        ].map((device, idx) => (
+                            <div key={idx} className={`rounded-2xl p-4 border transition-all ${device.status === 'online'
+                                    ? 'bg-emerald-500/10 border-emerald-500/30 hover:border-emerald-500/50'
+                                    : 'bg-slate-800/50 border-slate-700 hover:border-slate-600'
+                                }`}>
+                                <div className="flex items-start justify-between mb-3">
+                                    <div className={`w-10 h-10 rounded-lg flex items-center justify-center ${device.status === 'online' ? 'bg-emerald-500/20' : 'bg-slate-700'
+                                        }`}>
+                                        <device.icon className={device.status === 'online' ? 'text-emerald-400' : 'text-slate-500'} size={20} />
+                                    </div>
+                                    <div className="flex items-center gap-2">
+                                        {device.status === 'online' ? (
+                                            <span className="flex items-center gap-1 px-2 py-0.5 bg-emerald-500/20 rounded-lg text-[10px] font-black text-emerald-400">
+                                                <Wifi size={10} /> En ligne
+                                            </span>
+                                        ) : (
+                                            <span className="flex items-center gap-1 px-2 py-0.5 bg-red-500/20 rounded-lg text-[10px] font-black text-red-400">
+                                                <WifiOff size={10} /> Hors ligne
+                                            </span>
+                                        )}
+                                    </div>
+                                </div>
+                                <h4 className="font-bold text-slate-50 text-sm">{device.name}</h4>
+                                <p className="text-xs text-slate-500 mb-3">{device.type}</p>
+                                <div className="flex justify-between items-center text-xs">
+                                    <span className="text-slate-400">Dernière: {device.lastReading}</span>
+                                    <span className={`font-bold ${device.battery > 50 ? 'text-emerald-400' : device.battery > 20 ? 'text-amber-400' : 'text-red-400'}`}>
+                                        🔋 {device.battery}%
+                                    </span>
+                                </div>
+                            </div>
+                        ))}
+                    </div>
+
+                    {/* Form Templates Section */}
+                    <div className="flex justify-between items-center">
+                        <h2 className="text-lg font-black">Formulaires par Rôle</h2>
+                        <div className="flex gap-2">
+                            <button className="px-3 py-1.5 bg-slate-800 rounded-lg text-xs font-bold text-slate-400 hover:text-white transition">
+                                Tous
+                            </button>
+                            <button className="px-3 py-1.5 bg-emerald-500/20 rounded-lg text-xs font-bold text-emerald-400">
+                                Mes Formulaires
+                            </button>
+                        </div>
+                    </div>
+
+                    {/* Form Categories */}
+                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                        {/* Air & Emissions */}
+                        <div className="bg-slate-900/50 rounded-3xl border border-slate-800 overflow-hidden">
+                            <div className="px-6 py-4 border-b border-slate-800 flex items-center gap-3">
+                                <div className="w-10 h-10 bg-blue-500/20 rounded-lg flex items-center justify-center">
+                                    <Wind className="text-blue-400" size={20} />
+                                </div>
+                                <div>
+                                    <h3 className="font-bold text-slate-50">Air & Émissions</h3>
+                                    <p className="text-xs text-slate-500">4 formulaires disponibles</p>
+                                </div>
+                            </div>
+                            <div className="divide-y divide-slate-800/50">
+                                {[
+                                    { name: 'Relevé Émissions Cheminée', frequency: 'Journalier', role: 'Technicien Env.', pending: 2 },
+                                    { name: 'Contrôle Poussières PM10', frequency: 'Hebdomadaire', role: 'Agent Terrain', pending: 0 },
+                                    { name: 'Analyse Gaz Combustion', frequency: 'Mensuel', role: 'Ingénieur Env.', pending: 1 },
+                                    { name: 'Inspection Filtres', frequency: 'Trimestriel', role: 'Maintenance', pending: 0 },
+                                ].map((form, idx) => (
+                                    <div key={idx} className="px-6 py-4 hover:bg-slate-800/30 transition flex items-center justify-between cursor-pointer">
+                                        <div className="flex items-center gap-3">
+                                            <ClipboardList size={18} className="text-slate-500" />
+                                            <div>
+                                                <p className="font-bold text-slate-50 text-sm">{form.name}</p>
+                                                <p className="text-xs text-slate-500">{form.frequency} • {form.role}</p>
+                                            </div>
+                                        </div>
+                                        {form.pending > 0 ? (
+                                            <span className="px-2 py-1 bg-amber-500/20 rounded-lg text-[10px] font-black text-amber-400">
+                                                {form.pending} en attente
+                                            </span>
+                                        ) : (
+                                            <span className="px-2 py-1 bg-emerald-500/20 rounded-lg text-[10px] font-black text-emerald-400">
+                                                <Check size={12} className="inline" /> À jour
+                                            </span>
+                                        )}
+                                    </div>
+                                ))}
+                            </div>
+                        </div>
+
+                        {/* Water & Effluents */}
+                        <div className="bg-slate-900/50 rounded-3xl border border-slate-800 overflow-hidden">
+                            <div className="px-6 py-4 border-b border-slate-800 flex items-center gap-3">
+                                <div className="w-10 h-10 bg-cyan-500/20 rounded-lg flex items-center justify-center">
+                                    <Droplets className="text-cyan-400" size={20} />
+                                </div>
+                                <div>
+                                    <h3 className="font-bold text-slate-50">Eau & Effluents</h3>
+                                    <p className="text-xs text-slate-500">5 formulaires disponibles</p>
+                                </div>
+                            </div>
+                            <div className="divide-y divide-slate-800/50">
+                                {[
+                                    { name: 'Analyse Eaux Usées', frequency: 'Journalier', role: 'Labo Env.', pending: 1 },
+                                    { name: 'Contrôle pH Point Rejet', frequency: 'Bi-horaire', role: 'Agent Terrain', pending: 0 },
+                                    { name: 'Relevé Consommation Eau', frequency: 'Journalier', role: 'Technicien', pending: 0 },
+                                    { name: 'Inspection Bassin Décantation', frequency: 'Hebdomadaire', role: 'Ingénieur Env.', pending: 1 },
+                                    { name: 'Prélèvement Eau Souterraine', frequency: 'Mensuel', role: 'Labo Externe', pending: 0 },
+                                ].map((form, idx) => (
+                                    <div key={idx} className="px-6 py-4 hover:bg-slate-800/30 transition flex items-center justify-between cursor-pointer">
+                                        <div className="flex items-center gap-3">
+                                            <ClipboardList size={18} className="text-slate-500" />
+                                            <div>
+                                                <p className="font-bold text-slate-50 text-sm">{form.name}</p>
+                                                <p className="text-xs text-slate-500">{form.frequency} • {form.role}</p>
+                                            </div>
+                                        </div>
+                                        {form.pending > 0 ? (
+                                            <span className="px-2 py-1 bg-amber-500/20 rounded-lg text-[10px] font-black text-amber-400">
+                                                {form.pending} en attente
+                                            </span>
+                                        ) : (
+                                            <span className="px-2 py-1 bg-emerald-500/20 rounded-lg text-[10px] font-black text-emerald-400">
+                                                <Check size={12} className="inline" /> À jour
+                                            </span>
+                                        )}
+                                    </div>
+                                ))}
+                            </div>
+                        </div>
+
+                        {/* Waste Management */}
+                        <div className="bg-slate-900/50 rounded-3xl border border-slate-800 overflow-hidden">
+                            <div className="px-6 py-4 border-b border-slate-800 flex items-center gap-3">
+                                <div className="w-10 h-10 bg-amber-500/20 rounded-lg flex items-center justify-center">
+                                    <Trash2 className="text-amber-400" size={20} />
+                                </div>
+                                <div>
+                                    <h3 className="font-bold text-slate-50">Gestion Déchets</h3>
+                                    <p className="text-xs text-slate-500">3 formulaires disponibles</p>
+                                </div>
+                            </div>
+                            <div className="divide-y divide-slate-800/50">
+                                {[
+                                    { name: 'Registre Déchets Dangereux', frequency: 'Par lot', role: 'Resp. Déchets', pending: 3 },
+                                    { name: 'Bordereau Transfert BSD', frequency: 'Par envoi', role: 'Resp. Déchets', pending: 1 },
+                                    { name: 'Inventaire Zone Stockage', frequency: 'Hebdomadaire', role: 'Agent Terrain', pending: 0 },
+                                ].map((form, idx) => (
+                                    <div key={idx} className="px-6 py-4 hover:bg-slate-800/30 transition flex items-center justify-between cursor-pointer">
+                                        <div className="flex items-center gap-3">
+                                            <ClipboardList size={18} className="text-slate-500" />
+                                            <div>
+                                                <p className="font-bold text-slate-50 text-sm">{form.name}</p>
+                                                <p className="text-xs text-slate-500">{form.frequency} • {form.role}</p>
+                                            </div>
+                                        </div>
+                                        {form.pending > 0 ? (
+                                            <span className="px-2 py-1 bg-amber-500/20 rounded-lg text-[10px] font-black text-amber-400">
+                                                {form.pending} en attente
+                                            </span>
+                                        ) : (
+                                            <span className="px-2 py-1 bg-emerald-500/20 rounded-lg text-[10px] font-black text-emerald-400">
+                                                <Check size={12} className="inline" /> À jour
+                                            </span>
+                                        )}
+                                    </div>
+                                ))}
+                            </div>
+                        </div>
+
+                        {/* Energy & Resources */}
+                        <div className="bg-slate-900/50 rounded-3xl border border-slate-800 overflow-hidden">
+                            <div className="px-6 py-4 border-b border-slate-800 flex items-center gap-3">
+                                <div className="w-10 h-10 bg-yellow-500/20 rounded-lg flex items-center justify-center">
+                                    <Zap className="text-yellow-400" size={20} />
+                                </div>
+                                <div>
+                                    <h3 className="font-bold text-slate-50">Énergie & Ressources</h3>
+                                    <p className="text-xs text-slate-500">3 formulaires disponibles</p>
+                                </div>
+                            </div>
+                            <div className="divide-y divide-slate-800/50">
+                                {[
+                                    { name: 'Relevé Compteurs Électriques', frequency: 'Journalier', role: 'Électricien', pending: 0 },
+                                    { name: 'Consommation Carburant', frequency: 'Journalier', role: 'Logistique', pending: 0 },
+                                    { name: 'Bilan Carbone Mensuel', frequency: 'Mensuel', role: 'Ingénieur Env.', pending: 1 },
+                                ].map((form, idx) => (
+                                    <div key={idx} className="px-6 py-4 hover:bg-slate-800/30 transition flex items-center justify-between cursor-pointer">
+                                        <div className="flex items-center gap-3">
+                                            <ClipboardList size={18} className="text-slate-500" />
+                                            <div>
+                                                <p className="font-bold text-slate-50 text-sm">{form.name}</p>
+                                                <p className="text-xs text-slate-500">{form.frequency} • {form.role}</p>
+                                            </div>
+                                        </div>
+                                        {form.pending > 0 ? (
+                                            <span className="px-2 py-1 bg-amber-500/20 rounded-lg text-[10px] font-black text-amber-400">
+                                                {form.pending} en attente
+                                            </span>
+                                        ) : (
+                                            <span className="px-2 py-1 bg-emerald-500/20 rounded-lg text-[10px] font-black text-emerald-400">
+                                                <Check size={12} className="inline" /> À jour
+                                            </span>
+                                        )}
+                                    </div>
+                                ))}
+                            </div>
+                        </div>
+                    </div>
+
+                    {/* Quick Actions */}
+                    <div className="flex gap-4">
+                        <button className="flex-1 px-6 py-4 bg-emerald-600 hover:bg-emerald-500 rounded-2xl font-bold transition flex items-center justify-center gap-2">
+                            <Plus size={20} /> Nouveau Formulaire
+                        </button>
+                        <button className="flex-1 px-6 py-4 bg-slate-800 hover:bg-slate-700 rounded-2xl font-bold transition flex items-center justify-center gap-2 border border-slate-700">
+                            <Smartphone size={20} /> Saisie Mobile
                         </button>
                     </div>
                 </div>

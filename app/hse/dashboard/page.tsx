@@ -5,7 +5,7 @@ import Link from 'next/link';
 import {
     ShieldCheck, AlertTriangle, CheckCircle, Clock, TrendingUp, TrendingDown,
     Users, FileText, Activity, AlertOctagon, HardHat, Flame, Zap,
-    ChevronRight, Calendar, Building2, Grid3X3, Database, BarChart3, Loader2
+    ChevronRight, Calendar, Building2, Grid3X3, Database, BarChart3, Loader2, MapPin
 } from 'lucide-react';
 import { useTenant } from '@/lib/TenantProvider';
 import { getIncidents, getHRStats } from '@/lib/actions/hr';
@@ -89,7 +89,7 @@ const isRedZone = (severity: number, probability: number): boolean => {
 export default function HSEDashboardPage() {
     const { user, companyId, tenantName } = useCurrentUser();
     const [hoveredCell, setHoveredCell] = useState<{ sev: number; prob: number } | null>(null);
-    const [viewMode, setViewMode] = useState<'DASHBOARD' | 'DATA'>('DASHBOARD');
+    const [viewMode, setViewMode] = useState<'DASHBOARD' | 'DATA' | 'PATRIMOINE'>('DASHBOARD');
     const [loading, setLoading] = useState(true);
     const [dbIncidents, setDbIncidents] = useState<any[]>([]);
     const [dbStats, setDbStats] = useState<any>(null);
@@ -192,6 +192,12 @@ export default function HSEDashboardPage() {
                             className={`px-4 py-2 rounded-lg text-xs font-black uppercase transition flex items-center gap-2 ${viewMode === 'DATA' ? 'bg-blue-600 text-white' : 'text-slate-500 hover:text-slate-700'}`}
                         >
                             <BarChart3 size={16} /> Data
+                        </button>
+                        <button
+                            onClick={() => setViewMode('PATRIMOINE')}
+                            className={`px-4 py-2 rounded-lg text-xs font-black uppercase transition flex items-center gap-2 ${viewMode === 'PATRIMOINE' ? 'bg-indigo-600 text-white' : 'text-slate-500 hover:text-slate-700'}`}
+                        >
+                            <MapPin size={16} /> Patrimoine
                         </button>
                     </div>
                 </div>
@@ -671,6 +677,114 @@ export default function HSEDashboardPage() {
                                     </div>
                                 ))}
                             </div>
+                        </div>
+                    </section>
+                </div>
+            )}
+
+            {/* PATRIMOINE VIEW */}
+            {viewMode === 'PATRIMOINE' && (
+                <div className="space-y-8">
+                    {/* Patrimoine Hero */}
+                    <section className="bg-gradient-to-r from-indigo-600 to-purple-700 rounded-[32px] p-8 text-white shadow-xl">
+                        <div className="flex items-center justify-between">
+                            <div>
+                                <p className="text-white/70 text-sm font-bold uppercase tracking-widest mb-2">Cartographie des Zones</p>
+                                <p className="text-4xl font-black">Patrimoine</p>
+                                <p className="text-white/60 text-sm mt-2">Gestion des zones de risque du site</p>
+                            </div>
+                            <Link href="/patrimoine" className="px-6 py-3 bg-white text-indigo-700 rounded-2xl font-black text-sm hover:bg-indigo-50 transition flex items-center gap-2">
+                                <MapPin size={18} /> Ouvrir la Carte
+                            </Link>
+                        </div>
+                    </section>
+
+                    {/* Zone Stats Preview */}
+                    <section className="grid grid-cols-4 gap-6">
+                        <div className="bg-white rounded-[32px] p-6 shadow-sm border border-slate-100">
+                            <div className="flex items-center gap-4">
+                                <div className="w-14 h-14 bg-blue-100 rounded-2xl flex items-center justify-center">
+                                    <MapPin className="text-blue-600" size={24} />
+                                </div>
+                                <div>
+                                    <p className="text-3xl font-black text-slate-800">12</p>
+                                    <p className="text-[10px] font-black text-slate-400 uppercase">Zones Totales</p>
+                                </div>
+                            </div>
+                        </div>
+                        <div className="bg-white rounded-[32px] p-6 shadow-sm border border-red-100">
+                            <div className="flex items-center gap-4">
+                                <div className="w-14 h-14 bg-red-100 rounded-2xl flex items-center justify-center">
+                                    <AlertTriangle className="text-red-600" size={24} />
+                                </div>
+                                <div>
+                                    <p className="text-3xl font-black text-red-600">2</p>
+                                    <p className="text-[10px] font-black text-slate-400 uppercase">Critiques</p>
+                                </div>
+                            </div>
+                        </div>
+                        <div className="bg-white rounded-[32px] p-6 shadow-sm border border-orange-100">
+                            <div className="flex items-center gap-4">
+                                <div className="w-14 h-14 bg-orange-100 rounded-2xl flex items-center justify-center">
+                                    <Flame className="text-orange-600" size={24} />
+                                </div>
+                                <div>
+                                    <p className="text-3xl font-black text-orange-600">4</p>
+                                    <p className="text-[10px] font-black text-slate-400 uppercase">Risque Élevé</p>
+                                </div>
+                            </div>
+                        </div>
+                        <div className="bg-white rounded-[32px] p-6 shadow-sm border border-emerald-100">
+                            <div className="flex items-center gap-4">
+                                <div className="w-14 h-14 bg-emerald-100 rounded-2xl flex items-center justify-center">
+                                    <CheckCircle className="text-emerald-600" size={24} />
+                                </div>
+                                <div>
+                                    <p className="text-3xl font-black text-emerald-600">6</p>
+                                    <p className="text-[10px] font-black text-slate-400 uppercase">Zones Sûres</p>
+                                </div>
+                            </div>
+                        </div>
+                    </section>
+
+                    {/* Zone List Preview */}
+                    <section className="bg-white rounded-[32px] shadow-sm border border-slate-100 overflow-hidden">
+                        <div className="px-8 py-6 border-b border-slate-100 flex justify-between items-center">
+                            <h2 className="text-xl font-black text-slate-800">Zones à Surveiller</h2>
+                            <Link href="/patrimoine" className="text-[10px] font-black text-indigo-600 uppercase tracking-widest hover:text-indigo-700 flex items-center gap-1">
+                                Voir Toutes <ChevronRight size={14} />
+                            </Link>
+                        </div>
+                        <div className="divide-y divide-slate-50">
+                            {[
+                                { name: 'Zone Fuel Station', code: 'Z-FUEL', risk: 'CRITICAL', incidents: 5, color: 'red' },
+                                { name: 'Mine Pit Principal', code: 'Z-PIT1', risk: 'HIGH', incidents: 3, color: 'orange' },
+                                { name: 'Atelier Mécanique', code: 'Z-MECH', risk: 'HIGH', incidents: 2, color: 'orange' },
+                                { name: 'Processing Plant', code: 'Z-PROC', risk: 'MEDIUM', incidents: 1, color: 'amber' },
+                            ].map((zone, idx) => (
+                                <div key={idx} className="px-8 py-4 hover:bg-slate-50 transition flex items-center gap-6">
+                                    <div className={`w-12 h-12 bg-${zone.color}-100 rounded-xl flex items-center justify-center`}>
+                                        <MapPin size={20} className={`text-${zone.color}-600`} />
+                                    </div>
+                                    <div className="flex-1">
+                                        <p className="font-black text-slate-800">{zone.name}</p>
+                                        <p className="text-xs text-slate-400">{zone.code}</p>
+                                    </div>
+                                    <span className={`px-3 py-1.5 rounded-full text-[10px] font-black uppercase ${zone.risk === 'CRITICAL' ? 'bg-red-500 text-white' :
+                                            zone.risk === 'HIGH' ? 'bg-orange-500 text-white' :
+                                                'bg-amber-500 text-white'
+                                        }`}>
+                                        {zone.risk}
+                                    </span>
+                                    <div className="text-center">
+                                        <p className="text-lg font-black text-slate-800">{zone.incidents}</p>
+                                        <p className="text-[10px] text-slate-400">incidents</p>
+                                    </div>
+                                    <button className="p-2 text-slate-400 hover:text-indigo-600 transition">
+                                        <ChevronRight size={20} />
+                                    </button>
+                                </div>
+                            ))}
                         </div>
                     </section>
                 </div>

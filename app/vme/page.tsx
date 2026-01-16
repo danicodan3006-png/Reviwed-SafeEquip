@@ -1,13 +1,19 @@
 "use client";
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import {
     Truck, Plus, X, ChevronDown, Search, CheckCircle, Clock, AlertTriangle,
     FileText, User, MapPin, Calendar, Save, Trash2, Edit2, Eye, Shield,
     Gauge, Ban, RotateCcw, TrendingUp, AlertOctagon, Timer,
-    Building2, Car, XCircle, ArrowRight, Filter, BarChart3
+    Building2, Car, XCircle, ArrowRight, Filter, BarChart3, ClipboardCheck,
+    Bell, Wrench, RefreshCw
 } from 'lucide-react';
 import { useTenant } from '@/lib/TenantProvider';
+import {
+    getVMEEquipment, getInspectionAlerts, getInspectionStats,
+    createVMEEquipment, createVMEInspection, updateEquipmentStatus,
+    type VMEEquipmentWithInspections, type InspectionAlert
+} from '@/lib/actions/vme';
 
 // ═══════════════════════════════════════════════════════════════
 // TYPES & CONSTANTS
@@ -80,6 +86,18 @@ const SECTORS = [
     'Fuel Station',
     'Administration',
     'Route Principale',
+];
+
+// Equipment Types for VME
+const VME_EQUIPMENT_TYPES = [
+    { value: 'TRUCK', label: 'Camion', icon: '🚛' },
+    { value: 'LOADER', label: 'Chargeuse', icon: '🚜' },
+    { value: 'EXCAVATOR', label: 'Excavatrice', icon: '⚙️' },
+    { value: 'GRADER', label: 'Niveleuse', icon: '🔧' },
+    { value: 'BUS', label: 'Bus', icon: '🚌' },
+    { value: 'UTILITY', label: 'Utilitaire', icon: '🚗' },
+    { value: 'FORKLIFT', label: 'Chariot élévateur', icon: '📦' },
+    { value: 'CRANE', label: 'Grue', icon: '🏗️' },
 ];
 
 // Demo Data
@@ -186,12 +204,45 @@ export default function VMEPage() {
     const companyId = currentTenant?.id || null;
 
     // State
-    const [activeTab, setActiveTab] = useState<'dashboard' | 'infractions' | 'confiscations' | 'risks' | 'new'>('dashboard');
+    const [activeTab, setActiveTab] = useState<'dashboard' | 'infractions' | 'confiscations' | 'risks' | 'inspections' | 'new'>('dashboard');
     const [incidents, setIncidents] = useState<VMEIncident[]>(DEMO_INCIDENTS);
     const [searchTerm, setSearchTerm] = useState('');
     const [filterType, setFilterType] = useState('all');
     const [filterSeverity, setFilterSeverity] = useState('all');
     const [filterDepartment, setFilterDepartment] = useState('all');
+
+    // Inspections State
+    const [vmeEquipment, setVmeEquipment] = useState<VMEEquipmentWithInspections[]>([]);
+    const [inspectionAlerts, setInspectionAlerts] = useState<InspectionAlert[]>([]);
+    const [inspectionStats, setInspectionStats] = useState({ total: 0, valid: 0, dueSoon: 0, pending: 0, overdue: 0, suspended: 0, complianceRate: 100 });
+    const [loadingEquipment, setLoadingEquipment] = useState(true);
+    const [showEquipmentForm, setShowEquipmentForm] = useState(false);
+    const [showInspectionForm, setShowInspectionForm] = useState(false);
+    const [selectedEquipment, setSelectedEquipment] = useState<VMEEquipmentWithInspections | null>(null);
+
+    // Equipment Form State
+    const [equipmentFormData, setEquipmentFormData] = useState({
+        plateNumber: '',
+        type: 'TRUCK',
+        brand: '',
+        model: '',
+        yearOfManufacture: '',
+        department: '',
+        currentDriver: '',
+        nextInspectionDue: new Date().toISOString().split('T')[0],
+    });
+
+    // Inspection Form State
+    const [inspectionFormData, setInspectionFormData] = useState({
+        equipmentId: '',
+        inspectionDate: new Date().toISOString().split('T')[0],
+        inspector: '',
+        inspectorOrg: '',
+        result: 'PASSED',
+        score: '',
+        findings: '',
+        certificateNumber: '',
+    });
 
     // Form state
     const [showForm, setShowForm] = useState(false);
@@ -242,6 +293,113 @@ export default function VMEPage() {
 
     // Active confiscations
     const activeConfiscations = incidents.filter(i => !i.reinstated && i.confiscationDays && i.confiscationDays > 0);
+
+    // Load VME Equipment and Alerts
+    useEffect(() => {
+        async function loadInspectionData() {
+            try {
+                setLoadingEquipment(true);
+                const [equipment, alerts, stats] = await Promise.all([
+                    getVMEEquipment(companyId),
+                    getInspectionAlerts(companyId),
+                    getInspectionStats(companyId)
+                ]);
+                setVmeEquipment(equipment);
+                setInspectionAlerts(alerts);
+                setInspectionStats(stats);
+            } catch (error) {
+                console.error('Error loading inspection data:', error);
+            } finally {
+                setLoadingEquipment(false);
+            }
+        }
+        loadInspectionData();
+    }, [companyId]);
+
+    // Handle Equipment Form Submit
+    const handleEquipmentSubmit = async () => {
+        if (!equipmentFormData.plateNumber || !equipmentFormData.brand || !equipmentFormData.model || !equipmentFormData.department) {
+            alert('Veuillez remplir tous les champs obligatoires.');
+            return;
+        }
+        const result = await createVMEEquipment({
+            plateNumber: equipmentFormData.plateNumber,
+            type: equipmentFormData.type,
+            brand: equipmentFormData.brand,
+            model: equipmentFormData.model,
+            yearOfManufacture: equipmentFormData.yearOfManufacture ? parseInt(equipmentFormData.yearOfManufacture) : undefined,
+            department: equipmentFormData.department,
+            currentDriver: equipmentFormData.currentDriver || undefined,
+            nextInspectionDue: new Date(equipmentFormData.nextInspectionDue),
+            companyId: companyId || 'default',
+        });
+        if (result.success) {
+            setShowEquipmentForm(false);
+            // Refresh data
+            const [equipment, alerts, stats] = await Promise.all([
+                getVMEEquipment(companyId),
+                getInspectionAlerts(companyId),
+                getInspectionStats(companyId)
+            ]);
+            setVmeEquipment(equipment);
+            setInspectionAlerts(alerts);
+            setInspectionStats(stats);
+            setEquipmentFormData({
+                plateNumber: '', type: 'TRUCK', brand: '', model: '',
+                yearOfManufacture: '', department: '', currentDriver: '',
+                nextInspectionDue: new Date().toISOString().split('T')[0],
+            });
+        } else {
+            alert(result.error);
+        }
+    };
+
+    // Handle Inspection Form Submit
+    const handleInspectionSubmit = async () => {
+        if (!inspectionFormData.equipmentId || !inspectionFormData.inspector) {
+            alert('Veuillez remplir tous les champs obligatoires.');
+            return;
+        }
+        const result = await createVMEInspection({
+            equipmentId: inspectionFormData.equipmentId,
+            inspectionDate: new Date(inspectionFormData.inspectionDate),
+            inspector: inspectionFormData.inspector,
+            inspectorOrg: inspectionFormData.inspectorOrg || undefined,
+            result: inspectionFormData.result as 'PASSED' | 'FAILED' | 'CONDITIONAL',
+            score: inspectionFormData.score ? parseFloat(inspectionFormData.score) : undefined,
+            findings: inspectionFormData.findings || undefined,
+            certificateNumber: inspectionFormData.certificateNumber || undefined,
+        });
+        if (result.success) {
+            setShowInspectionForm(false);
+            // Refresh data
+            const [equipment, alerts, stats] = await Promise.all([
+                getVMEEquipment(companyId),
+                getInspectionAlerts(companyId),
+                getInspectionStats(companyId)
+            ]);
+            setVmeEquipment(equipment);
+            setInspectionAlerts(alerts);
+            setInspectionStats(stats);
+            setInspectionFormData({
+                equipmentId: '', inspectionDate: new Date().toISOString().split('T')[0],
+                inspector: '', inspectorOrg: '', result: 'PASSED',
+                score: '', findings: '', certificateNumber: '',
+            });
+        } else {
+            alert(result.error);
+        }
+    };
+
+    // Get alert color classes
+    const getAlertColor = (alertLevel: string) => {
+        switch (alertLevel) {
+            case 'OVERDUE': return { bg: 'bg-red-500/20', border: 'border-red-500/50', text: 'text-red-400', badge: 'bg-red-500' };
+            case 'J30': return { bg: 'bg-orange-500/20', border: 'border-orange-500/50', text: 'text-orange-400', badge: 'bg-orange-500' };
+            case 'J90': return { bg: 'bg-yellow-500/20', border: 'border-yellow-500/50', text: 'text-yellow-400', badge: 'bg-yellow-500' };
+            default: return { bg: 'bg-green-500/20', border: 'border-green-500/50', text: 'text-green-400', badge: 'bg-green-500' };
+        }
+    };
 
     // Auto-suggest sanction based on severity
     const suggestSanction = (severity: string, type: string): string => {
@@ -346,6 +504,7 @@ export default function VMEPage() {
             <nav className="flex gap-2 mb-6 flex-wrap animate-in fade-in slide-in-from-top-4 duration-500 delay-100">
                 {[
                     { id: 'dashboard', label: 'Tableau de Bord', icon: BarChart3 },
+                    { id: 'inspections', label: 'Inspections', icon: ClipboardCheck, badge: inspectionAlerts.length },
                     { id: 'infractions', label: 'Infractions', icon: AlertTriangle },
                     { id: 'confiscations', label: 'Permis Confisqués', icon: Ban },
                     { id: 'risks', label: 'Risques par Zone', icon: MapPin },
@@ -361,14 +520,19 @@ export default function VMEPage() {
                             }
                         }}
                         className={`flex items-center gap-2 px-5 py-3 rounded-xl font-bold text-sm transition-all duration-300 ${activeTab === tab.id
-                                ? 'bg-gradient-to-r from-purple-500 to-indigo-600 text-white shadow-lg shadow-purple-500/25'
-                                : tab.id === 'new'
-                                    ? 'bg-green-500/20 text-green-400 hover:bg-green-500/30 border border-green-500/30'
-                                    : 'bg-slate-800/50 text-slate-400 hover:text-white hover:bg-slate-700/50'
+                            ? 'bg-gradient-to-r from-purple-500 to-indigo-600 text-white shadow-lg shadow-purple-500/25'
+                            : tab.id === 'new'
+                                ? 'bg-green-500/20 text-green-400 hover:bg-green-500/30 border border-green-500/30'
+                                : 'bg-slate-800/50 text-slate-400 hover:text-white hover:bg-slate-700/50'
                             }`}
                     >
                         <tab.icon size={18} />
                         {tab.label}
+                        {(tab as any).badge > 0 && (
+                            <span className="ml-1 px-2 py-0.5 bg-red-500 text-white text-[10px] font-black rounded-full animate-pulse">
+                                {(tab as any).badge}
+                            </span>
+                        )}
                     </button>
                 ))}
             </nav>
@@ -475,7 +639,7 @@ export default function VMEPage() {
                                             <div className="h-2 bg-slate-700 rounded-full overflow-hidden">
                                                 <div
                                                     className={`h-full rounded-full ${dept.critical > 0 ? 'bg-red-500' :
-                                                            dept.high > 0 ? 'bg-orange-500' : 'bg-yellow-500'
+                                                        dept.high > 0 ? 'bg-orange-500' : 'bg-yellow-500'
                                                         }`}
                                                     style={{ width: `${Math.min((dept.count / Math.max(...riskByDepartment.map(d => d.count), 1)) * 100, 100)}%` }}
                                                 />
@@ -584,6 +748,209 @@ export default function VMEPage() {
                 </div>
             )}
 
+            {/* INSPECTIONS TAB */}
+            {activeTab === 'inspections' && (
+                <div className="animate-in fade-in slide-in-from-bottom-4 duration-500 space-y-6">
+                    {/* Inspection Alerts Banner */}
+                    {inspectionAlerts.filter(a => a.alertLevel === 'OVERDUE').length > 0 && (
+                        <div className="bg-gradient-to-r from-red-900/80 to-red-800/60 border border-red-500/50 rounded-2xl p-4 flex items-center gap-4 animate-pulse">
+                            <div className="w-14 h-14 bg-red-500/30 rounded-xl flex items-center justify-center border border-red-400/50">
+                                <AlertOctagon className="text-red-400" size={28} />
+                            </div>
+                            <div className="flex-1">
+                                <div className="flex items-center gap-2 mb-1">
+                                    <span className="px-2 py-0.5 bg-red-500 text-white text-[10px] font-black uppercase rounded">ACCÈS BLOQUÉ</span>
+                                    <span className="text-red-400 text-xs font-bold">
+                                        {inspectionAlerts.filter(a => a.alertLevel === 'OVERDUE').length} équipement(s) non conforme(s)
+                                    </span>
+                                </div>
+                                <p className="text-sm text-slate-200">
+                                    Ces équipements doivent être inspectés <strong>IMMÉDIATEMENT</strong> avant toute utilisation sur site.
+                                </p>
+                            </div>
+                            <button
+                                onClick={() => setShowInspectionForm(true)}
+                                className="px-4 py-2 bg-red-500/20 border border-red-500/50 rounded-xl text-xs font-black text-red-400 hover:bg-red-500/30 transition"
+                            >
+                                ENREGISTRER INSPECTION
+                            </button>
+                        </div>
+                    )}
+
+                    {/* KPI Cards */}
+                    <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
+                        <div className="bg-slate-800/50 backdrop-blur-xl rounded-2xl p-5 border border-slate-700/50">
+                            <div className="flex items-center justify-between mb-3">
+                                <div className="bg-blue-500/20 p-2 rounded-lg">
+                                    <Truck className="text-blue-400" size={20} />
+                                </div>
+                            </div>
+                            <p className="text-2xl font-black text-white">{inspectionStats.total}</p>
+                            <p className="text-[10px] text-slate-400 font-bold uppercase">Équipements</p>
+                        </div>
+                        <div className="bg-slate-800/50 backdrop-blur-xl rounded-2xl p-5 border border-green-500/30">
+                            <div className="flex items-center justify-between mb-3">
+                                <div className="bg-green-500/20 p-2 rounded-lg">
+                                    <CheckCircle className="text-green-400" size={20} />
+                                </div>
+                            </div>
+                            <p className="text-2xl font-black text-green-400">{inspectionStats.valid}</p>
+                            <p className="text-[10px] text-slate-400 font-bold uppercase">Conformes</p>
+                        </div>
+                        <div className="bg-slate-800/50 backdrop-blur-xl rounded-2xl p-5 border border-yellow-500/30">
+                            <div className="flex items-center justify-between mb-3">
+                                <div className="bg-yellow-500/20 p-2 rounded-lg">
+                                    <Clock className="text-yellow-400" size={20} />
+                                </div>
+                            </div>
+                            <p className="text-2xl font-black text-yellow-400">{inspectionStats.pending}</p>
+                            <p className="text-[10px] text-slate-400 font-bold uppercase">J-90</p>
+                        </div>
+                        <div className="bg-slate-800/50 backdrop-blur-xl rounded-2xl p-5 border border-orange-500/30">
+                            <div className="flex items-center justify-between mb-3">
+                                <div className="bg-orange-500/20 p-2 rounded-lg">
+                                    <AlertTriangle className="text-orange-400" size={20} />
+                                </div>
+                            </div>
+                            <p className="text-2xl font-black text-orange-400">{inspectionStats.dueSoon}</p>
+                            <p className="text-[10px] text-slate-400 font-bold uppercase">J-30 Critique</p>
+                        </div>
+                        <div className="bg-slate-800/50 backdrop-blur-xl rounded-2xl p-5 border border-red-500/30">
+                            <div className="flex items-center justify-between mb-3">
+                                <div className="bg-red-500/20 p-2 rounded-lg animate-pulse">
+                                    <Ban className="text-red-400" size={20} />
+                                </div>
+                            </div>
+                            <p className="text-2xl font-black text-red-400">{inspectionStats.overdue}</p>
+                            <p className="text-[10px] text-slate-400 font-bold uppercase">Expirés</p>
+                        </div>
+                        <div className="bg-slate-800/50 backdrop-blur-xl rounded-2xl p-5 border border-emerald-500/30">
+                            <div className="flex items-center justify-between mb-3">
+                                <div className="bg-emerald-500/20 p-2 rounded-lg">
+                                    <Shield className="text-emerald-400" size={20} />
+                                </div>
+                            </div>
+                            <p className="text-2xl font-black text-emerald-400">{inspectionStats.complianceRate}%</p>
+                            <p className="text-[10px] text-slate-400 font-bold uppercase">Conformité</p>
+                        </div>
+                    </div>
+
+                    {/* Action Buttons */}
+                    <div className="flex gap-3">
+                        <button
+                            onClick={() => setShowEquipmentForm(true)}
+                            className="px-5 py-3 bg-gradient-to-r from-blue-500 to-indigo-600 text-white rounded-xl font-bold text-sm flex items-center gap-2 shadow-lg shadow-blue-500/25 hover:-translate-y-0.5 transition-all"
+                        >
+                            <Plus size={18} />
+                            Ajouter Équipement
+                        </button>
+                        <button
+                            onClick={() => setShowInspectionForm(true)}
+                            className="px-5 py-3 bg-gradient-to-r from-green-500 to-emerald-600 text-white rounded-xl font-bold text-sm flex items-center gap-2 shadow-lg shadow-green-500/25 hover:-translate-y-0.5 transition-all"
+                        >
+                            <ClipboardCheck size={18} />
+                            Enregistrer Inspection
+                        </button>
+                    </div>
+
+                    {/* Equipment List */}
+                    <div className="bg-slate-800/50 backdrop-blur-xl rounded-2xl border border-slate-700/50 overflow-hidden">
+                        <div className="px-6 py-4 border-b border-slate-700/50 flex items-center justify-between">
+                            <h3 className="font-bold text-white">Flotte VME - État des Inspections</h3>
+                            <span className="text-xs text-slate-400">{vmeEquipment.length} équipements</span>
+                        </div>
+
+                        {loadingEquipment ? (
+                            <div className="p-12 text-center">
+                                <RefreshCw className="mx-auto text-slate-500 animate-spin mb-4" size={32} />
+                                <p className="text-slate-400">Chargement...</p>
+                            </div>
+                        ) : vmeEquipment.length === 0 ? (
+                            <div className="p-12 text-center">
+                                <Truck className="mx-auto text-slate-600 mb-4" size={48} />
+                                <p className="text-lg font-bold text-slate-400 mb-2">Aucun équipement enregistré</p>
+                                <p className="text-sm text-slate-500 mb-4">Commencez par ajouter vos équipements VME</p>
+                                <button
+                                    onClick={() => setShowEquipmentForm(true)}
+                                    className="px-4 py-2 bg-blue-500/20 text-blue-400 rounded-xl font-bold text-sm hover:bg-blue-500/30 transition"
+                                >
+                                    Ajouter un équipement
+                                </button>
+                            </div>
+                        ) : (
+                            <table className="w-full">
+                                <thead className="bg-slate-700/30">
+                                    <tr>
+                                        <th className="text-left px-6 py-4 text-[10px] font-black text-slate-400 uppercase tracking-widest">Équipement</th>
+                                        <th className="text-left px-6 py-4 text-[10px] font-black text-slate-400 uppercase tracking-widest">Type</th>
+                                        <th className="text-left px-6 py-4 text-[10px] font-black text-slate-400 uppercase tracking-widest">Département</th>
+                                        <th className="text-left px-6 py-4 text-[10px] font-black text-slate-400 uppercase tracking-widest">Prochaine Inspection</th>
+                                        <th className="text-left px-6 py-4 text-[10px] font-black text-slate-400 uppercase tracking-widest">Statut</th>
+                                        <th className="text-left px-6 py-4 text-[10px] font-black text-slate-400 uppercase tracking-widest">Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {vmeEquipment.map((eq, idx) => {
+                                        const typeInfo = VME_EQUIPMENT_TYPES.find(t => t.value === eq.type);
+                                        const colors = getAlertColor(eq.alertLevel);
+                                        return (
+                                            <tr key={eq.id} className={`border-b border-slate-700/30 hover:bg-slate-700/20 transition ${eq.alertLevel === 'OVERDUE' ? 'animate-pulse' : ''}`}>
+                                                <td className="px-6 py-4">
+                                                    <div className="flex items-center gap-3">
+                                                        <span className="text-2xl">{typeInfo?.icon || '🚛'}</span>
+                                                        <div>
+                                                            <p className="font-bold text-white text-sm">{eq.plateNumber}</p>
+                                                            <p className="text-[10px] text-slate-400">{eq.brand} {eq.model}</p>
+                                                        </div>
+                                                    </div>
+                                                </td>
+                                                <td className="px-6 py-4">
+                                                    <span className="text-sm text-slate-300">{typeInfo?.label || eq.type}</span>
+                                                </td>
+                                                <td className="px-6 py-4">
+                                                    <span className="text-sm text-slate-300">{eq.department}</span>
+                                                </td>
+                                                <td className="px-6 py-4">
+                                                    <div>
+                                                        <p className={`text-sm font-bold ${colors.text}`}>
+                                                            {new Date(eq.nextInspectionDue).toLocaleDateString('fr-FR')}
+                                                        </p>
+                                                        <p className={`text-[10px] ${colors.text}`}>
+                                                            {eq.daysUntilDue < 0
+                                                                ? `Expiré depuis ${Math.abs(eq.daysUntilDue)} jour(s)`
+                                                                : `Dans ${eq.daysUntilDue} jour(s)`}
+                                                        </p>
+                                                    </div>
+                                                </td>
+                                                <td className="px-6 py-4">
+                                                    <span className={`text-[9px] font-black uppercase px-2 py-1 rounded-full ${colors.bg} ${colors.text} ${colors.border} border`}>
+                                                        {eq.alertLevel === 'OVERDUE' ? '⛔ BLOQUÉ' :
+                                                            eq.alertLevel === 'J30' ? '🟠 CRITIQUE' :
+                                                                eq.alertLevel === 'J90' ? '🟡 À PLANIFIER' : '🟢 VALIDE'}
+                                                    </span>
+                                                </td>
+                                                <td className="px-6 py-4">
+                                                    <button
+                                                        onClick={() => {
+                                                            setInspectionFormData({ ...inspectionFormData, equipmentId: eq.id });
+                                                            setShowInspectionForm(true);
+                                                        }}
+                                                        className="px-3 py-1.5 bg-green-500/20 text-green-400 rounded-lg text-xs font-bold hover:bg-green-500/30 transition flex items-center gap-1"
+                                                    >
+                                                        <ClipboardCheck size={14} />
+                                                        Inspecter
+                                                    </button>
+                                                </td>
+                                            </tr>
+                                        );
+                                    })}
+                                </tbody>
+                            </table>
+                        )}
+                    </div>
+                </div>
+            )}
+
             {/* CONFISCATIONS TAB */}
             {activeTab === 'confiscations' && (
                 <div className="animate-in fade-in slide-in-from-bottom-4 duration-500">
@@ -666,8 +1033,8 @@ export default function VMEPage() {
                             <div
                                 key={dept.id}
                                 className={`bg-slate-800/50 backdrop-blur-xl rounded-2xl p-6 border ${dept.critical > 0 ? 'border-red-500/50' :
-                                        dept.high > 0 ? 'border-orange-500/50' :
-                                            dept.count > 0 ? 'border-yellow-500/50' : 'border-slate-700/50'
+                                    dept.high > 0 ? 'border-orange-500/50' :
+                                        dept.count > 0 ? 'border-yellow-500/50' : 'border-slate-700/50'
                                     }`}
                             >
                                 <div className="flex items-center gap-4 mb-4">
@@ -736,8 +1103,8 @@ export default function VMEPage() {
                                                 });
                                             }}
                                             className={`p-3 rounded-xl text-center transition ${formData.type === type.value
-                                                    ? 'bg-purple-500 text-white'
-                                                    : 'bg-slate-700/50 text-slate-300 hover:bg-slate-700'
+                                                ? 'bg-purple-500 text-white'
+                                                : 'bg-slate-700/50 text-slate-300 hover:bg-slate-700'
                                                 }`}
                                         >
                                             <span className="text-2xl block mb-1">{type.icon}</span>
@@ -902,6 +1269,271 @@ export default function VMEPage() {
                     </div>
                 </div>
             )}
+
+            {/* EQUIPMENT FORM MODAL */}
+            {showEquipmentForm && (
+                <div className="fixed inset-0 bg-slate-900/80 backdrop-blur-sm z-50 flex items-center justify-center p-4 overflow-y-auto">
+                    <div className="bg-slate-800 rounded-2xl shadow-2xl w-full max-w-xl max-h-[90vh] overflow-hidden animate-in zoom-in-95 duration-300 my-8">
+                        <div className="px-6 py-4 border-b border-slate-700 flex justify-between items-center bg-gradient-to-r from-blue-500 to-indigo-600">
+                            <h3 className="text-lg font-bold text-white flex items-center gap-2">
+                                <Truck size={20} />
+                                Ajouter un Équipement VME
+                            </h3>
+                            <button onClick={() => setShowEquipmentForm(false)} className="text-white/70 hover:text-white" aria-label="Fermer">
+                                <X size={24} />
+                            </button>
+                        </div>
+
+                        <div className="p-6 overflow-y-auto max-h-[70vh] space-y-6">
+                            {/* Plate Number */}
+                            <div className="space-y-2">
+                                <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Plaque d'immatriculation *</label>
+                                <input
+                                    type="text"
+                                    value={equipmentFormData.plateNumber}
+                                    onChange={e => setEquipmentFormData({ ...equipmentFormData, plateNumber: e.target.value.toUpperCase() })}
+                                    placeholder="KIN-1234-AB"
+                                    className="w-full px-4 py-3 bg-slate-700/50 border border-slate-600/50 rounded-xl text-white placeholder-slate-500 outline-none focus:border-blue-500/50"
+                                />
+                            </div>
+
+                            {/* Type Selection */}
+                            <div className="space-y-2">
+                                <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Type d'équipement *</label>
+                                <div className="grid grid-cols-4 gap-2">
+                                    {VME_EQUIPMENT_TYPES.map(type => (
+                                        <button
+                                            key={type.value}
+                                            onClick={() => setEquipmentFormData({ ...equipmentFormData, type: type.value })}
+                                            className={`p-3 rounded-xl text-center transition ${equipmentFormData.type === type.value
+                                                ? 'bg-blue-500 text-white'
+                                                : 'bg-slate-700/50 text-slate-300 hover:bg-slate-700'
+                                                }`}
+                                        >
+                                            <span className="text-xl block mb-1">{type.icon}</span>
+                                            <span className="text-[9px] font-bold">{type.label}</span>
+                                        </button>
+                                    ))}
+                                </div>
+                            </div>
+
+                            {/* Brand & Model */}
+                            <div className="grid grid-cols-2 gap-4">
+                                <div className="space-y-2">
+                                    <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Marque *</label>
+                                    <input
+                                        type="text"
+                                        value={equipmentFormData.brand}
+                                        onChange={e => setEquipmentFormData({ ...equipmentFormData, brand: e.target.value })}
+                                        placeholder="CAT, Komatsu..."
+                                        className="w-full px-4 py-3 bg-slate-700/50 border border-slate-600/50 rounded-xl text-white placeholder-slate-500 outline-none focus:border-blue-500/50"
+                                    />
+                                </div>
+                                <div className="space-y-2">
+                                    <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Modèle *</label>
+                                    <input
+                                        type="text"
+                                        value={equipmentFormData.model}
+                                        onChange={e => setEquipmentFormData({ ...equipmentFormData, model: e.target.value })}
+                                        placeholder="777D, HD785..."
+                                        className="w-full px-4 py-3 bg-slate-700/50 border border-slate-600/50 rounded-xl text-white placeholder-slate-500 outline-none focus:border-blue-500/50"
+                                    />
+                                </div>
+                            </div>
+
+                            {/* Year & Department */}
+                            <div className="grid grid-cols-2 gap-4">
+                                <div className="space-y-2">
+                                    <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Année de fabrication</label>
+                                    <input
+                                        type="number"
+                                        value={equipmentFormData.yearOfManufacture}
+                                        onChange={e => setEquipmentFormData({ ...equipmentFormData, yearOfManufacture: e.target.value })}
+                                        placeholder="2020"
+                                        className="w-full px-4 py-3 bg-slate-700/50 border border-slate-600/50 rounded-xl text-white placeholder-slate-500 outline-none focus:border-blue-500/50"
+                                    />
+                                </div>
+                                <div className="space-y-2">
+                                    <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Département *</label>
+                                    <select
+                                        value={equipmentFormData.department}
+                                        onChange={e => setEquipmentFormData({ ...equipmentFormData, department: e.target.value })}
+                                        className="w-full px-4 py-3 bg-slate-700/50 border border-slate-600/50 rounded-xl text-white outline-none cursor-pointer focus:border-blue-500/50"
+                                        aria-label="Sélectionner le département"
+                                    >
+                                        <option value="">-- Sélectionner --</option>
+                                        {DEPARTMENTS.map(d => <option key={d.id} value={d.name}>{d.name}</option>)}
+                                    </select>
+                                </div>
+                            </div>
+
+                            {/* Next Inspection Due */}
+                            <div className="space-y-2">
+                                <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Prochaine inspection requise *</label>
+                                <input
+                                    type="date"
+                                    value={equipmentFormData.nextInspectionDue}
+                                    onChange={e => setEquipmentFormData({ ...equipmentFormData, nextInspectionDue: e.target.value })}
+                                    className="w-full px-4 py-3 bg-slate-700/50 border border-slate-600/50 rounded-xl text-white outline-none focus:border-blue-500/50"
+                                />
+                            </div>
+
+                            {/* Submit */}
+                            <button
+                                onClick={handleEquipmentSubmit}
+                                className="w-full py-4 bg-gradient-to-r from-blue-500 to-indigo-600 text-white rounded-xl font-black text-sm uppercase tracking-widest flex items-center justify-center gap-2 shadow-lg shadow-blue-500/25 hover:-translate-y-0.5 transition-all"
+                            >
+                                <Save size={18} />
+                                Enregistrer l'équipement
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {/* INSPECTION FORM MODAL */}
+            {showInspectionForm && (
+                <div className="fixed inset-0 bg-slate-900/80 backdrop-blur-sm z-50 flex items-center justify-center p-4 overflow-y-auto">
+                    <div className="bg-slate-800 rounded-2xl shadow-2xl w-full max-w-xl max-h-[90vh] overflow-hidden animate-in zoom-in-95 duration-300 my-8">
+                        <div className="px-6 py-4 border-b border-slate-700 flex justify-between items-center bg-gradient-to-r from-green-500 to-emerald-600">
+                            <h3 className="text-lg font-bold text-white flex items-center gap-2">
+                                <ClipboardCheck size={20} />
+                                Enregistrer une Inspection
+                            </h3>
+                            <button onClick={() => setShowInspectionForm(false)} className="text-white/70 hover:text-white" aria-label="Fermer">
+                                <X size={24} />
+                            </button>
+                        </div>
+
+                        <div className="p-6 overflow-y-auto max-h-[70vh] space-y-6">
+                            {/* Equipment Selection */}
+                            <div className="space-y-2">
+                                <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Équipement *</label>
+                                <select
+                                    value={inspectionFormData.equipmentId}
+                                    onChange={e => setInspectionFormData({ ...inspectionFormData, equipmentId: e.target.value })}
+                                    className="w-full px-4 py-3 bg-slate-700/50 border border-slate-600/50 rounded-xl text-white outline-none cursor-pointer focus:border-green-500/50"
+                                    aria-label="Sélectionner l'équipement"
+                                >
+                                    <option value="">-- Sélectionner l'équipement --</option>
+                                    {vmeEquipment.map(eq => (
+                                        <option key={eq.id} value={eq.id}>
+                                            {eq.plateNumber} - {eq.brand} {eq.model}
+                                        </option>
+                                    ))}
+                                </select>
+                            </div>
+
+                            {/* Inspection Date & Inspector */}
+                            <div className="grid grid-cols-2 gap-4">
+                                <div className="space-y-2">
+                                    <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Date d'inspection *</label>
+                                    <input
+                                        type="date"
+                                        value={inspectionFormData.inspectionDate}
+                                        onChange={e => setInspectionFormData({ ...inspectionFormData, inspectionDate: e.target.value })}
+                                        className="w-full px-4 py-3 bg-slate-700/50 border border-slate-600/50 rounded-xl text-white outline-none focus:border-green-500/50"
+                                    />
+                                </div>
+                                <div className="space-y-2">
+                                    <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Inspecteur *</label>
+                                    <input
+                                        type="text"
+                                        value={inspectionFormData.inspector}
+                                        onChange={e => setInspectionFormData({ ...inspectionFormData, inspector: e.target.value })}
+                                        placeholder="Nom de l'inspecteur"
+                                        className="w-full px-4 py-3 bg-slate-700/50 border border-slate-600/50 rounded-xl text-white placeholder-slate-500 outline-none focus:border-green-500/50"
+                                    />
+                                </div>
+                            </div>
+
+                            {/* Inspector Org */}
+                            <div className="space-y-2">
+                                <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Organisation de l'inspecteur</label>
+                                <input
+                                    type="text"
+                                    value={inspectionFormData.inspectorOrg}
+                                    onChange={e => setInspectionFormData({ ...inspectionFormData, inspectorOrg: e.target.value })}
+                                    placeholder="Bureau Veritas, SGS..."
+                                    className="w-full px-4 py-3 bg-slate-700/50 border border-slate-600/50 rounded-xl text-white placeholder-slate-500 outline-none focus:border-green-500/50"
+                                />
+                            </div>
+
+                            {/* Result */}
+                            <div className="space-y-2">
+                                <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Résultat de l'inspection *</label>
+                                <div className="grid grid-cols-3 gap-3">
+                                    {[
+                                        { value: 'PASSED', label: 'Conforme', color: 'green', icon: '✅' },
+                                        { value: 'CONDITIONAL', label: 'Conditionnel', color: 'orange', icon: '⚠️' },
+                                        { value: 'FAILED', label: 'Non conforme', color: 'red', icon: '❌' },
+                                    ].map(r => (
+                                        <button
+                                            key={r.value}
+                                            onClick={() => setInspectionFormData({ ...inspectionFormData, result: r.value })}
+                                            className={`p-4 rounded-xl text-center transition flex flex-col items-center gap-2 ${inspectionFormData.result === r.value
+                                                ? `bg-${r.color}-500 text-white`
+                                                : `bg-slate-700/50 text-slate-300 hover:bg-slate-700 border border-${r.color}-500/30`
+                                                }`}
+                                        >
+                                            <span className="text-2xl">{r.icon}</span>
+                                            <span className="text-xs font-bold">{r.label}</span>
+                                        </button>
+                                    ))}
+                                </div>
+                            </div>
+
+                            {/* Score & Certificate */}
+                            <div className="grid grid-cols-2 gap-4">
+                                <div className="space-y-2">
+                                    <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Score (%)</label>
+                                    <input
+                                        type="number"
+                                        min="0"
+                                        max="100"
+                                        value={inspectionFormData.score}
+                                        onChange={e => setInspectionFormData({ ...inspectionFormData, score: e.target.value })}
+                                        placeholder="95"
+                                        className="w-full px-4 py-3 bg-slate-700/50 border border-slate-600/50 rounded-xl text-white placeholder-slate-500 outline-none focus:border-green-500/50"
+                                    />
+                                </div>
+                                <div className="space-y-2">
+                                    <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest">N° Certificat</label>
+                                    <input
+                                        type="text"
+                                        value={inspectionFormData.certificateNumber}
+                                        onChange={e => setInspectionFormData({ ...inspectionFormData, certificateNumber: e.target.value })}
+                                        placeholder="CERT-2026-001"
+                                        className="w-full px-4 py-3 bg-slate-700/50 border border-slate-600/50 rounded-xl text-white placeholder-slate-500 outline-none focus:border-green-500/50"
+                                    />
+                                </div>
+                            </div>
+
+                            {/* Findings */}
+                            <div className="space-y-2">
+                                <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Observations / Constatations</label>
+                                <textarea
+                                    value={inspectionFormData.findings}
+                                    onChange={e => setInspectionFormData({ ...inspectionFormData, findings: e.target.value })}
+                                    rows={3}
+                                    placeholder="Décrivez les observations de l'inspection..."
+                                    className="w-full px-4 py-3 bg-slate-700/50 border border-slate-600/50 rounded-xl text-white placeholder-slate-500 outline-none resize-none focus:border-green-500/50"
+                                />
+                            </div>
+
+                            {/* Submit */}
+                            <button
+                                onClick={handleInspectionSubmit}
+                                className="w-full py-4 bg-gradient-to-r from-green-500 to-emerald-600 text-white rounded-xl font-black text-sm uppercase tracking-widest flex items-center justify-center gap-2 shadow-lg shadow-green-500/25 hover:-translate-y-0.5 transition-all"
+                            >
+                                <Save size={18} />
+                                Enregistrer l'inspection
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
+
         </div>
     );
 }

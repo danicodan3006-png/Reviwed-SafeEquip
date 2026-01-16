@@ -46,26 +46,28 @@ const sidebarSections = [
         items: [
             { icon: LayoutDashboard, label: 'Dashboard', href: '/dashboard' },
             { icon: BarChart3, label: 'Rapports & Stats', href: '/reports' },
-            { icon: Users, label: 'Ressources Humaines', href: '/ressources-humaines' },
         ]
     },
     {
         title: 'Planning & Capacités',
         items: [
             { icon: Calendar, label: 'Planning', href: '/planning' },
-            { icon: Target, label: 'Strategic Planning', href: '/strategic-planning' },
-            { icon: LayoutGrid, label: 'Stratégie & Matrice', href: '/strategic-matrix' },
-            { icon: PieChart, label: 'Skills Matrix', href: '/skills-matrix' },
+            { icon: PieChart, label: 'Skills Matrix & Planning', href: '/skills-planning' },
+        ]
+    },
+    {
+        title: 'Discipline Opérationnelle',
+        items: [
+            { icon: Zap, label: 'AssetForce', href: '/watchtower/assetforce' },
             { icon: BarChart3, label: 'Teams KPIs', href: '/teams-kpis' },
         ]
     },
     {
         title: 'Opérations Formation',
         items: [
-            { icon: GraduationCap, label: 'Formations', href: '/formations' },
             { icon: UserCheck, label: 'Mon Espace', href: '/formateur' },
-            { icon: Users, label: 'Trainer Dashboard', href: '/trainer-dashboard' },
             { icon: ClipboardCheck, label: 'Registre (Attendance)', href: '/attendance' },
+            { icon: IdCard, label: 'Permis', href: '/permits' },
         ]
     },
     {
@@ -73,26 +75,21 @@ const sidebarSections = [
         items: [
             { icon: ShieldCheck, label: 'Dashboard HSE', href: '/hse/dashboard' },
             { icon: Shield, label: 'HSE Officer', href: '/hse-officer' },
-            { icon: AlertTriangle, label: 'Incidents', href: '/hse/incidents' },
-            { icon: Truck, label: 'VME', href: '/vme' },
-            { icon: MapPin, label: 'Patrimoine', href: '/patrimoine' },
             { icon: Leaf, label: 'EnviroGuard', href: '/environment' },
-            { icon: Database, label: 'HSE Data', href: '/hse/data' },
         ]
     },
     {
-        title: 'Permis & Validité',
+        title: 'Gestion des Équipements',
         items: [
-            { icon: IdCard, label: 'Permis', href: '/permits' },
+            { icon: Truck, label: 'Risque et Conformité', href: '/vme' },
         ]
     },
     {
         title: 'Data & Config',
         items: [
-            { icon: Wallet, label: 'Trésorerie', href: '/treasury' },
+            { icon: Users, label: 'Ressources Humaines', href: '/ressources-humaines' },
             { icon: Database, label: 'Master Data', href: '/master-data' },
             { icon: Settings, label: 'Settings', href: '/settings' },
-            { icon: Crown, label: 'Portail Admin', href: '/olympe/portail' },
         ]
     },
 ];
@@ -105,6 +102,7 @@ export default function Sidebar() {
         sidebarSections.map(s => s.title)
     );
     const [showTenantDropdown, setShowTenantDropdown] = useState(false);
+    const [olympeExpanded, setOlympeExpanded] = useState(true);
 
     // Tenant context for Company Selector
     const { currentTenant, isSuperAdmin, allTenants, switchTenant } = useTenant();
@@ -177,23 +175,59 @@ export default function Sidebar() {
 
             {/* 👑 OLYMPE - SUPER ADMIN ACCESS */}
             <div className="mb-4 px-2">
-                <Link
-                    href="/watchtower"
-                    className={`flex items-center gap-3 p-3 rounded-xl border transition-all ${isActive('/watchtower')
+                <button
+                    onClick={() => setOlympeExpanded(!olympeExpanded)}
+                    className={`w-full flex items-center gap-3 p-3 rounded-xl border transition-all ${isActive('/watchtower') || isActive('/olympe') || isActive('/treasury')
                         ? 'bg-gradient-to-r from-amber-600 to-amber-500 border-amber-400 text-white shadow-lg shadow-amber-600/30'
                         : 'bg-gradient-to-r from-amber-900/40 to-amber-800/30 border-amber-700/50 text-amber-400 hover:border-amber-500/50 hover:shadow-lg hover:shadow-amber-900/30'
                         }`}
                 >
-                    <div className={`w-10 h-10 rounded-lg flex items-center justify-center ${isActive('/watchtower') ? 'bg-amber-400/30' : 'bg-amber-500/20'
+                    <div className={`w-10 h-10 rounded-lg flex items-center justify-center ${isActive('/watchtower') || isActive('/olympe') ? 'bg-amber-400/30' : 'bg-amber-500/20'
                         }`}>
                         <Crown className="text-amber-300" size={20} />
                     </div>
-                    <div className="flex-1">
+                    <div className="flex-1 text-left">
                         <span className="font-bold text-sm">Olympe</span>
                         <p className="text-[10px] opacity-70">Super Admin Portal</p>
                     </div>
-                    <Zap size={14} className="text-amber-300" />
-                </Link>
+                    <ChevronDown size={14} className={`text-amber-300 transition-transform ${olympeExpanded ? 'rotate-180' : ''}`} />
+                </button>
+
+                {/* Olympe Sub-menu */}
+                {olympeExpanded && (
+                    <div className="mt-2 ml-4 space-y-1 animate-in fade-in slide-in-from-top-2 duration-200">
+                        <Link
+                            href="/watchtower"
+                            className={`flex items-center gap-2 px-3 py-2 rounded-lg text-sm transition ${isActive('/watchtower')
+                                ? 'bg-amber-500/30 text-amber-300 font-bold'
+                                : 'text-amber-400/70 hover:bg-amber-500/20 hover:text-amber-300'
+                                }`}
+                        >
+                            <Zap size={14} />
+                            Watchtower
+                        </Link>
+                        <Link
+                            href="/olympe/portail"
+                            className={`flex items-center gap-2 px-3 py-2 rounded-lg text-sm transition ${isActive('/olympe/portail')
+                                ? 'bg-amber-500/30 text-amber-300 font-bold'
+                                : 'text-amber-400/70 hover:bg-amber-500/20 hover:text-amber-300'
+                                }`}
+                        >
+                            <Crown size={14} />
+                            Portail Admin
+                        </Link>
+                        <Link
+                            href="/treasury"
+                            className={`flex items-center gap-2 px-3 py-2 rounded-lg text-sm transition ${isActive('/treasury')
+                                ? 'bg-amber-500/30 text-amber-300 font-bold'
+                                : 'text-amber-400/70 hover:bg-amber-500/20 hover:text-amber-300'
+                                }`}
+                        >
+                            <Wallet size={14} />
+                            Trésorerie
+                        </Link>
+                    </div>
+                )}
             </div>
 
             {/* ALERTS QUICK ACCESS */}
