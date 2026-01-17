@@ -34,10 +34,12 @@ import {
     MapPin,
     Leaf,
     Truck,
-    Wallet
+    Wallet,
+    Globe
 } from 'lucide-react';
 import { useAlerts } from '@/lib/useAlerts';
 import { useTenant } from '@/lib/TenantProvider';
+import { LanguageSwitcher } from '@/components/LanguageSwitcher';
 
 // Section definitions avec leurs éléments
 const sidebarSections = [
@@ -325,6 +327,15 @@ export default function Sidebar() {
             </div>
 
             <div className="border-t border-slate-800 pt-4 mt-4">
+                {/* Language Switcher */}
+                <div className="px-4 mb-4">
+                    <div className="flex items-center gap-2 mb-2">
+                        <Globe size={14} className="text-slate-500" />
+                        <span className="text-xs text-slate-500 font-medium">Langue</span>
+                    </div>
+                    <LanguageSwitcher variant="buttons" />
+                </div>
+
                 <div className="text-xs text-slate-600 px-4 flex justify-between items-center">
                     <span className="font-mono">v1.4.1</span>
                     <span className="flex items-center gap-1.5">
