@@ -293,20 +293,26 @@ function RegisterContent() {
 
     return (
         <div className="min-h-screen bg-slate-800 flex items-center justify-center p-4 font-sans">
-            {/* Background Pattern */}
-            <div className="absolute inset-0 opacity-5">
-                <div className="absolute inset-0" style={{ backgroundImage: 'radial-gradient(circle at 1px 1px, white 1px, transparent 0)', backgroundSize: '40px 40px' }}></div>
+            {/* Background Pattern - Logo with opacity */}
+            <div className="absolute inset-0 overflow-hidden">
+                <div
+                    className="absolute inset-0 opacity-10"
+                    style={{
+                        backgroundImage: 'url(/safeequip-logo.png)',
+                        backgroundSize: '200px',
+                        backgroundPosition: 'center',
+                        backgroundRepeat: 'repeat'
+                    }}
+                ></div>
+                <div className="absolute inset-0 bg-gradient-to-br from-slate-800 via-slate-900/95 to-slate-800"></div>
             </div>
 
             {/* Register Container */}
             <div className="relative w-full max-w-lg">
                 {/* Logo */}
                 <div className="text-center mb-8">
-                    <Link href="/" className="inline-flex items-center gap-3">
-                        <div className={`p-3 rounded-2xl shadow-lg ${isVIP ? 'bg-gradient-to-br from-purple-600 to-indigo-600 shadow-purple-500/30' : 'bg-blue-600 shadow-blue-500/30'}`}>
-                            {isVIP ? <Crown className="text-white" size={28} /> : <Shield className="text-white" size={28} />}
-                        </div>
-                        <span className="text-2xl font-black text-white tracking-tight">SafeEquip</span>
+                    <Link href="/" className="inline-block">
+                        <img src="/safeequip-logo.png" alt="SafeEquip Logo" className="h-24 w-auto mx-auto" />
                     </Link>
                 </div>
 
@@ -534,11 +540,16 @@ function RegisterContent() {
                     </form>
 
                     {/* Footer */}
-                    <div className="px-10 pb-10 text-center">
+                    <div className="px-10 pb-10 text-center space-y-2">
                         <p className="text-sm text-slate-400">
                             Déjà un compte ?{' '}
                             <Link href="/login" className={`font-bold transition ${isVIP ? 'text-purple-600 hover:text-purple-700' : 'text-blue-600 hover:text-blue-700'}`}>
                                 Se connecter
+                            </Link>
+                        </p>
+                        <p>
+                            <Link href="/" className="inline-flex items-center gap-1 text-[10px] font-black text-slate-500 uppercase tracking-widest hover:text-blue-600 transition">
+                                ← Retour à l'accueil
                             </Link>
                         </p>
                     </div>

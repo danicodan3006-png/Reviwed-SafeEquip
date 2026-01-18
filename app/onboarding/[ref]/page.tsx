@@ -165,54 +165,65 @@ function PaymentOptionsSection({ prospect }: { prospect: Prospect }) {
                 </button>
             </div>
 
-            {/* Alternative Payment Methods */}
+            {/* Bank Transfer Payment Option */}
             <div className="border-t border-slate-200 pt-6">
                 <h3 className="text-sm font-bold text-slate-500 uppercase tracking-wide mb-4">
-                    Autres options de paiement
+                    Paiement par Virement Bancaire
                 </h3>
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                    {/* Virement Bancaire */}
-                    <div className="p-4 bg-slate-50 rounded-xl border border-slate-200">
-                        <div className="flex items-center gap-2 mb-3">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    {/* Bank Account USD */}
+                    <div className="p-5 bg-slate-50 rounded-xl border border-slate-200">
+                        <div className="flex items-center gap-2 mb-4">
                             <Banknote size={20} className="text-blue-600" />
-                            <span className="font-bold text-slate-800">Virement Bancaire</span>
+                            <span className="font-bold text-slate-800">Compte USD</span>
                         </div>
-                        <div className="text-xs text-slate-500 space-y-1">
-                            <p><span className="font-medium">Banque:</span> Equity Bank</p>
-                            <p><span className="font-medium">Compte:</span> 0001-0234567-89</p>
-                            <p><span className="font-medium">SWIFT:</span> EQBLCDKI</p>
-                            <p><span className="font-medium">Réf:</span> {prospect.reference}</p>
-                        </div>
-                    </div>
-
-                    {/* Mobile Money */}
-                    <div className="p-4 bg-slate-50 rounded-xl border border-slate-200">
-                        <div className="flex items-center gap-2 mb-3">
-                            <Smartphone size={20} className="text-green-600" />
-                            <span className="font-bold text-slate-800">Mobile Money</span>
-                        </div>
-                        <div className="text-xs text-slate-500 space-y-1">
-                            <p><span className="font-medium">M-Pesa:</span> +243 81 XXX XXXX</p>
-                            <p><span className="font-medium">Airtel:</span> +243 99 XXX XXXX</p>
-                            <p><span className="font-medium">Orange:</span> +243 84 XXX XXXX</p>
-                            <p><span className="font-medium">Réf:</span> {prospect.reference}</p>
+                        <div className="text-sm text-slate-600 space-y-2">
+                            <p><span className="text-xs text-slate-400 uppercase">Banque</span><br /><span className="font-bold">Rawbank S.A.</span></p>
+                            <p><span className="text-xs text-slate-400 uppercase">Bénéficiaire</span><br /><span className="font-bold">SafeEquip SARL</span></p>
+                            <p><span className="text-xs text-slate-400 uppercase">Numéro de Compte</span><br /><span className="font-mono font-bold">05100-05210154301-72</span></p>
+                            <p><span className="text-xs text-slate-400 uppercase">Code SWIFT</span><br /><span className="font-mono">RAWBCDKI</span></p>
+                            <p><span className="text-xs text-slate-400 uppercase">Communication</span><br /><span className="font-bold text-blue-600">{prospect.reference}</span></p>
                         </div>
                     </div>
 
-                    {/* Upload Preuve */}
-                    <div className="p-4 bg-blue-50 rounded-xl border border-blue-200">
-                        <div className="flex items-center gap-2 mb-3">
-                            <Upload size={20} className="text-blue-600" />
-                            <span className="font-bold text-blue-800">Preuve de Paiement</span>
+                    {/* Bank Account CDF */}
+                    <div className="p-5 bg-slate-50 rounded-xl border border-slate-200">
+                        <div className="flex items-center gap-2 mb-4">
+                            <Banknote size={20} className="text-green-600" />
+                            <span className="font-bold text-slate-800">Compte CDF</span>
                         </div>
-                        <p className="text-xs text-blue-600 mb-3">
-                            Après virement/Mobile Money
-                        </p>
-                        <label className="w-full py-2 px-3 bg-blue-600 text-white rounded-lg font-bold text-xs text-center cursor-pointer hover:bg-blue-700 transition flex items-center justify-center gap-2">
-                            <Upload size={14} />
-                            Télécharger Reçu
-                            <input type="file" className="hidden" accept="image/*,.pdf" title="Upload payment proof" />
-                        </label>
+                        <div className="text-sm text-slate-600 space-y-2">
+                            <p><span className="text-xs text-slate-400 uppercase">Banque</span><br /><span className="font-bold">Equity BCDC</span></p>
+                            <p><span className="text-xs text-slate-400 uppercase">Bénéficiaire</span><br /><span className="font-bold">SafeEquip SARL</span></p>
+                            <p><span className="text-xs text-slate-400 uppercase">Numéro de Compte</span><br /><span className="font-mono font-bold">00011-01010236901-43</span></p>
+                            <p><span className="text-xs text-slate-400 uppercase">Code SWIFT</span><br /><span className="font-mono">EABORWRW</span></p>
+                            <p><span className="text-xs text-slate-400 uppercase">Communication</span><br /><span className="font-bold text-blue-600">{prospect.reference}</span></p>
+                        </div>
+                    </div>
+                </div>
+
+                {/* Payment Proof Upload */}
+                <div className="mt-6 p-6 bg-gradient-to-r from-blue-50 to-indigo-50 rounded-xl border border-blue-200">
+                    <div className="flex items-start gap-4">
+                        <div className="w-12 h-12 bg-blue-600 rounded-xl flex items-center justify-center shrink-0">
+                            <Upload size={24} className="text-white" />
+                        </div>
+                        <div className="flex-1">
+                            <h4 className="font-bold text-slate-800 text-lg mb-1">Preuve de Paiement</h4>
+                            <p className="text-sm text-slate-600 mb-4">
+                                Après avoir effectué le virement bancaire, téléchargez le reçu ou l'avis de paiement pour accélérer le traitement de votre dossier.
+                            </p>
+                            <div className="flex flex-col sm:flex-row gap-3">
+                                <label className="flex-1 py-3 px-4 bg-blue-600 text-white rounded-lg font-bold text-sm text-center cursor-pointer hover:bg-blue-700 transition flex items-center justify-center gap-2">
+                                    <Upload size={16} />
+                                    Télécharger le Reçu de Virement
+                                    <input type="file" className="hidden" accept="image/*,.pdf" title="Upload payment proof" />
+                                </label>
+                            </div>
+                            <p className="text-xs text-slate-500 mt-3">
+                                Formats acceptés: PDF, JPG, PNG (max 10 MB). La référence <span className="font-bold text-blue-600">{prospect.reference}</span> doit figurer sur le reçu.
+                            </p>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -305,10 +316,7 @@ export default function OnboardingWaitingPage() {
             <header className="bg-white border-b border-slate-100 py-4 px-8">
                 <div className="max-w-5xl mx-auto flex items-center justify-between">
                     <div className="flex items-center gap-3">
-                        <div className="bg-blue-600 p-2 rounded-xl">
-                            <Shield className="text-white" size={24} />
-                        </div>
-                        <span className="text-xl font-black text-slate-800">SafeEquip</span>
+                        <img src="/safeequip-logo.png" alt="SafeEquip Logo" className="h-12 w-auto" />
                     </div>
                     <div className="text-sm text-slate-500">
                         Réf: <span className="font-bold text-slate-800">{prospect.reference}</span>

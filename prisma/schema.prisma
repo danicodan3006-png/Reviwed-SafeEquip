@@ -121,6 +121,11 @@ model Company {
   incidents     Incident[]
   checklistSubmissions ChecklistSubmission[]
   vmeEquipment  VMEEquipment[]
+  
+  // Capacity Planner & Skills Matrix
+  capacityConfig TenantCapacityConfig?
+  jobRoles       JobRole[]
+  
   createdAt     DateTime          @default(now())
   updatedAt     DateTime          @updatedAt
 }
@@ -247,6 +252,10 @@ model Agent {
   activityLogs      ActivityLog[]
   escalationsReported EscalationTicket[] @relation("Reporter")
   escalationsAssigned EscalationTicket[] @relation("Assignee")
+  
+  // Capacity Planner & Skills Matrix
+  trainingPlans TrainingPlan[]
+  
   createdAt  DateTime   @default(now())
   updatedAt  DateTime   @updatedAt
 
@@ -282,6 +291,11 @@ model TrainingModule {
   costPerSession Float            @default(0)
   description   String?
   sessions      TrainingSession[]
+  
+  // Capacity Planner & Skills Matrix
+  roleRequirements RoleSkillRequirement[]
+  planItems        TrainingPlanItem[]
+  
   createdAt     DateTime          @default(now())
   updatedAt     DateTime          @updatedAt
 }
@@ -563,4 +577,109 @@ model VMEInspection {
   
   @@index([equipmentId])
   @@index([inspectionDate])
+}
+
+// ═══════════════════════════════════════════════════════════════
+// CAPACITY PLANNER & SKILLS MATRIX
+// ═══════════════════════════════════════════════════════════════
+
+// Configuration de la capacité de formation par Tenant
+model TenantCapacityConfig {
+  id                String   @id @default(cuid())
+  company           Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  companyId         String   @unique
+  
+  // Variables de capacité (formule: trainers × hours × days × months)
+  internalTrainers  Int      @default(2)     // Nombre de formateurs internes
+  hoursPerDay       Int      @default(8)     // Heures de formation par jour
+  daysPerMonth      Int      @default(22)    // Jours ouvrés par mois
+  monthsPerYear     Int      @default(10)    // Mois de travail effectif par an
+  externalHourlyRate Float   @default(12.5)  // Taux horaire externe ($/h/personne)
+  
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+// Définition des Job Roles avec leurs compétences requises
+model JobRole {
+  id           String   @id @default(cuid())
+  code         String   // "PAN_FILTER_OP", "SUPERVISOR", "COBALT_RECOVER_OP"
+  name         String   // "Pan Filter Operator", "Supervisor"
+  department   String   // "COBALT PROCESS PLANT", "RGA PROCESS PLANT"
+  section      String?  // Sous-section optionnelle
+  company      Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  companyId    String
+  requirements RoleSkillRequirement[]
+  
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  
+  @@unique([code, companyId])
+  @@index([companyId])
+  @@index([department])
+}
+
+// Junction: Quelles formations sont requises pour quel rôle
+model RoleSkillRequirement {
+  id              String         @id @default(cuid())
+  jobRole         JobRole        @relation(fields: [jobRoleId], references: [id], onDelete: Cascade)
+  jobRoleId       String
+  trainingModule  TrainingModule @relation(fields: [moduleId], references: [id], onDelete: Cascade)
+  moduleId        String
+  
+  isMandatory     Boolean        @default(false) // Obligatoire pour CE rôle spécifique
+  isUniversal     Boolean        @default(false) // Obligatoire pour TOUS (onboarding)
+  
+  createdAt DateTime @default(now())
+  
+  @@unique([jobRoleId, moduleId])
+  @@index([jobRoleId])
+  @@index([moduleId])
+}
+
+// Plan de formation annuel par Agent
+model TrainingPlan {
+  id           String   @id @default(cuid())
+  year         Int      // 2024, 2025, 2026...
+  agent        Agent    @relation(fields: [agentId], references: [id], onDelete: Cascade)
+  agentId      String
+  trainings    TrainingPlanItem[]
+  
+  // Métadonnées du plan
+  status       String   @default("DRAFT")  // DRAFT, SUBMITTED, APPROVED, LOCKED
+  submittedBy  String?  // Manager qui a soumis
+  approvedBy   String?  // Responsable qui a approuvé
+  submittedAt  DateTime?
+  approvedAt   DateTime?
+  
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  
+  @@unique([agentId, year])
+  @@index([agentId])
+  @@index([year])
+}
+
+// Élément individuel d'un plan de formation
+model TrainingPlanItem {
+  id             String         @id @default(cuid())
+  plan           TrainingPlan   @relation(fields: [planId], references: [id], onDelete: Cascade)
+  planId         String
+  trainingModule TrainingModule @relation(fields: [moduleId], references: [id])
+  moduleId       String
+  
+  // Statut de la formation pour cet agent
+  status         String         @default("PLANNED") // PLANNED, SCHEDULED, COMPLETED, SKIPPED, GAP
+  plannedDate    DateTime?      // Date prévue
+  completedDate  DateTime?      // Date de réalisation effective
+  result         String?        // COMPETENT, NOT_YET_COMPETENT
+  notes          String?        // Commentaires
+  
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  
+  @@unique([planId, moduleId])
+  @@index([planId])
+  @@index([moduleId])
+  @@index([status])
 }

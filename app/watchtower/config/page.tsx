@@ -147,7 +147,7 @@ export default function WatchtowerConfigPage() {
                                 />
                             </div>
                             <div>
-                                <label className="block text-xs font-bold text-slate-400 mb-2">Dataclerc ($/an)</label>
+                                <label className="block text-xs font-bold text-slate-400 mb-2">Assistant-Admin ($/an)</label>
                                 <input
                                     type="number"
                                     value={pricing.priceDataclerc}

@@ -35,7 +35,8 @@ import {
     Leaf,
     Truck,
     Wallet,
-    Globe
+    Globe,
+    Sparkles
 } from 'lucide-react';
 import { useAlerts } from '@/lib/useAlerts';
 import { useTenant } from '@/lib/TenantProvider';
@@ -95,7 +96,6 @@ const sidebarSections = [
         title: 'Data & Config',
         items: [
             { icon: Users, label: 'Ressources Humaines', href: '/ressources-humaines' },
-            { icon: Database, label: 'Master Data', href: '/master-data' },
             { icon: Settings, label: 'Settings', href: '/settings' },
         ]
     },
@@ -105,11 +105,9 @@ export default function Sidebar() {
     const pathname = usePathname();
     const { summary } = useAlerts();
 
-    const [expandedSections, setExpandedSections] = useState<string[]>(
-        sidebarSections.map(s => s.title)
-    );
+    const [expandedSections, setExpandedSections] = useState<string[]>([]); // All collapsed by default
     const [showTenantDropdown, setShowTenantDropdown] = useState(false);
-    const [olympeExpanded, setOlympeExpanded] = useState(true);
+    const [olympeExpanded, setOlympeExpanded] = useState(false); // Collapsed by default
 
     // Tenant context for Company Selector
     const { currentTenant, isSuperAdmin, allTenants, switchTenant } = useTenant();
@@ -312,17 +310,23 @@ export default function Sidebar() {
                 })}
             </nav>
 
-            {/* ASSETFORCE QUICK LINK */}
+            {/* ASSETFORCE PREMIUM LINK */}
             <div className="border-t border-slate-800 pt-4 mt-4 px-2">
                 <Link
                     href="/watchtower/assetforce"
-                    className={`flex items-center gap-3 p-2 rounded-lg transition ${isActive('/watchtower/assetforce')
-                        ? 'bg-purple-600 text-white'
-                        : 'text-slate-400 hover:bg-slate-800 hover:text-white'
+                    className={`relative flex items-center gap-3 p-3 rounded-xl transition-all duration-300 group ${isActive('/watchtower/assetforce')
+                        ? 'bg-gradient-to-r from-purple-600 via-indigo-600 to-blue-600 text-white shadow-lg shadow-purple-500/40'
+                        : 'bg-gradient-to-r from-purple-900/30 to-indigo-900/30 border border-purple-500/20 text-purple-300 hover:border-purple-400/50 hover:shadow-lg hover:shadow-purple-500/20'
                         }`}
                 >
-                    <Loader2 size={16} />
-                    <span className="text-sm font-medium">AssetForce</span>
+                    {/* Sparkle decorations */}
+                    <Sparkles size={16} className="text-purple-400 group-hover:text-yellow-300 transition-colors" />
+                    <span className="text-sm font-bold">AssetForce</span>
+                    <div className="ml-auto flex items-center gap-1">
+                        <span className="text-[10px] font-black bg-gradient-to-r from-yellow-400 to-amber-500 text-black px-1.5 py-0.5 rounded">PRO</span>
+                    </div>
+                    {/* Animated glow effect */}
+                    <div className="absolute inset-0 rounded-xl bg-gradient-to-r from-purple-500/10 to-indigo-500/10 opacity-0 group-hover:opacity-100 transition-opacity duration-300"></div>
                 </Link>
             </div>
 

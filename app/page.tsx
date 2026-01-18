@@ -21,10 +21,7 @@ export default function LandingPage() {
         <header className="fixed top-0 left-0 right-0 bg-white/95 backdrop-blur-sm border-b border-slate-100 z-50">
           <div className="max-w-7xl mx-auto px-8 py-4 flex justify-between items-center">
             <div className="flex items-center gap-3">
-              <div className="bg-blue-600 p-2 rounded-xl">
-                <Shield className="text-white" size={24} />
-              </div>
-              <span className="text-xl font-black text-slate-800 tracking-tight">SafeEquip</span>
+              <img src="/safeequip-logo.png" alt="SafeEquip Logo" className="h-20 w-auto" />
             </div>
             <nav className="hidden md:flex items-center gap-6">
               <a href="#advantages" className="text-sm font-bold text-slate-600 hover:text-blue-600 transition">Avantages</a>
@@ -592,7 +589,7 @@ export default function LandingPage() {
             </div>
 
             {/* License Cards */}
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-8 max-w-5xl mx-auto mb-12">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 max-w-6xl mx-auto mb-12">
               {/* ADMIN License */}
               <div className="bg-white rounded-[32px] p-8 shadow-sm border border-slate-200 hover:shadow-xl transition-all duration-300 group">
                 <div className="w-14 h-14 rounded-2xl bg-amber-100 flex items-center justify-center mb-6 group-hover:scale-110 transition-transform">
@@ -684,6 +681,36 @@ export default function LandingPage() {
                   </li>
                 </ul>
                 <p className="text-[10px] text-slate-400 font-bold">$20/mois facturé annuellement</p>
+              </div>
+
+              {/* ASSISTANT-ADMIN License */}
+              <div className="bg-white rounded-[32px] p-8 shadow-sm border border-slate-200 hover:shadow-xl transition-all duration-300 group">
+                <div className="w-14 h-14 rounded-2xl bg-violet-100 flex items-center justify-center mb-6 group-hover:scale-110 transition-transform">
+                  <Users className="text-violet-600" size={28} />
+                </div>
+                <h3 className="text-xl font-black text-slate-800 mb-2">Licence ASSISTANT-ADMIN</h3>
+                <div className="mb-4">
+                  <span className="text-4xl font-black text-slate-800">$120</span>
+                  <span className="text-slate-400 text-sm">/an</span>
+                </div>
+                <p className="text-slate-500 text-sm mb-6 leading-relaxed">
+                  Idéal pour la saisie de données & support administratif. Gestion des entrées et rapports.
+                </p>
+                <ul className="space-y-3 mb-6">
+                  <li className="flex items-center gap-2 text-sm text-slate-600">
+                    <CheckCircle size={16} className="text-green-500" /> Saisie données terrain
+                  </li>
+                  <li className="flex items-center gap-2 text-sm text-slate-600">
+                    <CheckCircle size={16} className="text-green-500" /> Gestion des réservations
+                  </li>
+                  <li className="flex items-center gap-2 text-sm text-slate-600">
+                    <CheckCircle size={16} className="text-green-500" /> Rapports basiques
+                  </li>
+                  <li className="flex items-center gap-2 text-sm text-slate-600">
+                    <CheckCircle size={16} className="text-green-500" /> Support planning
+                  </li>
+                </ul>
+                <p className="text-[10px] text-slate-400 font-bold">$10/mois facturé annuellement</p>
               </div>
             </div>
 
@@ -829,10 +856,7 @@ export default function LandingPage() {
               {/* Brand Column */}
               <div>
                 <div className="flex items-center gap-3 mb-4">
-                  <div className="bg-blue-600 p-2 rounded-xl">
-                    <Shield className="text-white" size={24} />
-                  </div>
-                  <span className="text-xl font-black">SafeEquip</span>
+                  <img src="/safeequip-logo.png" alt="SafeEquip Logo" className="h-12 w-auto" />
                 </div>
                 <p className="text-slate-400 text-sm mb-4">
                   La plateforme de gestion de formation et conformité HSE pour l&apos;industrie minière et lourde.
@@ -1093,7 +1117,30 @@ const BudgetSimulator = () => {
               <Calculator size={14} /> Demande de Devis Personnalisé
             </div>
             <h3 className="text-3xl font-black mb-2">Obtenez Votre Devis en 2 Minutes</h3>
-            <p className="text-white/70 max-w-lg mx-auto">Configurez vos besoins et recevez une estimation instantanée. Notre équipe vous contactera sous 24h.</p>
+            <p className="text-white/70 max-w-lg mx-auto mb-6">Configurez vos besoins et recevez une estimation instantanée. Notre équipe vous contactera sous 24h.</p>
+
+            {/* Pricing Reference Table */}
+            <div className="bg-white/10 backdrop-blur rounded-2xl p-4 max-w-xl mx-auto border border-white/20">
+              <p className="text-[10px] font-black uppercase tracking-widest text-white/60 mb-3">Tarifs actuels du simulateur</p>
+              <table className="w-full text-left text-xs">
+                <thead>
+                  <tr className="border-b border-white/20">
+                    <th className="pb-2 text-white/80 font-bold">Profil</th>
+                    <th className="pb-2 text-white/80 font-bold">Mensuel</th>
+                    <th className="pb-2 text-cyan-300 font-bold">Annuel</th>
+                  </tr>
+                </thead>
+                <tbody className="text-white/90">
+                  <tr><td className="py-1.5">Admin</td><td>$70/mois</td><td className="text-cyan-300">$840/an</td></tr>
+                  <tr><td className="py-1.5">Manager</td><td>$50/mois</td><td className="text-cyan-300">$600/an</td></tr>
+                  <tr><td className="py-1.5">Instructeur</td><td>$20/mois</td><td className="text-cyan-300">$240/an</td></tr>
+                  <tr><td className="py-1.5">Assistant-Admin</td><td>$10/mois</td><td className="text-cyan-300">$120/an</td></tr>
+                  <tr><td className="py-1.5">Agent</td><td>$0.20/mois</td><td className="text-white/50">-</td></tr>
+                  <tr className="border-t border-white/10"><td className="py-1.5">Formation</td><td>$250/personne (unique)</td><td className="text-white/50">-</td></tr>
+                  <tr><td className="py-1.5">Déploiement</td><td>$10,000 (unique)</td><td className="text-white/50">-</td></tr>
+                </tbody>
+              </table>
+            </div>
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-10">
@@ -1108,7 +1155,7 @@ const BudgetSimulator = () => {
                 <CircularProgress value={admins} max={10} label="Admins" color="#fbbf24" />
                 <CircularProgress value={managers} max={20} label="Managers" color="#3b82f6" />
                 <CircularProgress value={instructors} max={30} label="Instructeurs" color="#22c55e" />
-                <CircularProgress value={dataclercs} max={20} label="Dataclercs" color="#8b5cf6" />
+                <CircularProgress value={dataclercs} max={20} label="Assist-Admin" color="#8b5cf6" />
               </div>
 
               {/* Sliders */}
@@ -1158,11 +1205,11 @@ const BudgetSimulator = () => {
                   />
                 </div>
 
-                {/* Dataclerc Slider */}
+                {/* Assistant-Admin Slider */}
                 <div className="bg-white/10 rounded-xl p-3">
                   <div className="flex justify-between items-center mb-1">
                     <span className="text-xs font-bold flex items-center gap-2">
-                      <Users size={12} className="text-violet-400" /> Dataclercs
+                      <Users size={12} className="text-violet-400" /> Assistant-Admin
                     </span>
                     <span className="text-xs font-black">{dataclercs} × $10/m</span>
                   </div>

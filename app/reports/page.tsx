@@ -87,6 +87,13 @@ export default function CEOCockpitPage() {
     const [selectedDept, setSelectedDept] = useState('Tous');
     const [selectedZone, setSelectedZone] = useState('Toutes');
 
+    // NEW: Presentation Mode & Meeting Notes
+    const [presentationMode, setPresentationMode] = useState(false);
+    const [showNotes, setShowNotes] = useState(false);
+    const [meetingNotes, setMeetingNotes] = useState('');
+    const [meetingTimer, setMeetingTimer] = useState(0);
+    const [timerActive, setTimerActive] = useState(false);
+
     // Calculate filtered data
     const filteredHSE = useMemo(() => HSE_RISKS.filter(r =>
         (selectedDept === 'Tous' || r.dept === selectedDept) &&
@@ -117,16 +124,112 @@ export default function CEOCockpitPage() {
         pendingApprovals: PENDING_APPROVALS.length,
     }), []);
 
+    // NEW: AI-Generated Insights based on data
+    const criticalInsights = useMemo(() => {
+        const insights: { id: number; text: string; type: 'critical' | 'warning' | 'info'; action: string }[] = [];
+
+        if (kpis.criticalAlerts > 0) {
+            insights.push({ id: 1, text: `${kpis.criticalAlerts} alertes critiques nécessitent une action immédiate`, type: 'critical', action: 'Voir HSE' });
+        }
+        if (kpis.overdueTraining > 10) {
+            insights.push({ id: 2, text: `${kpis.overdueTraining} formations en retard - risque de non-conformité`, type: 'warning', action: 'Planifier' });
+        }
+        if (PENDING_APPROVALS.some(p => p.waitingDays > 5)) {
+            insights.push({ id: 3, text: `Approbations bloquées depuis +5 jours (impact productivité)`, type: 'warning', action: 'Approuver' });
+        }
+        if (VME_STATUS.filter(v => v.status === 'critical').length > 0) {
+            insights.push({ id: 4, text: `Équipements critiques hors service - vérifier maintenance`, type: 'critical', action: 'Voir VME' });
+        }
+        if (TEAM_PERFORMANCE.some(t => t.score < 80)) {
+            insights.push({ id: 5, text: `Équipes sous-performantes identifiées - coaching recommandé`, type: 'info', action: 'Analyser' });
+        }
+
+        return insights.slice(0, 5);
+    }, [kpis]);
+
+    // NEW: AI Recommendations
+    const aiRecommendations = useMemo(() => [
+        { id: 1, text: 'Prioriser la clôture des 3 Near-Miss ouverts depuis 15+ jours', priority: 'high', department: 'HSE' },
+        { id: 2, text: 'Planifier inspection VME Liebherr LTM 1100 avant expiration', priority: 'critical', department: 'Maintenance' },
+        { id: 3, text: 'Former Équipe B Nuit - score sécurité à 85% (objectif 90%)', priority: 'medium', department: 'Process' },
+        { id: 4, text: 'Réviser procédure EPI secteur acide suite aux incidents', priority: 'high', department: 'Leaching' },
+    ], []);
+
+    // NEW: Period comparison data (mock)
+    const comparisons = useMemo(() => ({
+        criticalAlerts: { current: kpis.criticalAlerts, previous: 5, trend: kpis.criticalAlerts < 5 ? 'down' : 'up' },
+        vmeIssues: { current: kpis.vmeIssues, previous: 4, trend: kpis.vmeIssues < 4 ? 'down' : 'up' },
+        overdueTraining: { current: kpis.overdueTraining, previous: 18, trend: kpis.overdueTraining < 18 ? 'down' : 'up' },
+    }), [kpis]);
+
+    // Timer effect for presentation mode
+    React.useEffect(() => {
+        let interval: NodeJS.Timeout;
+        if (timerActive) {
+            interval = setInterval(() => setMeetingTimer(t => t + 1), 1000);
+        }
+        return () => clearInterval(interval);
+    }, [timerActive]);
+
+    const formatTimer = (seconds: number) => {
+        const m = Math.floor(seconds / 60);
+        const s = seconds % 60;
+        return `${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
+    };
+
     return (
-        <div className="min-h-screen bg-slate-950 p-8 font-sans text-white">
+        <div className={`min-h-screen bg-slate-950 font-sans text-white transition-all ${presentationMode ? 'p-4' : 'p-8'}`}>
 
             {/* HEADER */}
-            <div className="flex justify-between items-end mb-6">
+            <div className={`flex justify-between items-end mb-6 ${presentationMode ? 'mb-4' : ''}`}>
                 <div>
-                    <h1 className="text-3xl font-black text-slate-50 tracking-tight">Cockpit Opérationnel CEO</h1>
-                    <p className="text-slate-400 text-sm font-medium mt-1">Tableau de bord temps réel • HSE • VME • Formation • Environnement</p>
+                    <h1 className={`font-black text-slate-50 tracking-tight ${presentationMode ? 'text-4xl' : 'text-3xl'}`}>Cockpit Opérationnel CEO</h1>
+                    {!presentationMode && <p className="text-slate-400 text-sm font-medium mt-1">Tableau de bord temps réel • HSE • VME • Formation • Environnement</p>}
                 </div>
                 <div className="flex items-center gap-3">
+                    {/* PRESENTATION MODE TOGGLE */}
+                    <button
+                        onClick={() => setPresentationMode(!presentationMode)}
+                        className={`flex items-center gap-2 px-4 py-2 rounded-xl font-bold text-sm transition-all ${presentationMode
+                            ? 'bg-purple-600 text-white shadow-lg shadow-purple-500/30'
+                            : 'bg-slate-800 text-slate-300 hover:bg-purple-600 hover:text-white'
+                            }`}
+                        title="Mode Présentation"
+                    >
+                        <Eye size={18} />
+                        {presentationMode ? 'Quitter Présentation' : 'Mode Réunion'}
+                    </button>
+
+                    {/* MEETING TIMER (visible in presentation mode) */}
+                    {presentationMode && (
+                        <div className="flex items-center gap-2 bg-slate-800 rounded-xl px-4 py-2">
+                            <button
+                                onClick={() => setTimerActive(!timerActive)}
+                                className={`w-8 h-8 rounded-full flex items-center justify-center ${timerActive ? 'bg-red-500' : 'bg-emerald-500'}`}
+                                title={timerActive ? 'Pause' : 'Démarrer'}
+                            >
+                                {timerActive ? <XCircle size={16} /> : <Clock size={16} />}
+                            </button>
+                            <span className="font-mono text-2xl text-white font-bold">{formatTimer(meetingTimer)}</span>
+                            <button onClick={() => setMeetingTimer(0)} className="text-slate-400 hover:text-white" title="Reset">
+                                <Activity size={16} />
+                            </button>
+                        </div>
+                    )}
+
+                    {/* NOTES TOGGLE */}
+                    <button
+                        onClick={() => setShowNotes(!showNotes)}
+                        className={`flex items-center gap-2 px-4 py-2 rounded-xl font-bold text-sm transition-all ${showNotes
+                            ? 'bg-amber-600 text-white'
+                            : 'bg-slate-800 text-slate-300 hover:bg-amber-600 hover:text-white'
+                            }`}
+                        title="Notes de Réunion"
+                    >
+                        <ClipboardCheck size={18} />
+                        Notes
+                    </button>
+
                     {/* CRITICAL PULSE INDICATOR */}
                     {kpis.criticalAlerts > 0 && (
                         <div className="flex items-center gap-2 px-4 py-2 bg-red-500/20 border border-red-500/50 rounded-xl animate-pulse">
@@ -134,33 +237,163 @@ export default function CEOCockpitPage() {
                             <span className="text-red-400 font-black">{kpis.criticalAlerts} CRITIQUE(S)</span>
                         </div>
                     )}
-                    <span className="text-xs text-slate-500">{new Date().toLocaleString('fr-FR')}</span>
+                    {!presentationMode && <span className="text-xs text-slate-500">{new Date().toLocaleString('fr-FR')}</span>}
                 </div>
             </div>
 
-            {/* FILTERS */}
-            <div className="flex gap-4 mb-6 flex-wrap">
-                <div className="flex items-center gap-2">
-                    <Factory className="text-slate-500" size={18} />
-                    <select
-                        value={selectedDept}
-                        onChange={e => setSelectedDept(e.target.value)}
-                        className="bg-slate-800 border border-slate-700 rounded-xl px-4 py-2 text-sm font-bold text-white outline-none hover:border-blue-500 transition"
-                    >
-                        {DEPARTMENTS.map(d => <option key={d} value={d}>{d}</option>)}
-                    </select>
+            {/* FILTERS - Hidden in Presentation Mode */}
+            {!presentationMode && (
+                <div className="flex gap-4 mb-6 flex-wrap">
+                    <div className="flex items-center gap-2">
+                        <Factory className="text-slate-500" size={18} />
+                        <select
+                            value={selectedDept}
+                            onChange={e => setSelectedDept(e.target.value)}
+                            className="bg-slate-800 border border-slate-700 rounded-xl px-4 py-2 text-sm font-bold text-white outline-none hover:border-blue-500 transition"
+                            title="Filtrer par département"
+                        >
+                            {DEPARTMENTS.map(d => <option key={d} value={d}>{d}</option>)}
+                        </select>
+                    </div>
+                    <div className="flex items-center gap-2">
+                        <MapPin className="text-slate-500" size={18} />
+                        <select
+                            value={selectedZone}
+                            onChange={e => setSelectedZone(e.target.value)}
+                            className="bg-slate-800 border border-slate-700 rounded-xl px-4 py-2 text-sm font-bold text-white outline-none hover:border-blue-500 transition"
+                            title="Filtrer par zone"
+                        >
+                            {ZONES.map(z => <option key={z} value={z}>{z}</option>)}
+                        </select>
+                    </div>
                 </div>
-                <div className="flex items-center gap-2">
-                    <MapPin className="text-slate-500" size={18} />
-                    <select
-                        value={selectedZone}
-                        onChange={e => setSelectedZone(e.target.value)}
-                        className="bg-slate-800 border border-slate-700 rounded-xl px-4 py-2 text-sm font-bold text-white outline-none hover:border-blue-500 transition"
-                    >
-                        {ZONES.map(z => <option key={z} value={z}>{z}</option>)}
-                    </select>
+            )}
+
+            {/* ======================================= */}
+            {/* NEW: CRITICAL INSIGHTS SECTION */}
+            {/* ======================================= */}
+            {criticalInsights.length > 0 && (
+                <div className={`bg-gradient-to-r from-slate-800/80 to-slate-900/80 border border-slate-700 rounded-2xl p-5 mb-6 ${presentationMode ? 'text-lg' : ''}`}>
+                    <div className="flex items-center gap-3 mb-4">
+                        <div className="w-10 h-10 bg-gradient-to-r from-amber-500 to-orange-500 rounded-xl flex items-center justify-center">
+                            <Zap className="text-white" size={20} />
+                        </div>
+                        <div>
+                            <h3 className="font-black text-white uppercase tracking-wider">Points d&apos;Attention Aujourd&apos;hui</h3>
+                            <p className="text-xs text-slate-400">Insights générés automatiquement</p>
+                        </div>
+                    </div>
+                    <div className={`grid gap-3 ${presentationMode ? 'grid-cols-1 lg:grid-cols-2' : 'grid-cols-1 md:grid-cols-2 lg:grid-cols-3'}`}>
+                        {criticalInsights.map(insight => (
+                            <div
+                                key={insight.id}
+                                className={`flex items-center gap-3 p-3 rounded-xl border ${insight.type === 'critical' ? 'bg-red-500/20 border-red-500/50' :
+                                        insight.type === 'warning' ? 'bg-amber-500/20 border-amber-500/50' :
+                                            'bg-blue-500/20 border-blue-500/50'
+                                    }`}
+                            >
+                                <div className={`w-3 h-3 rounded-full ${insight.type === 'critical' ? 'bg-red-500 animate-pulse' :
+                                        insight.type === 'warning' ? 'bg-amber-500' : 'bg-blue-500'
+                                    }`} />
+                                <p className={`flex-1 font-medium ${presentationMode ? 'text-base' : 'text-sm'} text-white`}>{insight.text}</p>
+                                <button className={`px-3 py-1 rounded-lg text-[10px] font-black uppercase ${insight.type === 'critical' ? 'bg-red-500 text-white' :
+                                        insight.type === 'warning' ? 'bg-amber-500 text-black' : 'bg-blue-500 text-white'
+                                    }`}>
+                                    {insight.action}
+                                </button>
+                            </div>
+                        ))}
+                    </div>
                 </div>
-            </div>
+            )}
+
+            {/* ======================================= */}
+            {/* NEW: AI RECOMMENDATIONS SECTION */}
+            {/* ======================================= */}
+            {!presentationMode && (
+                <div className="bg-gradient-to-r from-purple-900/30 to-indigo-900/30 border border-purple-500/30 rounded-2xl p-5 mb-6">
+                    <div className="flex items-center gap-3 mb-4">
+                        <div className="w-10 h-10 bg-gradient-to-r from-purple-500 to-indigo-500 rounded-xl flex items-center justify-center">
+                            <Target className="text-white" size={20} />
+                        </div>
+                        <div>
+                            <h3 className="font-black text-white uppercase tracking-wider flex items-center gap-2">
+                                Recommandations IA
+                                <span className="text-[10px] bg-purple-500 px-2 py-0.5 rounded font-bold">BETA</span>
+                            </h3>
+                            <p className="text-xs text-slate-400">Actions suggérées basées sur vos données</p>
+                        </div>
+                    </div>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                        {aiRecommendations.map(rec => (
+                            <div
+                                key={rec.id}
+                                className="flex items-center gap-3 p-3 bg-slate-800/50 rounded-xl border border-slate-700/50 hover:border-purple-500/50 transition group"
+                            >
+                                <div className={`w-2 h-full min-h-[40px] rounded-full ${rec.priority === 'critical' ? 'bg-red-500' :
+                                        rec.priority === 'high' ? 'bg-amber-500' : 'bg-blue-500'
+                                    }`} />
+                                <div className="flex-1">
+                                    <p className="text-sm font-medium text-white">{rec.text}</p>
+                                    <p className="text-[10px] text-slate-500">{rec.department}</p>
+                                </div>
+                                <div className="flex gap-2 opacity-0 group-hover:opacity-100 transition">
+                                    <button className="px-2 py-1 bg-emerald-500/20 text-emerald-400 rounded text-[10px] font-bold hover:bg-emerald-500 hover:text-white transition">
+                                        Créer Tâche
+                                    </button>
+                                    <button className="px-2 py-1 bg-slate-600/50 text-slate-400 rounded text-[10px] font-bold hover:bg-slate-500 hover:text-white transition">
+                                        Ignorer
+                                    </button>
+                                </div>
+                            </div>
+                        ))}
+                    </div>
+                </div>
+            )}
+
+            {/* ======================================= */}
+            {/* NEW: MEETING NOTES SIDEBAR */}
+            {/* ======================================= */}
+            {showNotes && (
+                <div className="fixed right-0 top-0 h-full w-96 bg-slate-900 border-l border-slate-700 p-6 z-50 animate-in slide-in-from-right duration-300">
+                    <div className="flex items-center justify-between mb-6">
+                        <h3 className="font-black text-white text-lg">📝 Notes de Réunion</h3>
+                        <button onClick={() => setShowNotes(false)} className="text-slate-400 hover:text-white" title="Fermer">
+                            <XCircle size={24} />
+                        </button>
+                    </div>
+                    <div className="mb-4">
+                        <p className="text-xs text-slate-500 mb-2">{new Date().toLocaleDateString('fr-FR', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}</p>
+                        <textarea
+                            value={meetingNotes}
+                            onChange={(e) => setMeetingNotes(e.target.value)}
+                            placeholder="Capturez les décisions et actions de cette réunion..."
+                            className="w-full h-96 bg-slate-800 border border-slate-700 rounded-xl p-4 text-white text-sm resize-none outline-none focus:border-amber-500 transition"
+                        />
+                    </div>
+                    <div className="space-y-3">
+                        <button className="w-full py-3 bg-amber-600 text-white rounded-xl font-bold hover:bg-amber-500 transition flex items-center justify-center gap-2">
+                            <CheckCircle2 size={18} />
+                            Sauvegarder Notes
+                        </button>
+                        <button className="w-full py-3 bg-slate-700 text-slate-300 rounded-xl font-bold hover:bg-slate-600 transition flex items-center justify-center gap-2">
+                            <TrendingUp size={18} />
+                            Exporter PDF
+                        </button>
+                    </div>
+                    <div className="mt-6 pt-6 border-t border-slate-700">
+                        <p className="text-xs text-slate-500 mb-3">Réunions précédentes</p>
+                        <div className="space-y-2">
+                            <div className="p-3 bg-slate-800/50 rounded-lg text-sm text-slate-400 hover:text-white cursor-pointer transition">
+                                15/01/2026 - Revue HSE hebdomadaire
+                            </div>
+                            <div className="p-3 bg-slate-800/50 rounded-lg text-sm text-slate-400 hover:text-white cursor-pointer transition">
+                                10/01/2026 - Comité Direction
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            )}
 
             {/* TABS */}
             <nav className="flex gap-2 mb-6 flex-wrap">
@@ -251,8 +484,8 @@ export default function CEOCockpitPage() {
                         <div className="space-y-3">
                             {PENDING_APPROVALS.map(approval => (
                                 <div key={approval.id} className={`flex items-center justify-between p-4 rounded-xl border ${approval.urgency === 'critical' ? 'bg-red-500/20 border-red-500/50 animate-pulse' :
-                                        approval.urgency === 'high' ? 'bg-amber-500/20 border-amber-500/50' :
-                                            'bg-slate-700/30 border-slate-600/50'
+                                    approval.urgency === 'high' ? 'bg-amber-500/20 border-amber-500/50' :
+                                        'bg-slate-700/30 border-slate-600/50'
                                     }`}>
                                     <div>
                                         <p className="font-bold text-white">{approval.type}</p>
@@ -302,8 +535,8 @@ export default function CEOCockpitPage() {
                             <div className="space-y-3">
                                 {filteredHSE.slice(0, 4).map(risk => (
                                     <div key={risk.id} className={`p-3 rounded-xl border ${risk.severity === 'critical' ? 'bg-red-500/20 border-red-500/50 animate-pulse' :
-                                            risk.severity === 'high' ? 'bg-amber-500/20 border-amber-500/50' :
-                                                'bg-slate-700/30 border-slate-600/50'
+                                        risk.severity === 'high' ? 'bg-amber-500/20 border-amber-500/50' :
+                                            'bg-slate-700/30 border-slate-600/50'
                                         }`}>
                                         <p className="font-bold text-white text-sm">{risk.title}</p>
                                         <div className="flex justify-between items-center mt-1">
@@ -340,7 +573,7 @@ export default function CEOCockpitPage() {
                                 <div key={risk.id} className={`p-4 flex items-center gap-4 ${risk.severity === 'critical' ? 'bg-red-500/10 animate-pulse' : ''
                                     }`}>
                                     <div className={`w-3 h-3 rounded-full ${risk.severity === 'critical' ? 'bg-red-500 animate-ping' :
-                                            risk.severity === 'high' ? 'bg-amber-500' : 'bg-yellow-500'
+                                        risk.severity === 'high' ? 'bg-amber-500' : 'bg-yellow-500'
                                         }`} />
                                     <div className="flex-1">
                                         <p className="font-bold text-white">{risk.title}</p>
@@ -399,8 +632,8 @@ export default function CEOCockpitPage() {
                                         <td className="px-4 py-4 text-center text-sm text-slate-300">{v.zone}</td>
                                         <td className="px-4 py-4 text-center">
                                             <span className={`px-2 py-1 rounded text-[10px] font-black ${v.status === 'operational' ? 'bg-emerald-500/20 text-emerald-400' :
-                                                    v.status === 'warning' ? 'bg-amber-500/20 text-amber-400' :
-                                                        'bg-red-500/20 text-red-400'
+                                                v.status === 'warning' ? 'bg-amber-500/20 text-amber-400' :
+                                                    'bg-red-500/20 text-red-400'
                                                 }`}>{v.status.toUpperCase()}</span>
                                         </td>
                                         <td className="px-4 py-4 text-center text-sm text-slate-400">{v.nextInspection}</td>
@@ -496,16 +729,16 @@ export default function CEOCockpitPage() {
                     <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                         {ENVIRONMENT_DATA.map(env => (
                             <div key={env.id} className={`rounded-2xl border p-5 ${env.status === 'action_required' ? 'bg-red-500/20 border-red-500/50 animate-pulse' :
-                                    env.status === 'monitoring' ? 'bg-amber-500/20 border-amber-500/50' :
-                                        'bg-emerald-500/20 border-emerald-500/50'
+                                env.status === 'monitoring' ? 'bg-amber-500/20 border-amber-500/50' :
+                                    'bg-emerald-500/20 border-emerald-500/50'
                                 }`}>
                                 <Leaf className={`mb-3 ${env.status === 'action_required' ? 'text-red-400' :
-                                        env.status === 'monitoring' ? 'text-amber-400' : 'text-emerald-400'
+                                    env.status === 'monitoring' ? 'text-amber-400' : 'text-emerald-400'
                                     }`} size={24} />
                                 <p className="font-bold text-white">{env.type}</p>
                                 <p className="text-xs text-slate-400 mb-2">{env.location} • {env.date}</p>
                                 <span className={`px-2 py-1 rounded text-[10px] font-black ${env.status === 'action_required' ? 'bg-red-500 text-white' :
-                                        env.status === 'monitoring' ? 'bg-amber-500 text-black' : 'bg-emerald-500 text-white'
+                                    env.status === 'monitoring' ? 'bg-amber-500 text-black' : 'bg-emerald-500 text-white'
                                     }`}>
                                     {env.status === 'action_required' ? 'ACTION REQUISE' : env.status === 'monitoring' ? 'SURVEILLANCE' : 'RÉSOLU'}
                                 </span>

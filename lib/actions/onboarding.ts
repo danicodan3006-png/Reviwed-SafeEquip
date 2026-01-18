@@ -45,10 +45,16 @@ export async function submitQuoteRequest(data: {
     totalFirstYear: number;
 }) {
     try {
+        console.log('[submitQuoteRequest] Starting with data:', JSON.stringify(data, null, 2));
+
         const reference = generateReference();
+        console.log('[submitQuoteRequest] Generated reference:', reference);
+
         const { tempEmail, tempPassword } = generateTempCredentials(reference);
+        console.log('[submitQuoteRequest] Generated temp credentials');
 
         // Create prospect in database
+        console.log('[submitQuoteRequest] Creating prospect in database...');
         const prospect = await prisma.prospect.create({
             data: {
                 reference,
@@ -70,46 +76,61 @@ export async function submitQuoteRequest(data: {
                 totalFirstYear: data.totalFirstYear,
                 status: 'PENDING_APPROVAL',
                 tempEmail,
-                tempPasswordHash: tempPassword, // In production: bcrypt hash
+                tempPasswordHash: tempPassword,
             },
         });
+        console.log('[submitQuoteRequest] Prospect created:', prospect.id);
 
-        // Send email to client with quotation + credentials
         const baseUrl = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000';
-        await sendQuotationEmail({
-            to: data.email,
-            fullName: data.fullName,
-            companyName: data.companyName,
-            reference,
-            totalAmount: data.totalFirstYear,
-            waitingPageUrl: `${baseUrl}/onboarding/${reference}`,
-            tempEmail,
-            tempPassword,
-        });
 
-        // Send notification email to Zeus admin
-        await sendAdminNotification({
-            fullName: data.fullName,
-            companyName: data.companyName,
-            reference,
-            email: data.email,
-            phone: data.phone || '',
-            totalAmount: data.totalFirstYear,
-            adminUrl: `${baseUrl}/watchtower/prospects`,
-        });
+        // Try sending emails but don't fail if they don't work
+        try {
+            await sendQuotationEmail({
+                to: data.email,
+                fullName: data.fullName,
+                companyName: data.companyName,
+                reference,
+                totalAmount: data.totalFirstYear,
+                waitingPageUrl: `${baseUrl}/onboarding/${reference}`,
+                tempEmail,
+                tempPassword,
+            });
+            console.log('[submitQuoteRequest] Quotation email sent');
+        } catch (emailError) {
+            console.warn('[submitQuoteRequest] Failed to send quotation email:', emailError);
+            // Continue anyway - email is not critical for demo
+        }
+
+        try {
+            await sendAdminNotification({
+                fullName: data.fullName,
+                companyName: data.companyName,
+                reference,
+                email: data.email,
+                phone: data.phone || '',
+                totalAmount: data.totalFirstYear,
+                adminUrl: `${baseUrl}/watchtower/prospects`,
+            });
+            console.log('[submitQuoteRequest] Admin notification sent');
+        } catch (emailError) {
+            console.warn('[submitQuoteRequest] Failed to send admin notification:', emailError);
+            // Continue anyway
+        }
 
         return {
             success: true,
             reference: prospect.reference,
             tempEmail,
-            tempPassword, // Only returned on creation, not stored in plain text in prod
+            tempPassword,
             redirectUrl: `/onboarding/${prospect.reference}`,
         };
-    } catch (error) {
-        console.error('Error creating prospect:', error);
+    } catch (error: any) {
+        console.error('[submitQuoteRequest] ERROR:', error);
+        console.error('[submitQuoteRequest] Error message:', error?.message);
+        console.error('[submitQuoteRequest] Error stack:', error?.stack);
         return {
             success: false,
-            error: 'Erreur lors de la soumission de votre demande',
+            error: `Erreur: ${error?.message || 'Erreur inconnue'}`,
         };
     }
 }

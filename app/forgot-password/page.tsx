@@ -16,20 +16,26 @@ export default function ForgotPasswordPage() {
 
     return (
         <div className="min-h-screen bg-slate-800 flex items-center justify-center p-4 font-sans">
-            {/* Background Pattern */}
-            <div className="absolute inset-0 opacity-5">
-                <div className="absolute inset-0" style={{ backgroundImage: 'radial-gradient(circle at 1px 1px, white 1px, transparent 0)', backgroundSize: '40px 40px' }}></div>
+            {/* Background Pattern - Logo with opacity */}
+            <div className="absolute inset-0 overflow-hidden">
+                <div
+                    className="absolute inset-0 opacity-10"
+                    style={{
+                        backgroundImage: 'url(/safeequip-logo.png)',
+                        backgroundSize: '200px',
+                        backgroundPosition: 'center',
+                        backgroundRepeat: 'repeat'
+                    }}
+                ></div>
+                <div className="absolute inset-0 bg-gradient-to-br from-slate-800 via-slate-900/95 to-slate-800"></div>
             </div>
 
             {/* Container */}
             <div className="relative w-full max-w-md">
                 {/* Logo */}
                 <div className="text-center mb-8">
-                    <Link href="/" className="inline-flex items-center gap-3">
-                        <div className="bg-blue-600 p-3 rounded-2xl shadow-lg shadow-blue-500/30">
-                            <Shield className="text-white" size={28} />
-                        </div>
-                        <span className="text-2xl font-black text-white tracking-tight">SafeEquip</span>
+                    <Link href="/" className="inline-block">
+                        <img src="/safeequip-logo.png" alt="SafeEquip Logo" className="h-24 w-auto mx-auto" />
                     </Link>
                 </div>
 
@@ -120,9 +126,14 @@ export default function ForgotPasswordPage() {
                 </div>
 
                 {/* Bottom Text */}
-                <p className="text-center mt-8 text-xs text-slate-500">
-                    © 2026 SafeEquip. Tous droits réservés.
-                </p>
+                <div className="text-center mt-8 space-y-3">
+                    <p className="text-xs text-slate-500">
+                        © 2026 SafeEquip. Tous droits réservés.
+                    </p>
+                    <Link href="/" className="inline-flex items-center gap-1 text-[10px] font-black text-slate-400 uppercase tracking-widest hover:text-blue-400 transition">
+                        ← Retour à l'accueil
+                    </Link>
+                </div>
             </div>
         </div>
     );

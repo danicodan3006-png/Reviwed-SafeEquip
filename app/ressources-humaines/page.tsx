@@ -103,7 +103,14 @@ const INITIAL_DEPTS: Department[] = [
 ];
 
 const CATEGORY_COLORS: Record<string, { bg: string; text: string }> = {
-    HSE: { bg: 'bg-red-500/20', text: 'text-red-400' },
+    // Synchronized with Skills Matrix categories
+    ONBOARDING: { bg: 'bg-purple-500/20', text: 'text-purple-400' },
+    HSE: { bg: 'bg-emerald-500/20', text: 'text-emerald-400' },
+    VME: { bg: 'bg-amber-500/20', text: 'text-amber-400' },
+    TECHNICAL: { bg: 'bg-blue-500/20', text: 'text-blue-400' },
+    COMPUTER: { bg: 'bg-cyan-500/20', text: 'text-cyan-400' },
+    DEVELOPMENT: { bg: 'bg-pink-500/20', text: 'text-pink-400' },
+    // Legacy categories (backwards compatibility)
     HIGH_RISK: { bg: 'bg-orange-500/20', text: 'text-orange-400' },
     PROCESS: { bg: 'bg-blue-500/20', text: 'text-blue-400' },
     EQUIP: { bg: 'bg-yellow-500/20', text: 'text-yellow-400' },
@@ -592,9 +599,14 @@ export default function MasterDataPage() {
                                 <Plane size={18} className="text-indigo-400" />
                                 Plan de Vol Stratégique
                             </h2>
-                            <a href="/strategic-matrix" className="px-4 py-2 bg-indigo-600 text-white rounded-3xl text-[10px] font-black flex items-center gap-2 hover:bg-indigo-700 transition shadow-lg">
-                                <Zap size={14} /> Ouvrir Matrice Stratégique
-                            </a>
+                            <div className="flex items-center gap-2">
+                                <a href="/skills-planning" className="px-4 py-2 bg-purple-600 text-white rounded-3xl text-[10px] font-black flex items-center gap-2 hover:bg-purple-700 transition shadow-lg">
+                                    <PieChart size={14} /> Capacity Planner
+                                </a>
+                                <a href="/strategic-matrix" className="px-4 py-2 bg-indigo-600 text-white rounded-3xl text-[10px] font-black flex items-center gap-2 hover:bg-indigo-700 transition shadow-lg">
+                                    <Zap size={14} /> Matrice Stratégique
+                                </a>
+                            </div>
                         </div>
 
                         <div className="grid grid-cols-3 gap-4 mb-6">
