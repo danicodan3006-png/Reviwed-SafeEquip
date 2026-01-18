@@ -8,28 +8,28 @@ const FROM_EMAIL = process.env.FROM_EMAIL || 'SafeEquip <noreply@safeequip.io>';
 
 // Email template types
 export type EmailType =
-    | 'QUOTATION_SENT'
-    | 'ADMIN_NOTIFICATION'
-    | 'INVOICE_SENT'
-    | 'PAYMENT_RECEIVED'
-    | 'ACCOUNT_ACTIVATED';
+  | 'QUOTATION_SENT'
+  | 'ADMIN_NOTIFICATION'
+  | 'INVOICE_SENT'
+  | 'PAYMENT_RECEIVED'
+  | 'ACCOUNT_ACTIVATED';
 
 // =============================================================================
 // EMAIL TEMPLATES
 // =============================================================================
 
 const templates = {
-    QUOTATION_SENT: (data: {
-        fullName: string;
-        companyName: string;
-        reference: string;
-        totalAmount: number;
-        waitingPageUrl: string;
-        tempEmail: string;
-        tempPassword: string;
-    }) => ({
-        subject: `Votre Cotation SafeEquip - ${data.reference}`,
-        html: `
+  QUOTATION_SENT: (data: {
+    fullName: string;
+    companyName: string;
+    reference: string;
+    totalAmount: number;
+    waitingPageUrl: string;
+    tempEmail: string;
+    tempPassword: string;
+  }) => ({
+    subject: `Votre Cotation SafeEquip - ${data.reference}`,
+    html: `
 <!DOCTYPE html>
 <html>
 <head>
@@ -100,19 +100,19 @@ const templates = {
 </body>
 </html>
     `,
-    }),
+  }),
 
-    ADMIN_NOTIFICATION: (data: {
-        fullName: string;
-        companyName: string;
-        reference: string;
-        email: string;
-        phone: string;
-        totalAmount: number;
-        adminUrl: string;
-    }) => ({
-        subject: `🔔 Nouvelle Demande: ${data.companyName} - ${data.reference}`,
-        html: `
+  ADMIN_NOTIFICATION: (data: {
+    fullName: string;
+    companyName: string;
+    reference: string;
+    email: string;
+    phone: string;
+    totalAmount: number;
+    adminUrl: string;
+  }) => ({
+    subject: `🔔 Nouvelle Demande: ${data.companyName} - ${data.reference}`,
+    html: `
 <!DOCTYPE html>
 <html>
 <head>
@@ -175,17 +175,17 @@ const templates = {
 </body>
 </html>
     `,
-    }),
+  }),
 
-    INVOICE_SENT: (data: {
-        fullName: string;
-        reference: string;
-        totalAmount: number;
-        invoiceUrl: string;
-        waitingPageUrl: string;
-    }) => ({
-        subject: `Facture Pro-forma SafeEquip - ${data.reference}`,
-        html: `
+  INVOICE_SENT: (data: {
+    fullName: string;
+    reference: string;
+    totalAmount: number;
+    invoiceUrl: string;
+    waitingPageUrl: string;
+  }) => ({
+    subject: `Facture Pro-forma SafeEquip - ${data.reference}`,
+    html: `
 <!DOCTYPE html>
 <html>
 <head>
@@ -242,14 +242,14 @@ const templates = {
 </body>
 </html>
     `,
-    }),
+  }),
 
-    PAYMENT_RECEIVED: (data: {
-        fullName: string;
-        reference: string;
-    }) => ({
-        subject: `Preuve de Paiement Reçue - ${data.reference}`,
-        html: `
+  PAYMENT_RECEIVED: (data: {
+    fullName: string;
+    reference: string;
+  }) => ({
+    subject: `Preuve de Paiement Reçue - ${data.reference}`,
+    html: `
 <!DOCTYPE html>
 <html>
 <head>
@@ -285,16 +285,18 @@ const templates = {
 </body>
 </html>
     `,
-    }),
+  }),
 
-    ACCOUNT_ACTIVATED: (data: {
-        fullName: string;
-        companyName: string;
-        loginUrl: string;
-        setupUrl: string;
-    }) => ({
-        subject: `🎉 Votre Compte SafeEquip est Activé!`,
-        html: `
+  ACCOUNT_ACTIVATED: (data: {
+    fullName: string;
+    companyName: string;
+    loginUrl: string;
+    setupUrl: string;
+    tempEmail: string;
+    tempPassword: string;
+  }) => ({
+    subject: `🎉 Votre Compte SafeEquip est Activé!`,
+    html: `
 <!DOCTYPE html>
 <html>
 <head>
@@ -310,6 +312,7 @@ const templates = {
     .step { display: flex; align-items: center; gap: 15px; padding: 10px 0; border-bottom: 1px solid #e2e8f0; }
     .step:last-child { border-bottom: none; }
     .step-number { background: #2563eb; color: white; width: 28px; height: 28px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: bold; font-size: 14px; }
+    .credentials { background: #fef3c7; border: 2px solid #f59e0b; border-radius: 12px; padding: 20px; margin: 20px 0; }
     .footer { background: #1e293b; color: #94a3b8; padding: 20px; text-align: center; border-radius: 0 0 16px 16px; font-size: 12px; }
   </style>
 </head>
@@ -325,6 +328,13 @@ const templates = {
       <p>Bonjour <strong>${data.fullName}</strong>,</p>
       
       <p>Félicitations! Le compte SafeEquip de <strong>${data.companyName}</strong> est désormais actif et prêt à l'emploi.</p>
+      
+      <div class="credentials">
+        <p style="margin: 0 0 15px 0; font-weight: bold; font-size: 16px;">🔐 Vos Identifiants de Connexion</p>
+        <p style="margin: 5px 0;"><strong>Email:</strong> <code style="background: #fff; padding: 2px 8px; border-radius: 4px;">${data.tempEmail}</code></p>
+        <p style="margin: 5px 0;"><strong>Mot de passe:</strong> <code style="background: #fff; padding: 2px 8px; border-radius: 4px;">${data.tempPassword}</code></p>
+        <p style="margin: 15px 0 0 0; font-size: 12px; color: #92400e;">⚠️ Vous pourrez modifier ces identifiants lors de la configuration de votre espace.</p>
+      </div>
       
       <p style="text-align: center; margin: 30px 0;">
         <a href="${data.setupUrl}" class="cta-button">🚀 Configurer Mon Espace</a>
@@ -364,7 +374,7 @@ const templates = {
 </body>
 </html>
     `,
-    }),
+  }),
 };
 
 // =============================================================================
@@ -372,131 +382,133 @@ const templates = {
 // =============================================================================
 
 export async function sendQuotationEmail(data: {
-    to: string;
-    fullName: string;
-    companyName: string;
-    reference: string;
-    totalAmount: number;
-    waitingPageUrl: string;
-    tempEmail: string;
-    tempPassword: string;
+  to: string;
+  fullName: string;
+  companyName: string;
+  reference: string;
+  totalAmount: number;
+  waitingPageUrl: string;
+  tempEmail: string;
+  tempPassword: string;
 }) {
-    try {
-        const template = templates.QUOTATION_SENT(data);
+  try {
+    const template = templates.QUOTATION_SENT(data);
 
-        const result = await resend.emails.send({
-            from: FROM_EMAIL,
-            to: data.to,
-            subject: template.subject,
-            html: template.html,
-        });
+    const result = await resend.emails.send({
+      from: FROM_EMAIL,
+      to: data.to,
+      subject: template.subject,
+      html: template.html,
+    });
 
-        console.log('Quotation email sent:', result);
-        return { success: true, id: result.data?.id };
-    } catch (error) {
-        console.error('Error sending quotation email:', error);
-        return { success: false, error };
-    }
+    console.log('Quotation email sent:', result);
+    return { success: true, id: result.data?.id };
+  } catch (error) {
+    console.error('Error sending quotation email:', error);
+    return { success: false, error };
+  }
 }
 
 export async function sendAdminNotification(data: {
-    fullName: string;
-    companyName: string;
-    reference: string;
-    email: string;
-    phone: string;
-    totalAmount: number;
-    adminUrl: string;
+  fullName: string;
+  companyName: string;
+  reference: string;
+  email: string;
+  phone: string;
+  totalAmount: number;
+  adminUrl: string;
 }) {
-    try {
-        const adminEmail = process.env.ADMIN_EMAIL || 'admin@safeequip.io';
-        const template = templates.ADMIN_NOTIFICATION(data);
+  try {
+    const adminEmail = process.env.ADMIN_EMAIL || 'admin@safeequip.io';
+    const template = templates.ADMIN_NOTIFICATION(data);
 
-        const result = await resend.emails.send({
-            from: FROM_EMAIL,
-            to: adminEmail,
-            subject: template.subject,
-            html: template.html,
-        });
+    const result = await resend.emails.send({
+      from: FROM_EMAIL,
+      to: adminEmail,
+      subject: template.subject,
+      html: template.html,
+    });
 
-        console.log('Admin notification sent:', result);
-        return { success: true, id: result.data?.id };
-    } catch (error) {
-        console.error('Error sending admin notification:', error);
-        return { success: false, error };
-    }
+    console.log('Admin notification sent:', result);
+    return { success: true, id: result.data?.id };
+  } catch (error) {
+    console.error('Error sending admin notification:', error);
+    return { success: false, error };
+  }
 }
 
 export async function sendInvoiceEmail(data: {
-    to: string;
-    fullName: string;
-    reference: string;
-    totalAmount: number;
-    invoiceUrl: string;
-    waitingPageUrl: string;
+  to: string;
+  fullName: string;
+  reference: string;
+  totalAmount: number;
+  invoiceUrl: string;
+  waitingPageUrl: string;
 }) {
-    try {
-        const template = templates.INVOICE_SENT(data);
+  try {
+    const template = templates.INVOICE_SENT(data);
 
-        const result = await resend.emails.send({
-            from: FROM_EMAIL,
-            to: data.to,
-            subject: template.subject,
-            html: template.html,
-        });
+    const result = await resend.emails.send({
+      from: FROM_EMAIL,
+      to: data.to,
+      subject: template.subject,
+      html: template.html,
+    });
 
-        console.log('Invoice email sent:', result);
-        return { success: true, id: result.data?.id };
-    } catch (error) {
-        console.error('Error sending invoice email:', error);
-        return { success: false, error };
-    }
+    console.log('Invoice email sent:', result);
+    return { success: true, id: result.data?.id };
+  } catch (error) {
+    console.error('Error sending invoice email:', error);
+    return { success: false, error };
+  }
 }
 
 export async function sendPaymentReceivedEmail(data: {
-    to: string;
-    fullName: string;
-    reference: string;
+  to: string;
+  fullName: string;
+  reference: string;
 }) {
-    try {
-        const template = templates.PAYMENT_RECEIVED(data);
+  try {
+    const template = templates.PAYMENT_RECEIVED(data);
 
-        const result = await resend.emails.send({
-            from: FROM_EMAIL,
-            to: data.to,
-            subject: template.subject,
-            html: template.html,
-        });
+    const result = await resend.emails.send({
+      from: FROM_EMAIL,
+      to: data.to,
+      subject: template.subject,
+      html: template.html,
+    });
 
-        console.log('Payment received email sent:', result);
-        return { success: true, id: result.data?.id };
-    } catch (error) {
-        console.error('Error sending payment received email:', error);
-        return { success: false, error };
-    }
+    console.log('Payment received email sent:', result);
+    return { success: true, id: result.data?.id };
+  } catch (error) {
+    console.error('Error sending payment received email:', error);
+    return { success: false, error };
+  }
 }
 
 export async function sendAccountActivatedEmail(data: {
-    to: string;
-    fullName: string;
-    companyName: string;
-    loginUrl: string;
-    setupUrl: string;
+  to: string;
+  fullName: string;
+  companyName: string;
+  loginUrl: string;
+  setupUrl: string;
+  tempEmail: string;
+  tempPassword: string;
 }) {
-    try {
-        const template = templates.ACCOUNT_ACTIVATED(data);
+  try {
+    const template = templates.ACCOUNT_ACTIVATED(data);
 
-        const result = await resend.emails.send({
-            from: FROM_EMAIL,
-            to: data.to,
-            subject: template.subject,
-            html: template.html,
-        });
+    const result = await resend.emails.send({
+      from: FROM_EMAIL,
+      to: data.to,
+      subject: template.subject,
+      html: template.html,
+    });
 
-        console.log('Account activated email sent:', result);
-        return { success: true, id: result.data?.id };
-    } catch (error) {
-        console.error('Error sending account activated email:', error);
-        return { success: false, error };
-    }
+    console.log('Account activated email sent:', result);
+    return { success: true, id: result.data?.id };
+  } catch (error) {
+    console.error('Error sending account activated email:', error);
+    return { success: false, error };
+  }
 }

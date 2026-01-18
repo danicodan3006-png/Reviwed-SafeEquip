@@ -38,6 +38,24 @@ export async function createCompany(data: {
     return await prisma.company.create({ data });
 }
 
+export async function updateCompany(id: string, data: {
+    name?: string;
+    type?: string;
+    domain?: string;
+    contactPerson?: string;
+    email?: string;
+    budget?: number;
+}) {
+    return await prisma.company.update({
+        where: { id },
+        data
+    });
+}
+
+export async function deleteCompany(id: string) {
+    return await prisma.company.delete({ where: { id } });
+}
+
 // ═══════════════════════════════════════════════════════════════
 // AGENT ACTIONS - THE HEART OF LOOKUPS
 // ═══════════════════════════════════════════════════════════════

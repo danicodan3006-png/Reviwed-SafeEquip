@@ -28,6 +28,9 @@ export const useAuth = () => useContext(AuthContext);
 // Pages publiques sans sidebar
 const PUBLIC_PAGES = ['/', '/login', '/register', '/forgot-password'];
 
+// Pages où le sidebar est visible mais flou et désactivé (onboarding/setup)
+const RESTRICTED_PAGES_PATTERNS = ['/setup', '/onboarding'];
+
 // --- LAYOUT ---
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
@@ -59,6 +62,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   const isPublicPage = PUBLIC_PAGES.includes(pathname);
   const showSidebar = !isPublicPage && mounted;
 
+  // Déterminer si le sidebar doit être flou et désactivé (setup/onboarding)
+  const isRestrictedPage = RESTRICTED_PAGES_PATTERNS.some(pattern => pathname.startsWith(pattern));
+
   return (
     <html lang="fr" suppressHydrationWarning>
       <body className={`${inter.className} bg-slate-900 text-white`} suppressHydrationWarning>
@@ -69,7 +75,27 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
               {/* LAYOUT AVEC SIDEBAR (pages protégées) */}
               {showSidebar ? (
                 <div className="flex min-h-screen">
-                  <Sidebar />
+                  {/* Sidebar avec overlay blur pour pages restreintes */}
+                  <div className="relative">
+                    <Sidebar />
+                    {/* Overlay flou pour bloquer interactions pendant setup/onboarding */}
+                    {isRestrictedPage && (
+                      <div
+                        className="fixed left-0 top-0 w-72 h-full bg-slate-900/40 backdrop-blur-sm z-[100] cursor-not-allowed flex items-center justify-center"
+                        title="Terminez la configuration pour accéder au menu"
+                      >
+                        <div className="text-center px-4">
+                          <div className="text-4xl mb-2">🔒</div>
+                          <p className="text-xs text-white/70 font-medium">
+                            Menu verrouillé
+                          </p>
+                          <p className="text-[10px] text-white/50 mt-1">
+                            Terminez la configuration
+                          </p>
+                        </div>
+                      </div>
+                    )}
+                  </div>
                   <main className="flex-1 ml-72 min-h-screen bg-slate-50">
                     {children}
                   </main>

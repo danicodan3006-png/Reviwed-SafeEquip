@@ -20,45 +20,85 @@ export default function LoginPage() {
         }
     }, []);
 
-    const handleSubmit = (e: React.FormEvent) => {
+    const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
         setError('');
 
-        // Get registered users from localStorage
+        // First, check registered users from localStorage
         const usersJson = localStorage.getItem('safeequip_users');
         const users = usersJson ? JSON.parse(usersJson) : [];
 
-        // Find user with matching email
-        const user = users.find((u: any) => u.email.toLowerCase() === email.toLowerCase());
+        // Find user with matching email in localStorage
+        const localUser = users.find((u: any) => u.email.toLowerCase() === email.toLowerCase());
 
-        if (!user) {
+        if (localUser) {
+            // User found in localStorage - check password
+            if (localUser.password !== password) {
+                setError('Mot de passe incorrect.');
+                return;
+            }
+
+            // Remember email if checkbox is checked
+            if (rememberMe) {
+                localStorage.setItem('safeequip_remembered_email', email);
+            } else {
+                localStorage.removeItem('safeequip_remembered_email');
+            }
+
+            // Save current session
+            localStorage.setItem('safeequip_session', JSON.stringify({
+                email: localUser.email,
+                name: localUser.name,
+                companyId: localUser.companyId,
+                companyName: localUser.companyName || 'Société',
+                loggedInAt: new Date().toISOString()
+            }));
+
+            // Redirect to dashboard
+            window.location.href = '/dashboard';
+            return;
+        }
+
+        // Not found in localStorage - check database for temp credentials
+        try {
+            const response = await fetch('/api/auth/login', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ email, password }),
+            });
+
+            const data = await response.json();
+
+            if (data.success && data.user) {
+                // Remember email if checkbox is checked
+                if (rememberMe) {
+                    localStorage.setItem('safeequip_remembered_email', email);
+                } else {
+                    localStorage.removeItem('safeequip_remembered_email');
+                }
+
+                // Save current session
+                localStorage.setItem('safeequip_session', JSON.stringify({
+                    email: data.user.email,
+                    name: data.user.name,
+                    companyId: data.user.companyId,
+                    companyName: data.user.companyName,
+                    prospectId: data.user.prospectId,
+                    reference: data.user.reference,
+                    loggedInAt: new Date().toISOString()
+                }));
+
+                // Redirect to setup wizard or dashboard
+                window.location.href = '/setup';
+                return;
+            }
+
+            // No user found anywhere
             setError('Aucun compte trouvé avec cet email.');
-            return;
+        } catch (err) {
+            console.error('Login error:', err);
+            setError('Erreur de connexion au serveur.');
         }
-
-        if (user.password !== password) {
-            setError('Mot de passe incorrect.');
-            return;
-        }
-
-        // Remember email if checkbox is checked
-        if (rememberMe) {
-            localStorage.setItem('safeequip_remembered_email', email);
-        } else {
-            localStorage.removeItem('safeequip_remembered_email');
-        }
-
-        // Save current session
-        localStorage.setItem('safeequip_session', JSON.stringify({
-            email: user.email,
-            name: user.name,
-            companyId: user.companyId,
-            companyName: user.companyName || 'Société',
-            loggedInAt: new Date().toISOString()
-        }));
-
-        // Redirect to dashboard
-        window.location.href = '/dashboard';
     };
 
     return (
@@ -115,9 +155,10 @@ export default function LoginPage() {
                             <input
                                 type="email"
                                 placeholder="votre@email.com"
-                                className="w-full px-5 py-4 bg-slate-50 border-none rounded-2xl font-bold text-sm outline-none focus:ring-2 focus:ring-blue-500"
+                                className="w-full px-5 py-4 bg-slate-50 border-none rounded-2xl font-bold text-sm text-slate-800 outline-none focus:ring-2 focus:ring-blue-500 placeholder:text-slate-400"
                                 value={email}
                                 onChange={e => setEmail(e.target.value)}
+                                autoComplete="email"
                                 required
                             />
                         </div>
@@ -129,9 +170,10 @@ export default function LoginPage() {
                                 <input
                                     type={showPassword ? 'text' : 'password'}
                                     placeholder="••••••••"
-                                    className="w-full px-5 py-4 bg-slate-50 border-none rounded-2xl font-bold text-sm outline-none focus:ring-2 focus:ring-blue-500 pr-12"
+                                    className="w-full px-5 py-4 bg-slate-50 border-none rounded-2xl font-bold text-sm text-slate-800 outline-none focus:ring-2 focus:ring-blue-500 pr-12 placeholder:text-slate-400"
                                     value={password}
                                     onChange={e => setPassword(e.target.value)}
+                                    autoComplete="current-password"
                                     required
                                 />
                                 <button

@@ -1,0 +1,1381 @@
+"use client";
+
+import React, { useState, useMemo, useEffect, useRef, useTransition } from 'react';
+import {
+    Database, Building2, Users, BookOpen, GraduationCap, Settings2, Plane,
+    Plus, Search, Edit, Trash2, CheckCircle, X, Shield, Sun, Moon,
+    Briefcase, Clock, DollarSign, TrendingUp, AlertCircle, ChevronDown,
+    ChevronRight, Grip, Activity, Link2, RefreshCw, Zap, PieChart, Save, Loader2,
+    UserCheck, Award, Target, Archive
+} from 'lucide-react';
+import { getCompanies, getAgents, getTrainers, getTrainingModules, getHRStats, createAgent, deleteAgent, updateAgent, createCompany, updateCompany, deleteCompany } from '@/lib/actions/hr';
+import {
+    getJobRoles, getAgentsWithHierarchy, getPolicyRules, getArchiveStats,
+    getTrainersWithQualifications, getTrainingModulesExtended, getDepartments,
+    createJobRole, updateJobRole, deleteJobRole,
+    createDepartment, updateDepartment, deleteDepartment,
+    updateTrainingModule, deleteTrainingModule,
+    updateTrainer, deleteTrainer, addTrainerQualification, removeTrainerQualification,
+    createPolicyRule, updatePolicyRule, togglePolicyRule, deletePolicyRule,
+    updateAgentJobRole, updateAgentManager, logAuditEvent, getAuditLogs, getInactiveAgents
+} from '@/lib/actions/resources';
+import { useTenant } from '@/lib/TenantProvider';
+
+// ═══════════════════════════════════════════════════════════════════════
+// TOAST NOTIFICATION COMPONENT
+// ═══════════════════════════════════════════════════════════════════════
+function Toast({ message, type, onClose }: { message: string; type: 'success' | 'error'; onClose: () => void }) {
+    useEffect(() => {
+        const timer = setTimeout(onClose, 3000);
+        return () => clearTimeout(timer);
+    }, [onClose]);
+
+    return (
+        <div className={`fixed bottom-4 right-4 z-[100] px-4 py-3 rounded-2xl shadow-2xl flex items-center gap-3 animate-[slideIn_0.3s_ease-out] ${type === 'success' ? 'bg-green-500/90 text-white' : 'bg-red-500/90 text-white'
+            }`}>
+            {type === 'success' ? <CheckCircle size={18} /> : <AlertCircle size={18} />}
+            <span className="text-sm font-bold">{message}</span>
+            <button onClick={onClose} className="ml-2 p-1 hover:bg-white/20 rounded-full" title="Fermer">
+                <X size={14} />
+            </button>
+        </div>
+    );
+}
+
+// ═══════════════════════════════════════════════════════════════════════
+// HIERARCHY TREE COMPONENT
+// ═══════════════════════════════════════════════════════════════════════
+interface HierarchyTreeProps {
+    companies: any[];
+    departments: any[];
+    people: any[];
+    theme: 'dark' | 'light';
+    muted: string;
+    onEditCompany: (company: any) => void;
+    onDeleteCompany: (id: string) => void;
+    onEditDepartment: (dept: any) => void;
+    onDeleteDepartment: (id: string) => void;
+    translations: { internal: string; contractor: string; deptBudget: string };
+}
+
+function HierarchyTree({ companies, departments, people, theme, muted, onEditCompany, onDeleteCompany, onEditDepartment, onDeleteDepartment, translations: t }: HierarchyTreeProps) {
+    const [expandedCompanies, setExpandedCompanies] = useState<Set<string>>(new Set());
+
+    const toggleCompany = (id: string) => {
+        setExpandedCompanies(prev => {
+            const next = new Set(prev);
+            if (next.has(id)) next.delete(id);
+            else next.add(id);
+            return next;
+        });
+    };
+
+    const getCompanyStats = (companyId: string) => {
+        const companyPeople = people.filter(p => p.companyId === companyId);
+        return {
+            employeeCount: companyPeople.length,
+            activeCount: companyPeople.filter(p => p.status === 'ACTIVE').length
+        };
+    };
+
+    const input = theme === 'dark' ? 'bg-slate-800 border-slate-700' : 'bg-white border-slate-200';
+
+    return (
+        <div className="space-y-2">
+            {companies.map((company, index) => {
+                const isContractor = company.type === 'CONTRACTOR';
+                const isExpanded = expandedCompanies.has(company.id);
+                const stats = getCompanyStats(company.id);
+                const companyDepts = departments.filter(d => d.companyId === company.id);
+                const isLast = index === companies.length - 1;
+
+                return (
+                    <div key={company.id} className="relative">
+                        {/* Company Node */}
+                        <div
+                            className={`rounded-2xl border p-4 group transition-all cursor-pointer ${isContractor
+                                ? (theme === 'dark' ? 'bg-gradient-to-r from-orange-500/10 to-amber-500/5 border-orange-500/30 hover:border-orange-400' : 'bg-orange-50 border-orange-200 hover:border-orange-300')
+                                : (theme === 'dark' ? 'bg-gradient-to-r from-blue-500/10 to-indigo-500/5 border-blue-500/30 hover:border-blue-400' : 'bg-blue-50 border-blue-200 hover:border-blue-300')
+                                }`}
+                        >
+                            <div className="flex items-center justify-between">
+                                <div className="flex items-center gap-3">
+                                    {/* Expand/Collapse Button */}
+                                    <button
+                                        onClick={() => toggleCompany(company.id)}
+                                        className={`w-8 h-8 rounded-xl flex items-center justify-center transition-all ${isExpanded
+                                            ? (isContractor ? 'bg-orange-500/20 text-orange-400' : 'bg-blue-500/20 text-blue-400')
+                                            : (theme === 'dark' ? 'bg-slate-700 text-slate-400 hover:text-white' : 'bg-slate-200 text-slate-500 hover:text-slate-800')
+                                            }`}
+                                        title={isExpanded ? 'Réduire' : 'Développer'}
+                                    >
+                                        {isExpanded ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
+                                    </button>
+
+                                    {/* Company Icon */}
+                                    <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${isContractor ? 'bg-orange-500/20' : 'bg-blue-500/20'
+                                        }`}>
+                                        <Building2 size={20} className={isContractor ? 'text-orange-400' : 'text-blue-400'} />
+                                    </div>
+
+                                    {/* Company Info */}
+                                    <div>
+                                        <div className="flex items-center gap-2">
+                                            <span className="font-bold text-sm">{company.name}</span>
+                                            <span className={`text-[8px] px-1.5 py-0.5 rounded-lg font-black ${isContractor ? 'bg-orange-500/20 text-orange-400' : 'bg-blue-500/20 text-blue-400'
+                                                }`}>
+                                                {isContractor ? t.contractor : t.internal}
+                                            </span>
+                                        </div>
+                                        <div className={`flex items-center gap-3 text-[10px] ${muted} mt-1`}>
+                                            <span className="flex items-center gap-1">
+                                                <Users size={10} /> {stats.employeeCount} employés
+                                            </span>
+                                            <span className="flex items-center gap-1">
+                                                <Building2 size={10} /> {companyDepts.length} dép.
+                                            </span>
+                                            <span className="flex items-center gap-1 text-green-400">
+                                                <DollarSign size={10} /> ${company.budget?.toLocaleString() || '0'}
+                                            </span>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                {/* Actions */}
+                                <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition">
+                                    <button title="Modifier" onClick={(e) => { e.stopPropagation(); onEditCompany(company); }} className={`p-1.5 rounded-lg ${input}`}><Edit size={12} /></button>
+                                    <button title="Supprimer" onClick={(e) => { e.stopPropagation(); onDeleteCompany(company.id); }} className="p-1.5 rounded-lg bg-red-500/10 text-red-500"><Trash2 size={12} /></button>
+                                </div>
+                            </div>
+                        </div>
+
+                        {/* Departments - Nested Tree */}
+                        {isExpanded && companyDepts.length > 0 && (
+                            <div className="ml-6 mt-2 pl-4 border-l-2 border-dashed border-slate-600/30 space-y-2">
+                                {companyDepts.map((dept, deptIndex) => {
+                                    const deptPeople = people.filter(p => p.deptId === dept.id);
+                                    const isLastDept = deptIndex === companyDepts.length - 1;
+                                    return (
+                                        <div key={dept.id} className="relative">
+                                            {/* Horizontal connector line */}
+                                            <div className={`absolute -left-4 top-1/2 w-3 h-0.5 ${theme === 'dark' ? 'bg-slate-600/30' : 'bg-slate-300'}`} />
+
+                                            <div className={`rounded-xl border p-3 group transition-all ${theme === 'dark' ? 'bg-slate-800/50 border-slate-700 hover:border-slate-600' : 'bg-white border-slate-200 hover:border-slate-300'
+                                                }`}>
+                                                <div className="flex items-center justify-between">
+                                                    <div className="flex items-center gap-3">
+                                                        <div className={`w-8 h-8 rounded-lg flex items-center justify-center text-lg ${theme === 'dark' ? 'bg-slate-700' : 'bg-slate-100'
+                                                            }`}>
+                                                            {dept.icon || '🏢'}
+                                                        </div>
+                                                        <div>
+                                                            <span className="font-bold text-xs">{dept.name}</span>
+                                                            <p className={`text-[10px] ${muted} flex items-center gap-2`}>
+                                                                <span><Users size={10} className="inline" /> {deptPeople.length}</span>
+                                                                {dept.sections?.length > 0 && (
+                                                                    <span>• {dept.sections.length} sections</span>
+                                                                )}
+                                                            </p>
+                                                        </div>
+                                                    </div>
+                                                    <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition">
+                                                        <button title="Modifier" onClick={() => onEditDepartment(dept)} className={`p-1 rounded-lg ${input}`}><Edit size={10} /></button>
+                                                        <button title="Supprimer" onClick={() => onDeleteDepartment(dept.id)} className="p-1 rounded-lg bg-red-500/10 text-red-500"><Trash2 size={10} /></button>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    );
+                                })}
+                            </div>
+                        )}
+
+                        {/* Empty departments state */}
+                        {isExpanded && companyDepts.length === 0 && (
+                            <div className={`ml-6 mt-2 pl-4 border-l-2 border-dashed border-slate-600/30 py-4 text-center ${muted}`}>
+                                <p className="text-[10px]">Aucun département</p>
+                            </div>
+                        )}
+                    </div>
+                );
+            })}
+        </div>
+    );
+}
+
+// ═══════════════════════════════════════════════════════════════════════
+// TRANSLATIONS
+// ═══════════════════════════════════════════════════════════════════════
+const TRANSLATIONS = {
+    FR: {
+        title: 'Resources',
+        subtitle: 'Master Data Center',
+        tabs: { entities: 'Entities', personnel: 'Personnel', jobroles: 'Job Roles', catalogue: 'Catalogue', trainers: 'Trainers', policy: 'Policy', archives: 'Archives' },
+        totalBudget: 'Budget Formation Global',
+        entities: 'Entités',
+        employees: 'Effectifs',
+        modules: 'Modules',
+        trainers: 'Formateurs',
+        internal: 'Interne',
+        contractor: 'Contractant',
+        addNew: 'Ajouter',
+        save: 'Enregistrer',
+        cancel: 'Annuler',
+        search: 'Rechercher...',
+        syncStatus: 'Sync: Live',
+        lastSync: 'Dernière sync',
+        orgChart: 'Organigramme',
+        deptBudget: 'Budget Dépt.',
+        linkContractor: 'Lier Contractant',
+        dragHint: 'Glisser pour réorganiser'
+    },
+    EN: {
+        title: 'Resources',
+        subtitle: 'Master Data Center',
+        tabs: { entities: 'Entities', personnel: 'Personnel', jobroles: 'Job Roles', catalogue: 'Catalogue', trainers: 'Trainers', policy: 'Policy', archives: 'Archives' },
+        totalBudget: 'Global Training Budget',
+        entities: 'Entities',
+        employees: 'Workforce',
+        modules: 'Modules',
+        trainers: 'Trainers',
+        internal: 'Internal',
+        contractor: 'Contractor',
+        addNew: 'Add New',
+        save: 'Save',
+        cancel: 'Cancel',
+        search: 'Search...',
+        syncStatus: 'Sync: Live',
+        lastSync: 'Last sync',
+        orgChart: 'Org Chart',
+        deptBudget: 'Dept Budget',
+        linkContractor: 'Link Contractor',
+        dragHint: 'Drag to reorganize'
+    },
+    CN: {
+        title: '资源中心',
+        subtitle: '主数据中心',
+        tabs: { entities: '实体', personnel: '人员', jobroles: '职位角色', catalogue: '目录', trainers: '培训师', policy: '规则', archives: '归档' },
+        totalBudget: '全球培训预算',
+        entities: '实体',
+        employees: '员工',
+        modules: '模块',
+        trainers: '培训师',
+        internal: '内部',
+        contractor: '承包商',
+        addNew: '添加',
+        save: '保存',
+        cancel: '取消',
+        search: '搜索...',
+        syncStatus: '同步: 实时',
+        lastSync: '上次同步',
+        orgChart: '组织结构图',
+        deptBudget: '部门预算',
+        linkContractor: '链接承包商',
+        dragHint: '拖动以重新组织'
+    }
+};
+
+// ═══════════════════════════════════════════════════════════════════════
+// TYPES & DATA
+// ═══════════════════════════════════════════════════════════════════════
+type EntityType = 'INTERNAL' | 'CONTRACTOR';
+type TabId = 'ENTITIES' | 'PERSONNEL' | 'JOBROLES' | 'CATALOGUE' | 'TRAINERS' | 'POLICY' | 'ARCHIVES';
+
+interface Company { id: string; name: string; type: EntityType; email?: string; parentDeptId?: string; budget: number; }
+interface Department { id: string; name: string; companyId: string; manager: string; budget: number; }
+interface Person { id: string; matricule: string; firstName: string; lastName: string; roleId: string; deptId: string; companyId: string; status: 'ACTIVE' | 'INACTIVE'; }
+interface Module { id: string; code: string; title: string; category: string; durationHours: number; validityMonths: number; costPerSession: number; }
+interface Trainer { id: string; name: string; type: 'INTERNAL' | 'EXTERNAL'; specialty: string; }
+
+// Data is now loaded from database via Server Actions - No more mock data!
+
+const CATEGORY_COLORS: Record<string, { bg: string; text: string }> = {
+    // Synchronized with Skills Matrix categories
+    ONBOARDING: { bg: 'bg-purple-500/20', text: 'text-purple-400' },
+    HSE: { bg: 'bg-emerald-500/20', text: 'text-emerald-400' },
+    VME: { bg: 'bg-amber-500/20', text: 'text-amber-400' },
+    TECHNICAL: { bg: 'bg-blue-500/20', text: 'text-blue-400' },
+    COMPUTER: { bg: 'bg-cyan-500/20', text: 'text-cyan-400' },
+    DEVELOPMENT: { bg: 'bg-pink-500/20', text: 'text-pink-400' },
+    // Legacy categories (backwards compatibility)
+    HIGH_RISK: { bg: 'bg-orange-500/20', text: 'text-orange-400' },
+    PROCESS: { bg: 'bg-blue-500/20', text: 'text-blue-400' },
+    EQUIP: { bg: 'bg-yellow-500/20', text: 'text-yellow-400' },
+};
+
+const TAB_CONFIG: { id: TabId; icon: any }[] = [
+    { id: 'ENTITIES', icon: Building2 },
+    { id: 'PERSONNEL', icon: Users },
+    { id: 'JOBROLES', icon: Briefcase },
+    { id: 'CATALOGUE', icon: BookOpen },
+    { id: 'TRAINERS', icon: GraduationCap },
+    { id: 'POLICY', icon: Settings2 },
+    { id: 'ARCHIVES', icon: Database },
+];
+
+// ═══════════════════════════════════════════════════════════════════════
+// MAIN PAGE
+// ═══════════════════════════════════════════════════════════════════════
+export default function MasterDataPage() {
+    const [lang, setLang] = useState<'FR' | 'EN' | 'CN'>('FR');
+    const [theme, setTheme] = useState<'dark' | 'light'>('dark');
+    const [activeTab, setActiveTab] = useState<TabId>('ENTITIES');
+    const [searchTerm, setSearchTerm] = useState('');
+    const [lastSync, setLastSync] = useState(new Date());
+    const [loading, setLoading] = useState(true);
+    const [isPending, startTransition] = useTransition();
+
+    // Data states - loaded from database
+    const [companies, setCompanies] = useState<any[]>([]);
+    const [departments, setDepartments] = useState<any[]>([]);
+    const [people, setPeople] = useState<any[]>([]);
+    const [modules, setModules] = useState<any[]>([]);
+    const [trainers, setTrainers] = useState<any[]>([]);
+    const [jobRoles, setJobRoles] = useState<any[]>([]);
+    const [policyRules, setPolicyRules] = useState<any[]>([]);
+    const [archiveStats, setArchiveStats] = useState<any>(null);
+    const [stats, setStats] = useState<any>(null);
+    const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
+
+    // Helper to show toast
+    const showToast = (message: string, type: 'success' | 'error' = 'success') => setToast({ message, type });
+
+    // Modal state
+    const [isModalOpen, setIsModalOpen] = useState(false);
+    const [editingType, setEditingType] = useState<string | null>(null);
+    const [currentItem, setCurrentItem] = useState<any>(null);
+
+    // Tenant context for multi-tenant filtering
+    const { currentTenant } = useTenant();
+
+    // Load data from database - filtered by current tenant
+    useEffect(() => {
+        async function loadData() {
+            try {
+                const companyId = currentTenant?.id;
+                const [
+                    companiesData, agentsData, trainersData, modulesData, statsData,
+                    jobRolesData, policyRulesData, archiveStatsData, departmentsData
+                ] = await Promise.all([
+                    getCompanies(),
+                    getAgentsWithHierarchy(companyId),
+                    getTrainersWithQualifications(companyId),
+                    getTrainingModulesExtended(),
+                    getHRStats(companyId),
+                    getJobRoles(companyId),
+                    getPolicyRules(),
+                    getArchiveStats(),
+                    getDepartments()
+                ]);
+
+                setCompanies(companiesData.map((c: any) => ({ ...c, budget: 50000, type: c.type })));
+                setPeople(agentsData.map((a: any) => ({
+                    ...a,
+                    deptId: a.team?.id || 'd1',
+                    roleId: a.jobRole?.id || 'r1',
+                    status: a.status,
+                    manager: a.manager,
+                    jobRole: a.jobRole
+                })));
+                setTrainers(trainersData.map((t: any) => ({
+                    ...t,
+                    name: `${t.firstName} ${t.lastName}`,
+                    type: t.type === 'INTERNE' ? 'INTERNAL' : 'EXTERNAL',
+                    specialty: t.specializations?.join(', ') || t.certification,
+                    qualifications: t.qualifications
+                })));
+                setModules(modulesData.map((m: any) => ({
+                    ...m,
+                    costPerSession: m.costPerSession || 100,
+                    trainerCount: m._count?.qualifiedTrainers || 0
+                })));
+                setJobRoles(jobRolesData);
+                setPolicyRules(policyRulesData);
+                setArchiveStats(archiveStatsData);
+                setStats(statsData);
+                setDepartments(departmentsData.map((d: any) => ({
+                    id: d.id,
+                    name: d.name,
+                    icon: d.icon,
+                    color: d.color,
+                    sections: d.sections || [],
+                    companyId: companyId || '',
+                    manager: '',
+                    budget: 0
+                })));
+
+                console.log('📊 Resources Data loaded:', {
+                    tenant: currentTenant?.name,
+                    agents: agentsData.length,
+                    companies: companiesData.length,
+                    jobRoles: jobRolesData.length,
+                    policyRules: policyRulesData.length
+                });
+            } catch (error) {
+                console.error('Error loading Resources data:', error);
+            } finally {
+                setLoading(false);
+            }
+        }
+        loadData();
+    }, [currentTenant?.id]);
+
+    // Load settings
+    useEffect(() => {
+        if (typeof window !== 'undefined') {
+            const savedLang = localStorage.getItem('safeequip_language') as any;
+            const savedTheme = localStorage.getItem('safeequip_theme') as any;
+            if (savedLang) setLang(savedLang);
+            if (savedTheme) setTheme(savedTheme);
+        }
+    }, []);
+
+    const t = TRANSLATIONS[lang];
+
+    // Calculations
+    const totalBudget = useMemo(() => {
+        return companies.reduce((sum, c) => sum + c.budget, 0) + departments.reduce((sum, d) => sum + d.budget, 0);
+    }, [companies, departments]);
+
+    const openModal = (type: string, item?: any) => {
+        setEditingType(type);
+        setCurrentItem(item || {});
+        setIsModalOpen(true);
+    };
+
+    // ═══ DATABASE-CONNECTED CRUD HANDLERS ═══
+    const handleSave = async (data: any) => {
+        startTransition(async () => {
+            try {
+                const companyId = currentTenant?.id;
+                let result;
+
+                if (editingType === 'COMPANY') {
+                    if (data.id) {
+                        result = await updateCompany(data.id, {
+                            name: data.name,
+                            type: data.type,
+                            domain: data.domain,
+                            contactPerson: data.contactPerson,
+                            email: data.email,
+                            budget: data.budget
+                        });
+                        setCompanies(prev => prev.map(c => c.id === data.id ? { ...c, ...data } : c));
+                    } else {
+                        result = await createCompany({
+                            name: data.name,
+                            type: data.type || 'INTERNAL',
+                            domain: data.domain,
+                            contactPerson: data.contactPerson,
+                            email: data.email
+                        });
+                        setCompanies(prev => [...prev, { ...result, budget: data.budget || 0 }]);
+                    }
+                    await logAuditEvent({ entityType: 'Company', entityId: data.id || result.id, action: data.id ? 'UPDATE' : 'CREATE' });
+                }
+
+                else if (editingType === 'JOBROLE') {
+                    if (data.id) {
+                        result = await updateJobRole(data.id, {
+                            name: data.name,
+                            department: data.department,
+                            section: data.section,
+                            responsibilityLevel: data.responsibilityLevel,
+                            approvalLevel: data.approvalLevel,
+                            validationActions: data.validationActions
+                        });
+                        setJobRoles(prev => prev.map(r => r.id === data.id ? { ...r, ...data } : r));
+                    } else {
+                        result = await createJobRole({ ...data, companyId: companyId! });
+                        setJobRoles(prev => [...prev, result]);
+                    }
+                    await logAuditEvent({ entityType: 'JobRole', entityId: result.id, action: data.id ? 'UPDATE' : 'CREATE' });
+                }
+
+                else if (editingType === 'PERSON') {
+                    if (data.id) {
+                        result = await updateAgent(data.id, {
+                            firstName: data.firstName,
+                            lastName: data.lastName,
+                            matricule: data.matricule,
+                            function: data.function,
+                            status: data.status
+                        });
+                        if (data.managerId !== undefined) await updateAgentManager(data.id, data.managerId);
+                        if (data.jobRoleId !== undefined) await updateAgentJobRole(data.id, data.jobRoleId);
+                        setPeople(prev => prev.map(p => p.id === data.id ? { ...p, ...data } : p));
+                    } else {
+                        result = await createAgent({ ...data, companyId: companyId! });
+                        setPeople(prev => [...prev, result]);
+                    }
+                    await logAuditEvent({ entityType: 'Agent', entityId: data.id || result.id, action: data.id ? 'UPDATE' : 'CREATE' });
+                }
+
+                else if (editingType === 'MODULE') {
+                    if (data.id) {
+                        result = await updateTrainingModule(data.id, {
+                            title: data.title,
+                            category: data.category,
+                            durationHours: data.durationHours,
+                            validityMonths: data.validityMonths,
+                            costPerSession: data.costPerSession,
+                            maxCapacity: data.maxCapacity,
+                            description: data.description
+                        });
+                        setModules(prev => prev.map(m => m.id === data.id ? { ...m, ...data } : m));
+                    }
+                    await logAuditEvent({ entityType: 'TrainingModule', entityId: data.id, action: 'UPDATE' });
+                }
+
+                else if (editingType === 'TRAINER') {
+                    if (data.id) {
+                        result = await updateTrainer(data.id, {
+                            firstName: data.firstName,
+                            lastName: data.lastName,
+                            certification: data.certification,
+                            type: data.type === 'INTERNAL' ? 'INTERNE' : 'EXTERNE',
+                            organization: data.organization,
+                            specializations: data.specialty?.split(',').map((s: string) => s.trim()),
+                            maxHoursPerWeek: data.maxHoursPerWeek
+                        });
+                        setTrainers(prev => prev.map(t => t.id === data.id ? { ...t, ...data } : t));
+                    }
+                    await logAuditEvent({ entityType: 'Trainer', entityId: data.id, action: 'UPDATE' });
+                }
+
+                else if (editingType === 'DEPT') {
+                    if (data.id) {
+                        result = await updateDepartment(data.id, { name: data.name, icon: data.icon, color: data.color });
+                        setDepartments(prev => prev.map(d => d.id === data.id ? { ...d, ...data } : d));
+                    } else {
+                        result = await createDepartment({ name: data.name, icon: data.icon || 'folder', color: data.color || '#6366f1' });
+                        setDepartments(prev => [...prev, { ...result, budget: 0, manager: '', companyId: companyId }]);
+                    }
+                    await logAuditEvent({ entityType: 'Department', entityId: data.id || result.id, action: data.id ? 'UPDATE' : 'CREATE' });
+                }
+
+                else if (editingType === 'POLICY') {
+                    if (data.id) {
+                        result = await updatePolicyRule(data.id, {
+                            name: data.name,
+                            description: data.description,
+                            config: JSON.stringify(data.config),
+                            isActive: data.isActive,
+                            priority: data.priority
+                        });
+                        setPolicyRules(prev => prev.map(p => p.id === data.id ? { ...p, ...data } : p));
+                    } else {
+                        result = await createPolicyRule({
+                            code: data.code,
+                            name: data.name,
+                            description: data.description,
+                            type: data.type,
+                            config: JSON.stringify(data.config || {}),
+                            isActive: true,
+                            priority: data.priority || 0
+                        });
+                        setPolicyRules(prev => [...prev, result]);
+                    }
+                    await logAuditEvent({ entityType: 'PolicyRule', entityId: data.id || result.id, action: data.id ? 'UPDATE' : 'CREATE' });
+                }
+
+                setIsModalOpen(false);
+                setLastSync(new Date());
+                showToast(`${editingType} enregistré avec succès`, 'success');
+                console.log(`✅ ${editingType} saved successfully`);
+            } catch (error) {
+                console.error(`❌ Error saving ${editingType}:`, error);
+                showToast(`Erreur: ${error}`, 'error');
+            }
+        });
+    };
+
+    const handleDelete = async (id: string, type: string) => {
+        if (!confirm('Suppression irréversible. Continuer ?')) return;
+
+        startTransition(async () => {
+            try {
+                if (type === 'COMPANY') {
+                    await deleteCompany(id);
+                    setCompanies(prev => prev.filter(c => c.id !== id));
+                }
+                else if (type === 'JOBROLE') {
+                    await deleteJobRole(id);
+                    setJobRoles(prev => prev.filter(r => r.id !== id));
+                }
+                else if (type === 'PERSON') {
+                    await deleteAgent(id);
+                    setPeople(prev => prev.filter(p => p.id !== id));
+                }
+                else if (type === 'MODULE') {
+                    await deleteTrainingModule(id);
+                    setModules(prev => prev.filter(m => m.id !== id));
+                }
+                else if (type === 'TRAINER') {
+                    await deleteTrainer(id);
+                    setTrainers(prev => prev.filter(t => t.id !== id));
+                }
+                else if (type === 'DEPT') {
+                    await deleteDepartment(id);
+                    setDepartments(prev => prev.filter(d => d.id !== id));
+                }
+                else if (type === 'POLICY') {
+                    await deletePolicyRule(id);
+                    setPolicyRules(prev => prev.filter(p => p.id !== id));
+                }
+
+                await logAuditEvent({ entityType: type, entityId: id, action: 'DELETE' });
+                setLastSync(new Date());
+                showToast(`${type} supprimé avec succès`, 'success');
+                console.log(`🗑️ ${type} deleted:`, id);
+            } catch (error) {
+                console.error(`❌ Error deleting ${type}:`, error);
+                showToast(`Erreur: ${error}`, 'error');
+            }
+        });
+    };
+
+    // Theme classes
+    const bg = theme === 'dark' ? 'bg-slate-950' : 'bg-slate-100';
+    const card = theme === 'dark' ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200';
+    const text = theme === 'dark' ? 'text-white' : 'text-slate-900';
+    const muted = theme === 'dark' ? 'text-slate-500' : 'text-slate-400';
+    const input = theme === 'dark' ? 'bg-slate-800 border-slate-700' : 'bg-slate-50 border-slate-300';
+
+    return (
+        <div className={`min-h-screen ${bg} ${text} font-sans`}>
+            {/* ═══ HEADER ═══ */}
+            <header className={`sticky top-0 z-50 px-4 py-3 border-b ${card} backdrop-blur-sm`}>
+                <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-3">
+                        <div className="w-10 h-10 bg-gradient-to-br from-blue-500 to-indigo-600 rounded-2xl flex items-center justify-center shadow-lg">
+                            <Database className="text-white" size={20} />
+                        </div>
+                        <div>
+                            <h1 className="text-lg font-black tracking-tight">{t.title}</h1>
+                            <p className={`text-[10px] font-bold ${theme === 'dark' ? 'text-indigo-400' : 'text-indigo-600'}`}>{t.subtitle}</p>
+                        </div>
+                    </div>
+
+                    {/* Sang-Système Sync Indicator */}
+                    <div className="flex items-center gap-4">
+                        <div className={`flex items-center gap-2 px-3 py-1.5 rounded-3xl ${theme === 'dark' ? 'bg-green-500/10 border border-green-500/30' : 'bg-green-50 border border-green-200'}`}>
+                            <Activity size={12} className="text-green-500 animate-pulse" />
+                            <span className="text-[10px] font-black text-green-500 uppercase">{t.syncStatus}</span>
+                            <span className={`text-[9px] font-mono ${muted}`}>{lastSync.toLocaleTimeString()}</span>
+                        </div>
+
+                        {/* Lang / Theme */}
+                        <div className={`flex rounded-3xl p-0.5 ${input}`}>
+                            {(['FR', 'EN', 'CN'] as const).map(l => (
+                                <button key={l} onClick={() => setLang(l)} className={`px-2 py-1 rounded-3xl text-[9px] font-black transition ${lang === l ? 'bg-indigo-600 text-white' : muted}`}>
+                                    {l}
+                                </button>
+                            ))}
+                        </div>
+                        <button onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')} className={`p-1.5 rounded-3xl ${input}`}>
+                            {theme === 'dark' ? <Sun size={14} className="text-yellow-400" /> : <Moon size={14} />}
+                        </button>
+                    </div>
+                </div>
+
+                {/* Tab Bar */}
+                <div className="flex gap-1 mt-3 overflow-x-auto">
+                    {TAB_CONFIG.map(tab => {
+                        const Icon = tab.icon;
+                        const isActive = activeTab === tab.id;
+                        const tabKey = tab.id.toLowerCase() as keyof typeof t.tabs;
+                        return (
+                            <button
+                                key={tab.id}
+                                onClick={() => setActiveTab(tab.id)}
+                                className={`px-4 py-2 rounded-3xl text-[10px] font-black uppercase flex items-center gap-2 transition shrink-0 ${isActive ? 'bg-indigo-600 text-white' : `${theme === 'dark' ? 'bg-slate-800 text-slate-400 hover:text-white' : 'bg-slate-100 text-slate-500 hover:text-slate-800'}`}`}
+                            >
+                                <Icon size={14} />
+                                {t.tabs[tabKey]}
+                            </button>
+                        );
+                    })}
+                </div>
+            </header>
+
+            {/* ═══ MAIN CONTENT ═══ */}
+            <main className="p-4">
+                {/* KPI Bar */}
+                <div className="grid grid-cols-5 gap-3 mb-4">
+                    <KpiCard label={t.totalBudget} value={`$${(totalBudget / 1000).toFixed(0)}k`} icon={DollarSign} color="green" theme={theme} />
+                    <KpiCard label={t.entities} value={companies.length.toString()} icon={Building2} color="blue" theme={theme} />
+                    <KpiCard label={t.employees} value={people.length.toString()} icon={Users} color="purple" theme={theme} />
+                    <KpiCard label={t.modules} value={modules.length.toString()} icon={BookOpen} color="orange" theme={theme} />
+                    <KpiCard label={t.trainers} value={trainers.length.toString()} icon={GraduationCap} color="cyan" theme={theme} />
+                </div>
+
+                {/* ═══ TAB: ENTITIES ═══ */}
+                {activeTab === 'ENTITIES' && (
+                    <div className={`rounded-3xl border p-4 ${card}`}>
+                        <div className="flex items-center justify-between mb-4">
+                            <h2 className="font-black text-sm">{t.entities}</h2>
+                            <button onClick={() => openModal('COMPANY')} className="px-3 py-1.5 bg-indigo-600 text-white rounded-3xl text-[9px] font-black flex items-center gap-1">
+                                <Plus size={12} /> {t.addNew}
+                            </button>
+                        </div>
+
+                        {/* Hierarchy Tree Visualization */}
+                        <HierarchyTree
+                            companies={companies}
+                            departments={departments}
+                            people={people}
+                            theme={theme}
+                            muted={muted}
+                            onEditCompany={(company) => openModal('COMPANY', company)}
+                            onDeleteCompany={(id) => handleDelete(id, 'COMPANY')}
+                            onEditDepartment={(dept) => openModal('DEPT', dept)}
+                            onDeleteDepartment={(id) => handleDelete(id, 'DEPT')}
+                            translations={{ internal: t.internal, contractor: t.contractor, deptBudget: t.deptBudget }}
+                        />
+                    </div>
+                )}
+
+                {/* ═══ TAB: PERSONNEL ═══ */}
+                {activeTab === 'PERSONNEL' && (
+                    <div className={`rounded-3xl border p-4 ${card}`}>
+                        <div className="flex items-center justify-between mb-4">
+                            <div className="flex items-center gap-3">
+                                <h2 className="font-black text-sm flex items-center gap-2">
+                                    <Users size={16} className="text-purple-400" />
+                                    {t.employees}
+                                </h2>
+                                <div className={`flex items-center gap-2 px-3 py-1.5 rounded-3xl border ${input}`}>
+                                    <Search size={14} className={muted} />
+                                    <input type="text" value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} placeholder={t.search} className={`bg-transparent text-xs font-bold outline-none w-48`} />
+                                </div>
+                            </div>
+                            <button onClick={() => openModal('PERSON')} className="px-3 py-1.5 bg-indigo-600 text-white rounded-3xl text-[9px] font-black flex items-center gap-1">
+                                <Plus size={12} /> {t.addNew}
+                            </button>
+                        </div>
+
+                        <div className="overflow-x-auto">
+                            <table className="w-full text-xs">
+                                <thead className={theme === 'dark' ? 'bg-slate-800' : 'bg-slate-100'}>
+                                    <tr>
+                                        <th className="px-3 py-2 text-left text-[9px] font-black uppercase">Agent</th>
+                                        <th className="px-3 py-2 text-left text-[9px] font-black uppercase">Matricule</th>
+                                        <th className="px-3 py-2 text-left text-[9px] font-black uppercase">Job Role</th>
+                                        <th className="px-3 py-2 text-left text-[9px] font-black uppercase">Manager</th>
+                                        <th className="px-3 py-2 text-left text-[9px] font-black uppercase">Company</th>
+                                        <th className="px-3 py-2 text-center text-[9px] font-black uppercase">Statut</th>
+                                        <th className="px-3 py-2 text-right text-[9px] font-black uppercase">Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody className={`divide-y ${theme === 'dark' ? 'divide-slate-800' : 'divide-slate-100'}`}>
+                                    {people.filter(p => `${p.firstName} ${p.lastName}`.toLowerCase().includes(searchTerm.toLowerCase()) || p.matricule.toLowerCase().includes(searchTerm.toLowerCase())).map(person => {
+                                        const company = companies.find(c => c.id === person.companyId);
+                                        const dept = departments.find(d => d.id === person.deptId);
+                                        const isContractor = company?.type === 'CONTRACTOR';
+                                        return (
+                                            <tr key={person.id} className="group hover:bg-slate-800/30 transition">
+                                                <td className="px-3 py-2.5 font-bold">{person.firstName} {person.lastName}</td>
+                                                <td className="px-3 py-2.5 font-mono text-[10px]">{person.matricule}</td>
+                                                <td className="px-3 py-2.5">
+                                                    {person.jobRole ? (
+                                                        <span className={`px-1.5 py-0.5 rounded-lg text-[9px] font-black bg-amber-500/20 text-amber-400`}>
+                                                            {person.jobRole.name}
+                                                        </span>
+                                                    ) : (
+                                                        <span className={`text-[10px] ${muted}`}>-</span>
+                                                    )}
+                                                </td>
+                                                <td className="px-3 py-2.5">
+                                                    {person.manager ? (
+                                                        <span className={`text-[10px] flex items-center gap-1`}>
+                                                            <Users size={10} className="text-purple-400" />
+                                                            {person.manager.firstName} {person.manager.lastName?.[0]}.
+                                                        </span>
+                                                    ) : (
+                                                        <span className={`text-[10px] ${muted}`}>-</span>
+                                                    )}
+                                                </td>
+                                                <td className="px-3 py-2.5">
+                                                    <span className={`px-1.5 py-0.5 rounded-lg text-[9px] font-black ${isContractor ? 'bg-orange-500/20 text-orange-400' : 'bg-blue-500/20 text-blue-400'}`}>
+                                                        {company?.name}
+                                                    </span>
+                                                </td>
+                                                <td className="px-3 py-2.5 text-center">
+                                                    <span className={`px-2 py-1 rounded-lg text-[9px] font-black ${person.status === 'ACTIVE' ? 'bg-green-500/20 text-green-400' : 'bg-red-500/20 text-red-400'}`}>
+                                                        {person.status}
+                                                    </span>
+                                                </td>
+                                                <td className="px-3 py-2.5 text-right">
+                                                    <div className="flex justify-end gap-1 opacity-0 group-hover:opacity-100 transition">
+                                                        <button title="Edit agent" onClick={() => openModal('PERSON', person)} className={`p-1.5 rounded-lg ${input}`}><Edit size={12} /></button>
+                                                        <button title="Delete agent" onClick={() => handleDelete(person.id, 'PERSON')} className="p-1.5 rounded-lg bg-red-500/10 text-red-500"><Trash2 size={12} /></button>
+                                                    </div>
+                                                </td>
+                                            </tr>
+                                        );
+                                    })}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                )}
+
+                {/* ═══ TAB: JOB ROLES ═══ */}
+                {activeTab === 'JOBROLES' && (
+                    <div className={`rounded-3xl border p-4 ${card}`}>
+                        <div className="flex items-center justify-between mb-4">
+                            <h2 className="font-black text-sm flex items-center gap-2">
+                                <Briefcase size={16} className="text-amber-400" />
+                                Job Roles & Requirements
+                            </h2>
+                            <button onClick={() => openModal('JOBROLE')} className="px-3 py-1.5 bg-indigo-600 text-white rounded-3xl text-[9px] font-black flex items-center gap-1">
+                                <Plus size={12} /> Nouveau Rôle
+                            </button>
+                        </div>
+
+                        {/* Info Banner */}
+                        <div className={`mb-4 p-3 rounded-xl flex items-center gap-3 ${theme === 'dark' ? 'bg-amber-500/10 border border-amber-500/30' : 'bg-amber-50 border border-amber-200'}`}>
+                            <AlertCircle size={16} className="text-amber-400 shrink-0" />
+                            <p className={`text-[10px] ${muted}`}>
+                                Définissez les formations requises pour chaque rôle. Les GAP seront automatiquement détectés dans la Skills Matrix.
+                            </p>
+                        </div>
+
+                        {/* Job Roles List - Live Data */}
+                        <div className="grid grid-cols-2 gap-3">
+                            {jobRoles.length === 0 ? (
+                                <div className={`col-span-2 text-center py-8 ${muted}`}>
+                                    <Briefcase size={32} className="mx-auto mb-2 opacity-50" />
+                                    <p className="text-sm font-bold">Aucun rôle défini</p>
+                                    <p className="text-[10px]">Cliquez sur "Nouveau Rôle" pour commencer</p>
+                                </div>
+                            ) : (
+                                jobRoles.map((role: any) => (
+                                    <div key={role.id} className={`rounded-2xl border p-3 group ${theme === 'dark' ? 'bg-slate-800/50 border-slate-700 hover:border-slate-600' : 'bg-white border-slate-200 hover:border-slate-300'}`}>
+                                        <div className="flex items-start justify-between mb-2">
+                                            <div>
+                                                <div className="flex items-center gap-2">
+                                                    <span className={`text-[9px] font-mono font-black px-1.5 py-0.5 rounded ${theme === 'dark' ? 'bg-amber-500/20 text-amber-400' : 'bg-amber-100 text-amber-700'}`}>{role.code}</span>
+                                                    {role.responsibilityLevel && (
+                                                        <span className={`text-[8px] px-1.5 py-0.5 rounded font-black ${role.responsibilityLevel === 'EXECUTIVE' ? 'bg-purple-500/20 text-purple-400' :
+                                                            role.responsibilityLevel === 'COMPANY' ? 'bg-blue-500/20 text-blue-400' :
+                                                                role.responsibilityLevel === 'DEPT' ? 'bg-green-500/20 text-green-400' :
+                                                                    'bg-slate-500/20 text-slate-400'
+                                                            }`}>
+                                                            {role.responsibilityLevel}
+                                                        </span>
+                                                    )}
+                                                </div>
+                                                <h3 className="font-bold text-sm mt-1">{role.name}</h3>
+                                                <p className={`text-[10px] ${muted}`}>{role.department}</p>
+                                            </div>
+                                            <div className="flex gap-1 opacity-0 group-hover:opacity-100">
+                                                <button title="Edit role" onClick={() => openModal('JOBROLE', role)} className={`p-1 rounded-lg ${input}`}><Edit size={10} /></button>
+                                                <button title="Delete role" onClick={() => handleDelete(role.id, 'JOBROLE')} className="p-1 rounded-lg bg-red-500/10 text-red-500"><Trash2 size={10} /></button>
+                                            </div>
+                                        </div>
+                                        <div className={`flex items-center gap-3 text-[10px] ${muted} mt-2 pt-2 border-t ${theme === 'dark' ? 'border-slate-700' : 'border-slate-200'}`}>
+                                            <span className="flex items-center gap-1">
+                                                <Users size={10} /> <span className="font-bold text-white">{role._count?.agents || 0}</span> agents
+                                            </span>
+                                            <span className="flex items-center gap-1">
+                                                <BookOpen size={10} /> <span className="font-bold text-amber-400">{role.requirements?.length || 0}</span> formations
+                                            </span>
+                                            {role.approvalLevel > 0 && (
+                                                <span className="flex items-center gap-1">
+                                                    <Shield size={10} /> <span className="font-bold text-indigo-400">Lvl {role.approvalLevel}</span>
+                                                </span>
+                                            )}
+                                        </div>
+                                    </div>
+                                ))
+                            )}
+                        </div>
+
+                        {/* Link to Skills Matrix */}
+                        <div className={`mt-4 p-3 rounded-xl flex items-center justify-between ${theme === 'dark' ? 'bg-indigo-500/10 border border-indigo-500/30' : 'bg-indigo-50 border border-indigo-200'}`}>
+                            <div>
+                                <p className="font-black text-xs">Voir les GAP dans la Skills Matrix</p>
+                                <p className={`text-[10px] ${muted}`}>Les rôles définissent quelles formations sont obligatoires</p>
+                            </div>
+                            <a href="/skills-planning" className="px-4 py-2 bg-indigo-600 text-white rounded-xl text-[10px] font-black flex items-center gap-2 hover:bg-indigo-700 transition shadow-lg">
+                                <TrendingUp size={14} /> Skills Matrix
+                            </a>
+                        </div>
+                    </div>
+                )
+                }
+
+                {/* ═══ TAB: CATALOGUE ═══ */}
+                {
+                    activeTab === 'CATALOGUE' && (
+                        <div className={`rounded-3xl border p-4 ${card}`}>
+                            <div className="flex items-center justify-between mb-4">
+                                <h2 className="font-black text-sm">{t.modules}</h2>
+                                <button onClick={() => openModal('MODULE')} className="px-3 py-1.5 bg-indigo-600 text-white rounded-3xl text-[9px] font-black flex items-center gap-1">
+                                    <Plus size={12} /> {t.addNew}
+                                </button>
+                            </div>
+
+                            <div className="grid grid-cols-3 gap-3">
+                                {modules.map(mod => {
+                                    const catColor = CATEGORY_COLORS[mod.category] || CATEGORY_COLORS.HSE;
+                                    return (
+                                        <div key={mod.id} className={`rounded-2xl border p-3 group ${theme === 'dark' ? 'bg-slate-800/50 border-slate-700 hover:border-slate-600' : 'bg-white border-slate-200 hover:border-slate-300'} transition-all`}>
+                                            <div className="flex items-start justify-between mb-2">
+                                                <div>
+                                                    <span className={`text-[10px] font-mono font-black px-1.5 py-0.5 rounded ${catColor.bg} ${catColor.text}`}>{mod.code}</span>
+                                                    <h3 className="font-bold text-sm mt-1">{mod.title}</h3>
+                                                </div>
+                                                <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition">
+                                                    <button title="Modifier module" onClick={() => openModal('MODULE', mod)} className={`p-1 rounded-lg ${input}`}><Edit size={10} /></button>
+                                                    <button title="Supprimer module" onClick={() => handleDelete(mod.id, 'MODULE')} className="p-1 rounded-lg bg-red-500/10 text-red-500"><Trash2 size={10} /></button>
+                                                </div>
+                                            </div>
+                                            <div className={`flex items-center gap-3 text-[10px] ${muted}`}>
+                                                <span className="flex items-center gap-1"><Clock size={10} /> {mod.durationHours}h</span>
+                                                <span className="flex items-center gap-1"><DollarSign size={10} /> ${mod.costPerSession}</span>
+                                                <span>{mod.validityMonths > 0 ? `${mod.validityMonths}m` : '∞'}</span>
+                                            </div>
+                                            {/* New: Capacity & Trainers info */}
+                                            <div className={`flex items-center gap-3 text-[10px] mt-2 ${muted}`}>
+                                                <span className="flex items-center gap-1 px-1.5 py-0.5 rounded bg-purple-500/10 text-purple-400">
+                                                    <Users size={10} /> Max {mod.maxCapacity || 20}
+                                                </span>
+                                                <span className="flex items-center gap-1 px-1.5 py-0.5 rounded bg-cyan-500/10 text-cyan-400">
+                                                    <GraduationCap size={10} /> {mod.trainerCount || 0} formateur{(mod.trainerCount || 0) !== 1 ? 's' : ''}
+                                                </span>
+                                            </div>
+                                        </div>
+                                    );
+                                })}
+                            </div>
+                        </div>
+                    )
+                }
+
+                {/* ═══ TAB: POLICY ═══ */}
+                {
+                    activeTab === 'POLICY' && (
+                        <div className={`rounded-3xl border p-6 ${card}`}>
+                            <div className="flex items-center justify-between mb-6">
+                                <h2 className="font-black text-sm flex items-center gap-2">
+                                    <Settings2 size={18} className="text-indigo-400" />
+                                    Policy Engine - Règles Métier
+                                </h2>
+                                <button onClick={() => openModal('POLICY')} className="px-3 py-1.5 bg-indigo-600 text-white rounded-3xl text-[9px] font-black flex items-center gap-1">
+                                    <Plus size={12} /> Nouvelle Règle
+                                </button>
+                            </div>
+
+                            {/* Dynamic Policy Rules from Database */}
+                            <div className="grid grid-cols-2 gap-4">
+                                {policyRules.length === 0 ? (
+                                    <div className={`col-span-2 text-center py-8 ${muted}`}>
+                                        <Settings2 size={32} className="mx-auto mb-2 opacity-50" />
+                                        <p className="text-sm font-bold">Aucune règle définie</p>
+                                        <p className="text-[10px]">Cliquez sur "Nouvelle Règle" pour commencer</p>
+                                    </div>
+                                ) : (
+                                    policyRules.map((rule: any) => {
+                                        const typeColors: Record<string, { bg: string; text: string; border: string }> = {
+                                            ROUTINE: { bg: 'from-green-500/10 to-emerald-500/5', text: 'text-green-400', border: 'border-green-500/30' },
+                                            VALIDITY: { bg: 'from-blue-500/10 to-indigo-500/5', text: 'text-blue-400', border: 'border-blue-500/30' },
+                                            NOTIFICATION: { bg: 'from-orange-500/10 to-amber-500/5', text: 'text-orange-400', border: 'border-orange-500/30' },
+                                            BUDGET: { bg: 'from-red-500/10 to-rose-500/5', text: 'text-red-400', border: 'border-red-500/30' },
+                                        };
+                                        const colors = typeColors[rule.type] || typeColors.ROUTINE;
+                                        return (
+                                            <div key={rule.id} className={`rounded-2xl border p-4 group ${theme === 'dark' ? `bg-gradient-to-br ${colors.bg} ${colors.border}` : 'bg-white border-slate-200'} transition-all`}>
+                                                <div className="flex items-center justify-between mb-3">
+                                                    <div className="flex items-center gap-2">
+                                                        <Settings2 size={14} className={colors.text} />
+                                                        <h3 className="font-bold text-sm">{rule.name}</h3>
+                                                    </div>
+                                                    <div className="flex items-center gap-2">
+                                                        {/* Toggle Switch */}
+                                                        <button
+                                                            title={rule.isActive ? 'Désactiver' : 'Activer'}
+                                                            onClick={() => {
+                                                                togglePolicyRule(rule.id, !rule.isActive);
+                                                                setPolicyRules(prev => prev.map(p => p.id === rule.id ? { ...p, isActive: !p.isActive } : p));
+                                                                showToast(`Règle ${rule.isActive ? 'désactivée' : 'activée'}`, 'success');
+                                                            }}
+                                                            className={`relative w-10 h-5 rounded-full transition-all ${rule.isActive ? 'bg-green-500' : 'bg-slate-600'}`}
+                                                        >
+                                                            <span className={`absolute top-0.5 w-4 h-4 rounded-full bg-white transition-all ${rule.isActive ? 'left-5' : 'left-0.5'}`} />
+                                                        </button>
+                                                        <span className={`text-[9px] px-2 py-1 rounded-lg font-black ${rule.isActive ? `${colors.bg} ${colors.text}` : 'bg-slate-500/20 text-slate-400'}`}>
+                                                            {rule.isActive ? 'ACTIF' : 'INACTIF'}
+                                                        </span>
+                                                    </div>
+                                                </div>
+                                                <p className={`text-[10px] ${muted} mb-3`}>
+                                                    {rule.description || `Règle de type ${rule.type}`}
+                                                </p>
+                                                <div className="flex items-center justify-between">
+                                                    <span className={`text-[8px] px-1.5 py-0.5 rounded bg-slate-500/20 text-slate-400 font-mono`}>
+                                                        {rule.code}
+                                                    </span>
+                                                    <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition">
+                                                        <button title="Modifier règle" onClick={() => openModal('POLICY', rule)} className={`p-1 rounded-lg ${input}`}><Edit size={10} /></button>
+                                                        <button title="Supprimer règle" onClick={() => handleDelete(rule.id, 'POLICY')} className="p-1 rounded-lg bg-red-500/10 text-red-500"><Trash2 size={10} /></button>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        );
+                                    })
+                                )}
+                            </div>
+
+                            {/* Link to Full Policy Engine */}
+                            <div className={`mt-4 p-4 rounded-2xl border flex items-center justify-between ${theme === 'dark' ? 'bg-indigo-500/10 border-indigo-500/30' : 'bg-indigo-50 border-indigo-200'}`}>
+                                <div>
+                                    <p className="font-black text-sm">Configuration Avancée</p>
+                                    <p className={`text-[10px] ${muted}`}>Gérer les seuils de certification, triggers et notifications</p>
+                                </div>
+                                <a href="/policy-engine" className="px-4 py-2 bg-indigo-600 text-white rounded-xl text-[10px] font-black flex items-center gap-2 hover:bg-indigo-700 transition shadow-lg">
+                                    <Settings2 size={14} /> Ouvrir Policy Engine
+                                </a>
+                            </div>
+                        </div>
+                    )
+                }
+
+                {/* ═══ TAB: TRAINERS ═══ */}
+                {
+                    activeTab === 'TRAINERS' && (
+                        <div className={`rounded-3xl border p-4 ${card}`}>
+                            <div className="flex items-center justify-between mb-4">
+                                <h2 className="font-black text-sm flex items-center gap-2">
+                                    <GraduationCap size={16} className="text-cyan-400" />
+                                    {t.trainers}
+                                </h2>
+                                <button onClick={() => openModal('TRAINER')} className="px-3 py-1.5 bg-indigo-600 text-white rounded-3xl text-[9px] font-black flex items-center gap-1">
+                                    <Plus size={12} /> {t.addNew}
+                                </button>
+                            </div>
+                            <div className="grid grid-cols-2 lg:grid-cols-3 gap-3">
+                                {trainers.map(trainer => (
+                                    <div key={trainer.id} className={`rounded-2xl border p-4 group ${theme === 'dark' ? 'bg-slate-800/50 border-slate-700 hover:border-cyan-500/50' : 'bg-white border-slate-200 hover:border-cyan-300'} transition-all`}>
+                                        <div className="flex items-start justify-between mb-3">
+                                            <div className="flex items-center gap-3">
+                                                <div className={`w-10 h-10 rounded-xl flex items-center justify-center text-lg font-black ${trainer.type === 'INTERNAL' ? 'bg-blue-500/20 text-blue-400' : 'bg-purple-500/20 text-purple-400'}`}>
+                                                    {trainer.name.charAt(0)}
+                                                </div>
+                                                <div>
+                                                    <span className="font-bold text-sm block">{trainer.name}</span>
+                                                    <span className={`text-[10px] ${muted}`}>{trainer.specialty}</span>
+                                                </div>
+                                            </div>
+                                            <div className="flex flex-col items-end gap-1">
+                                                <span className={`text-[8px] px-2 py-0.5 rounded-lg ${trainer.type === 'INTERNAL' ? 'bg-blue-500/20 text-blue-400' : 'bg-purple-500/20 text-purple-400'}`}>
+                                                    {trainer.type === 'INTERNAL' ? 'Interne' : 'Externe'}
+                                                </span>
+                                                <span className={`text-[9px] ${muted}`}>
+                                                    {trainer._count?.sessions || 0} sessions
+                                                </span>
+                                            </div>
+                                        </div>
+                                        {/* Qualifications badges */}
+                                        {trainer.qualifications && trainer.qualifications.length > 0 && (
+                                            <div className="flex flex-wrap gap-1 mb-3">
+                                                {trainer.qualifications.slice(0, 4).map((q: any) => (
+                                                    <span key={q.id} className="text-[8px] px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-400 font-bold">
+                                                        {q.trainingModule?.code || 'Module'}
+                                                    </span>
+                                                ))}
+                                                {trainer.qualifications.length > 4 && (
+                                                    <span className={`text-[8px] px-1.5 py-0.5 rounded ${muted}`}>+{trainer.qualifications.length - 4}</span>
+                                                )}
+                                            </div>
+                                        )}
+                                        <div className="flex justify-end gap-1 opacity-0 group-hover:opacity-100 transition">
+                                            <button title="Modifier formateur" onClick={() => openModal('TRAINER', trainer)} className={`p-1.5 rounded-lg ${input}`}><Edit size={12} /></button>
+                                            <button title="Supprimer formateur" onClick={() => handleDelete(trainer.id, 'TRAINER')} className="p-1.5 rounded-lg bg-red-500/10 text-red-500"><Trash2 size={12} /></button>
+                                        </div>
+                                    </div>
+                                ))}
+                            </div>
+                        </div>
+                    )
+                }
+
+                {/* ═══ TAB: ARCHIVES ═══ */}
+                {
+                    activeTab === 'ARCHIVES' && (
+                        <div className={`rounded-3xl border p-4 ${card}`}>
+                            <div className="flex items-center justify-between mb-4">
+                                <h2 className="font-black text-sm flex items-center gap-2">
+                                    <Database size={16} className="text-amber-400" />
+                                    {t.tabs.archives}
+                                </h2>
+                            </div>
+                            <div className="grid grid-cols-3 gap-4">
+                                <div className={`rounded-2xl border p-4 ${theme === 'dark' ? 'bg-gradient-to-br from-amber-500/10 to-orange-500/5 border-amber-500/30' : 'bg-amber-50 border-amber-200'}`}>
+                                    <h3 className="font-bold text-sm">Historique Formations</h3>
+                                    <p className={`text-[10px] ${muted} mt-1`}>Sessions passées complétées</p>
+                                    <p className="text-2xl font-black text-amber-400 mt-2">
+                                        {archiveStats?.completedSessions?.toLocaleString() || '0'} <span className="text-xs font-normal">sessions</span>
+                                    </p>
+                                </div>
+                                <div className={`rounded-2xl border p-4 ${theme === 'dark' ? 'bg-gradient-to-br from-slate-500/10 to-slate-500/5 border-slate-500/30' : 'bg-slate-50 border-slate-200'}`}>
+                                    <h3 className="font-bold text-sm">Anciens Employés</h3>
+                                    <p className={`text-[10px] ${muted} mt-1`}>Départs, transferts, archives RH</p>
+                                    <p className="text-2xl font-black text-slate-400 mt-2">
+                                        {archiveStats?.inactiveAgents?.toLocaleString() || '0'} <span className="text-xs font-normal">profils</span>
+                                    </p>
+                                </div>
+                                <div className={`rounded-2xl border p-4 ${theme === 'dark' ? 'bg-gradient-to-br from-indigo-500/10 to-purple-500/5 border-indigo-500/30' : 'bg-indigo-50 border-indigo-200'}`}>
+                                    <h3 className="font-bold text-sm">Journal d'Audit</h3>
+                                    <p className={`text-[10px] ${muted} mt-1`}>Historique des modifications</p>
+                                    <p className="text-2xl font-black text-indigo-400 mt-2">
+                                        {archiveStats?.totalLogs?.toLocaleString() || '0'} <span className="text-xs font-normal">entrées</span>
+                                    </p>
+                                </div>
+                            </div>
+                        </div>
+                    )
+                }
+            </main >
+
+            {/* ═══ MODAL ═══ */}
+            {
+                isModalOpen && (
+                    <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+                        <div className={`rounded-3xl shadow-2xl w-full max-w-lg overflow-hidden ${card}`}>
+                            <div className="px-6 py-4 flex justify-between items-center border-b border-slate-700/50">
+                                <h3 className="font-black text-lg">{currentItem.id ? 'Modifier' : 'Ajouter'} {editingType}</h3>
+                                <button onClick={() => setIsModalOpen(false)} className={`p-2 rounded-full ${input}`}><X size={16} /></button>
+                            </div>
+
+                            <div className="p-6 space-y-4">
+                                {editingType === 'COMPANY' && (
+                                    <>
+                                        <div>
+                                            <label className={`text-[10px] font-black uppercase ${muted}`}>Nom</label>
+                                            <input className={`w-full mt-1 px-4 py-3 rounded-2xl border ${input}`} value={currentItem.name || ''} onChange={e => setCurrentItem({ ...currentItem, name: e.target.value })} />
+                                        </div>
+                                        <div className="grid grid-cols-2 gap-4">
+                                            <div>
+                                                <label className={`text-[10px] font-black uppercase ${muted}`}>Type</label>
+                                                <select className={`w-full mt-1 px-4 py-3 rounded-2xl border ${input}`} value={currentItem.type || 'INTERNAL'} onChange={e => setCurrentItem({ ...currentItem, type: e.target.value })}>
+                                                    <option value="INTERNAL">Interne</option>
+                                                    <option value="CONTRACTOR">Contractant</option>
+                                                </select>
+                                            </div>
+                                            <div>
+                                                <label className={`text-[10px] font-black uppercase ${muted}`}>Budget ($)</label>
+                                                <input type="number" className={`w-full mt-1 px-4 py-3 rounded-2xl border ${input}`} value={currentItem.budget || 0} onChange={e => setCurrentItem({ ...currentItem, budget: Number(e.target.value) })} />
+                                            </div>
+                                        </div>
+                                        {currentItem.type === 'CONTRACTOR' && (
+                                            <div>
+                                                <label className={`text-[10px] font-black uppercase ${muted}`}>Département de Rattachement</label>
+                                                <select className={`w-full mt-1 px-4 py-3 rounded-2xl border ${input}`} value={currentItem.parentDeptId || ''} onChange={e => setCurrentItem({ ...currentItem, parentDeptId: e.target.value })}>
+                                                    <option value="">-- Aucun --</option>
+                                                    {departments.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}
+                                                </select>
+                                            </div>
+                                        )}
+                                    </>
+                                )}
+
+                                {editingType === 'DEPT' && (
+                                    <>
+                                        <div>
+                                            <label className={`text-[10px] font-black uppercase ${muted}`}>Nom</label>
+                                            <input className={`w-full mt-1 px-4 py-3 rounded-2xl border ${input}`} value={currentItem.name || ''} onChange={e => setCurrentItem({ ...currentItem, name: e.target.value })} />
+                                        </div>
+                                        <div className="grid grid-cols-2 gap-4">
+                                            <div>
+                                                <label className={`text-[10px] font-black uppercase ${muted}`}>Manager</label>
+                                                <input className={`w-full mt-1 px-4 py-3 rounded-2xl border ${input}`} value={currentItem.manager || ''} onChange={e => setCurrentItem({ ...currentItem, manager: e.target.value })} />
+                                            </div>
+                                            <div>
+                                                <label className={`text-[10px] font-black uppercase ${muted}`}>Budget ($)</label>
+                                                <input type="number" className={`w-full mt-1 px-4 py-3 rounded-2xl border ${input}`} value={currentItem.budget || 0} onChange={e => setCurrentItem({ ...currentItem, budget: Number(e.target.value) })} />
+                                            </div>
+                                        </div>
+                                    </>
+                                )}
+
+                                {editingType === 'PERSON' && (
+                                    <>
+                                        <div className="grid grid-cols-2 gap-4">
+                                            <div>
+                                                <label className={`text-[10px] font-black uppercase ${muted}`}>Prénom</label>
+                                                <input className={`w-full mt-1 px-4 py-3 rounded-2xl border ${input}`} value={currentItem.firstName || ''} onChange={e => setCurrentItem({ ...currentItem, firstName: e.target.value })} />
+                                            </div>
+                                            <div>
+                                                <label className={`text-[10px] font-black uppercase ${muted}`}>Nom</label>
+                                                <input className={`w-full mt-1 px-4 py-3 rounded-2xl border ${input}`} value={currentItem.lastName || ''} onChange={e => setCurrentItem({ ...currentItem, lastName: e.target.value })} />
+                                            </div>
+                                        </div>
+                                        <div>
+                                            <label className={`text-[10px] font-black uppercase ${muted}`}>Matricule</label>
+                                            <input className={`w-full mt-1 px-4 py-3 rounded-2xl border ${input} font-mono uppercase`} value={currentItem.matricule || ''} onChange={e => setCurrentItem({ ...currentItem, matricule: e.target.value })} />
+                                        </div>
+                                        <div className="grid grid-cols-2 gap-4">
+                                            <div>
+                                                <label className={`text-[10px] font-black uppercase ${muted}`}>Company</label>
+                                                <select className={`w-full mt-1 px-4 py-3 rounded-2xl border ${input}`} value={currentItem.companyId || ''} onChange={e => setCurrentItem({ ...currentItem, companyId: e.target.value })}>
+                                                    <option value="">-- Choisir --</option>
+                                                    {companies.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+                                                </select>
+                                            </div>
+                                            <div>
+                                                <label className={`text-[10px] font-black uppercase ${muted}`}>Département</label>
+                                                <select className={`w-full mt-1 px-4 py-3 rounded-2xl border ${input}`} value={currentItem.deptId || ''} onChange={e => setCurrentItem({ ...currentItem, deptId: e.target.value })}>
+                                                    <option value="">-- Choisir --</option>
+                                                    {departments.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}
+                                                </select>
+                                            </div>
+                                        </div>
+                                    </>
+                                )}
+
+                                {editingType === 'JOBROLE' && (
+                                    <>
+                                        <div className="grid grid-cols-3 gap-4">
+                                            <div>
+                                                <label className={`text-[10px] font-black uppercase ${muted}`}>Code</label>
+                                                <input className={`w-full mt-1 px-4 py-3 rounded-2xl border ${input} font-mono uppercase`} value={currentItem.code || ''} onChange={e => setCurrentItem({ ...currentItem, code: e.target.value })} placeholder="OPR-001" />
+                                            </div>
+                                            <div className="col-span-2">
+                                                <label className={`text-[10px] font-black uppercase ${muted}`}>Nom du Rôle</label>
+                                                <input className={`w-full mt-1 px-4 py-3 rounded-2xl border ${input}`} value={currentItem.name || ''} onChange={e => setCurrentItem({ ...currentItem, name: e.target.value })} placeholder="Pan Filter Operator" />
+                                            </div>
+                                        </div>
+                                        <div className="grid grid-cols-2 gap-4">
+                                            <div>
+                                                <label className={`text-[10px] font-black uppercase ${muted}`}>Département</label>
+                                                <input className={`w-full mt-1 px-4 py-3 rounded-2xl border ${input}`} value={currentItem.department || ''} onChange={e => setCurrentItem({ ...currentItem, department: e.target.value })} placeholder="COBALT PROCESS" />
+                                            </div>
+                                            <div>
+                                                <label className={`text-[10px] font-black uppercase ${muted}`}>Section</label>
+                                                <input className={`w-full mt-1 px-4 py-3 rounded-2xl border ${input}`} value={currentItem.section || ''} onChange={e => setCurrentItem({ ...currentItem, section: e.target.value })} placeholder="FILTRATION" />
+                                            </div>
+                                        </div>
+                                        <div className="grid grid-cols-2 gap-4">
+                                            <div>
+                                                <label className={`text-[10px] font-black uppercase ${muted}`}>Niveau de Responsabilité</label>
+                                                <select className={`w-full mt-1 px-4 py-3 rounded-2xl border ${input}`} value={currentItem.responsibilityLevel || 'TEAM'} onChange={e => setCurrentItem({ ...currentItem, responsibilityLevel: e.target.value })}>
+                                                    <option value="TEAM">TEAM (Équipe)</option>
+                                                    <option value="DEPT">DEPT (Département)</option>
+                                                    <option value="COMPANY">COMPANY (Entreprise)</option>
+                                                    <option value="EXECUTIVE">EXECUTIVE (Direction)</option>
+                                                </select>
+                                            </div>
+                                            <div>
+                                                <label className={`text-[10px] font-black uppercase ${muted}`}>Niveau d'Approbation (0-5)</label>
+                                                <input type="number" min="0" max="5" className={`w-full mt-1 px-4 py-3 rounded-2xl border ${input}`} value={currentItem.approvalLevel || 0} onChange={e => setCurrentItem({ ...currentItem, approvalLevel: Number(e.target.value) })} />
+                                            </div>
+                                        </div>
+                                        <div className={`p-3 rounded-xl ${theme === 'dark' ? 'bg-amber-500/10 border border-amber-500/30' : 'bg-amber-50 border border-amber-200'}`}>
+                                            <p className={`text-[10px] ${muted} flex items-center gap-2`}>
+                                                <AlertCircle size={12} className="text-amber-400" />
+                                                Les formations requises seront configurées après création du rôle.
+                                            </p>
+                                        </div>
+                                    </>
+                                )}
+
+                                {editingType === 'MODULE' && (
+                                    <>
+                                        <div className="grid grid-cols-4 gap-4">
+                                            <div>
+                                                <label className={`text-[10px] font-black uppercase ${muted}`}>Code</label>
+                                                <input className={`w-full mt-1 px-4 py-3 rounded-2xl border ${input} font-mono uppercase`} value={currentItem.code || ''} onChange={e => setCurrentItem({ ...currentItem, code: e.target.value })} />
+                                            </div>
+                                            <div className="col-span-3">
+                                                <label className={`text-[10px] font-black uppercase ${muted}`}>Titre</label>
+                                                <input className={`w-full mt-1 px-4 py-3 rounded-2xl border ${input}`} value={currentItem.title || ''} onChange={e => setCurrentItem({ ...currentItem, title: e.target.value })} />
+                                            </div>
+                                        </div>
+                                        <div className="grid grid-cols-3 gap-4">
+                                            <div>
+                                                <label className={`text-[10px] font-black uppercase ${muted}`}>Durée (h)</label>
+                                                <input type="number" className={`w-full mt-1 px-4 py-3 rounded-2xl border ${input}`} value={currentItem.durationHours || ''} onChange={e => setCurrentItem({ ...currentItem, durationHours: Number(e.target.value) })} />
+                                            </div>
+                                            <div>
+                                                <label className={`text-[10px] font-black uppercase ${muted}`}>Validité (mois)</label>
+                                                <input type="number" className={`w-full mt-1 px-4 py-3 rounded-2xl border ${input}`} value={currentItem.validityMonths || ''} onChange={e => setCurrentItem({ ...currentItem, validityMonths: Number(e.target.value) })} />
+                                            </div>
+                                            <div>
+                                                <label className={`text-[10px] font-black uppercase ${muted}`}>Coût ($)</label>
+                                                <input type="number" className={`w-full mt-1 px-4 py-3 rounded-2xl border ${input}`} value={currentItem.costPerSession || ''} onChange={e => setCurrentItem({ ...currentItem, costPerSession: Number(e.target.value) })} />
+                                            </div>
+                                        </div>
+                                    </>
+                                )}
+
+                                {editingType === 'TRAINER' && (
+                                    <>
+                                        <div>
+                                            <label className={`text-[10px] font-black uppercase ${muted}`}>Nom</label>
+                                            <input className={`w-full mt-1 px-4 py-3 rounded-2xl border ${input}`} value={currentItem.name || ''} onChange={e => setCurrentItem({ ...currentItem, name: e.target.value })} />
+                                        </div>
+                                        <div className="grid grid-cols-2 gap-4">
+                                            <div>
+                                                <label className={`text-[10px] font-black uppercase ${muted}`}>Type</label>
+                                                <select className={`w-full mt-1 px-4 py-3 rounded-2xl border ${input}`} value={currentItem.type || 'INTERNAL'} onChange={e => setCurrentItem({ ...currentItem, type: e.target.value })}>
+                                                    <option value="INTERNAL">Interne</option>
+                                                    <option value="EXTERNAL">Externe</option>
+                                                </select>
+                                            </div>
+                                            <div>
+                                                <label className={`text-[10px] font-black uppercase ${muted}`}>Spécialité</label>
+                                                <input className={`w-full mt-1 px-4 py-3 rounded-2xl border ${input}`} value={currentItem.specialty || ''} onChange={e => setCurrentItem({ ...currentItem, specialty: e.target.value })} />
+                                            </div>
+                                        </div>
+                                    </>
+                                )}
+                            </div>
+
+                            <div className="px-6 py-4 bg-slate-800/30 flex justify-end gap-3 border-t border-slate-700/50">
+                                <button onClick={() => setIsModalOpen(false)} className={`px-6 py-2 rounded-2xl text-[10px] font-black ${muted}`}>{t.cancel}</button>
+                                <button onClick={() => handleSave(currentItem)} className="px-6 py-2 bg-indigo-600 text-white rounded-2xl text-[10px] font-black">{t.save}</button>
+                            </div>
+                        </div>
+                    </div>
+                )
+            }
+
+            {/* ═══ TOAST NOTIFICATION ═══ */}
+            {toast && (
+                <Toast
+                    message={toast.message}
+                    type={toast.type}
+                    onClose={() => setToast(null)}
+                />
+            )}
+        </div >
+    );
+}
+
+// ═══════════════════════════════════════════════════════════════════════
+// KPI CARD COMPONENT
+// ═══════════════════════════════════════════════════════════════════════
+function KpiCard({ label, value, icon: Icon, color, theme }: { label: string; value: string; icon: any; color: string; theme: 'dark' | 'light' }) {
+    const colorClasses: Record<string, string> = {
+        blue: 'from-blue-500 to-indigo-600', green: 'from-green-500 to-emerald-600',
+        orange: 'from-orange-500 to-amber-600', purple: 'from-purple-500 to-violet-600',
+        cyan: 'from-cyan-500 to-teal-600'
+    };
+
+    return (
+        <div className={`p-4 rounded-3xl border ${theme === 'dark' ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'}`}>
+            <div className="flex items-center gap-3">
+                <div className={`w-10 h-10 rounded-xl bg-gradient-to-br ${colorClasses[color]} flex items-center justify-center shadow-lg`}>
+                    <Icon className="text-white" size={18} />
+                </div>
+                <div>
+                    <p className={`text-[9px] font-black uppercase ${theme === 'dark' ? 'text-slate-500' : 'text-slate-400'}`}>{label}</p>
+                    <p className={`text-xl font-black font-mono ${theme === 'dark' ? 'text-white' : 'text-slate-800'}`}>{value}</p>
+                </div>
+            </div>
+        </div>
+    );
+}

@@ -244,6 +244,16 @@ model Agent {
   hireDate   DateTime?
   email      String?
   phone      String?
+  
+  // Line Management (Reports to)
+  managerId  String?
+  manager    Agent?     @relation("LineManagement", fields: [managerId], references: [id])
+  directReports Agent[]  @relation("LineManagement")
+  
+  // Job Role Assignment
+  jobRoleId  String?
+  jobRole    JobRole?   @relation(fields: [jobRoleId], references: [id])
+  
   company    Company    @relation(fields: [companyId], references: [id], onDelete: Cascade)
   companyId  String
   team       Team?      @relation(fields: [teamId], references: [id])
@@ -256,12 +266,17 @@ model Agent {
   // Capacity Planner & Skills Matrix
   trainingPlans TrainingPlan[]
   
+  // Trainer link (if agent is a trainer)
+  trainerProfile    Trainer?
+  
   createdAt  DateTime   @default(now())
   updatedAt  DateTime   @updatedAt
 
   @@index([matricule])
   @@index([companyId])
   @@index([teamId])
+  @@index([managerId])
+  @@index([jobRoleId])
 }
 
 model Trainer {
@@ -274,9 +289,16 @@ model Trainer {
   organization   String
   specializations String[]
   status         String            @default("ACTIVE")
+  maxHoursPerWeek Int              @default(40)  // Capacity for Skills Matrix
+  
+  // Link to Agent (if internal trainer)
+  agentId        String?           @unique
+  agent          Agent?            @relation(fields: [agentId], references: [id])
+  
   company        Company           @relation(fields: [companyId], references: [id], onDelete: Cascade)
   companyId      String
   sessions       TrainingSession[]
+  qualifications TrainerQualification[]
   createdAt      DateTime          @default(now())
   updatedAt      DateTime          @updatedAt
 }
@@ -285,16 +307,18 @@ model TrainingModule {
   id            String            @id @default(cuid())
   code          String            @unique
   title         String
-  category      String            // HSE, HIGH_RISK, MOBILE_EQUIP, ELECTRICAL, WORK_PERMIT
+  category      String            // ONBOARDING, HSE, VME, TECHNICAL, COMPUTER, DEVELOPMENT
   durationHours Int
   validityMonths Int
   costPerSession Float            @default(0)
+  maxCapacity   Int               @default(20)  // Max learners per session
   description   String?
   sessions      TrainingSession[]
   
   // Capacity Planner & Skills Matrix
-  roleRequirements RoleSkillRequirement[]
-  planItems        TrainingPlanItem[]
+  roleRequirements   RoleSkillRequirement[]
+  planItems          TrainingPlanItem[]
+  qualifiedTrainers  TrainerQualification[]
   
   createdAt     DateTime          @default(now())
   updatedAt     DateTime          @updatedAt
@@ -607,9 +631,16 @@ model JobRole {
   name         String   // "Pan Filter Operator", "Supervisor"
   department   String   // "COBALT PROCESS PLANT", "RGA PROCESS PLANT"
   section      String?  // Sous-section optionnelle
+  
+  // Responsibility & Permission Levels
+  responsibilityLevel String @default("TEAM")   // TEAM, DEPARTMENT, COMPANY, EXECUTIVE
+  approvalLevel       Int    @default(0)        // 0-5 (who can approve what)
+  validationActions   String[] @default([])     // ["APPROVE_TRAINING", "APPROVE_PERMIT", "VALIDATE_HANDOVER"]
+  
   company      Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
   companyId    String
   requirements RoleSkillRequirement[]
+  agents       Agent[]  // Agents with this role
   
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -617,6 +648,7 @@ model JobRole {
   @@unique([code, companyId])
   @@index([companyId])
   @@index([department])
+  @@index([responsibilityLevel])
 }
 
 // Junction: Quelles formations sont requises pour quel rôle
@@ -682,4 +714,82 @@ model TrainingPlanItem {
   @@index([planId])
   @@index([moduleId])
   @@index([status])
+}
+
+// ═══════════════════════════════════════════════════════════════
+// TRAINER QUALIFICATIONS - Skills Match to Catalogue
+// ═══════════════════════════════════════════════════════════════
+
+model TrainerQualification {
+  id             String         @id @default(cuid())
+  trainer        Trainer        @relation(fields: [trainerId], references: [id], onDelete: Cascade)
+  trainerId      String
+  trainingModule TrainingModule @relation(fields: [moduleId], references: [id], onDelete: Cascade)
+  moduleId       String
+  
+  certifiedDate  DateTime       @default(now())
+  expiryDate     DateTime?      // If certification expires
+  certificate    String?        // Certificate number/reference
+  
+  createdAt DateTime @default(now())
+  
+  @@unique([trainerId, moduleId])
+  @@index([trainerId])
+  @@index([moduleId])
+}
+
+// ═══════════════════════════════════════════════════════════════
+// POLICY RULES - Training Frequency & Business Rules
+// ═══════════════════════════════════════════════════════════════
+
+model PolicyRule {
+  id          String    @id @default(cuid())
+  code        String    @unique  // "ROUTINE_HSE", "VALIDITY_OVERRIDE", "BUDGET_ALERT"
+  name        String    // "HSE Routine Training"
+  description String?
+  type        String    // ROUTINE, VALIDITY, NOTIFICATION, BUDGET
+  
+  // Configuration (JSON)
+  config      String    // JSON: { "frequency": "ANNUAL", "modules": ["HSE-001"], "threshold": 80 }
+  
+  isActive    Boolean   @default(true)
+  priority    Int       @default(0)  // Higher = more important
+  
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  
+  @@index([type])
+  @@index([isActive])
+}
+
+// ═══════════════════════════════════════════════════════════════
+// SYSTEM AUDIT LOG - Full History for Archives
+// ═══════════════════════════════════════════════════════════════
+
+model SystemAuditLog {
+  id          String    @id @default(cuid())
+  entityType  String    // AGENT, TRAINING, PERMIT, INCIDENT, etc.
+  entityId    String    // ID of affected record
+  action      String    // CREATE, UPDATE, DELETE, ARCHIVE, RESTORE
+  
+  // Who made the change
+  userId      String?
+  userName    String?
+  userRole    String?
+  
+  // What changed
+  previousData String?  // JSON snapshot before change
+  newData      String?  // JSON snapshot after change
+  changeReason String?  // Optional reason for change
+  
+  // Context
+  ipAddress   String?
+  userAgent   String?
+  
+  createdAt DateTime @default(now())
+  
+  @@index([entityType])
+  @@index([entityId])
+  @@index([action])
+  @@index([createdAt])
 }

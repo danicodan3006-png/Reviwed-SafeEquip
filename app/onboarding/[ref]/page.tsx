@@ -19,7 +19,10 @@ import {
     AlertCircle,
     Loader2,
     Eye,
-    Download
+    EyeOff,
+    Download,
+    Key,
+    Copy
 } from 'lucide-react';
 import { getProspectByReference } from '@/lib/actions/onboarding';
 
@@ -58,13 +61,18 @@ type Prospect = {
     invoiceSentAt: Date | null;
     paymentSubmittedAt: Date | null;
     paymentConfirmedAt: Date | null;
+    tempEmail: string | null;
+    tempPasswordHash: string | null;
 };
 
 // Payment Options Section Component
-function PaymentOptionsSection({ prospect }: { prospect: Prospect }) {
+function PaymentOptionsSection({ prospect, onProofSubmitted }: { prospect: Prospect; onProofSubmitted?: () => void }) {
     const [stripeLoading, setStripeLoading] = useState(false);
     const [paypalLoading, setPaypalLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
+    const [selectedFile, setSelectedFile] = useState<File | null>(null);
+    const [uploading, setUploading] = useState(false);
+    const [uploadSuccess, setUploadSuccess] = useState(false);
 
     const handleStripePayment = async () => {
         setStripeLoading(true);
@@ -110,6 +118,58 @@ function PaymentOptionsSection({ prospect }: { prospect: Prospect }) {
         }
     };
 
+    const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+        const file = e.target.files?.[0];
+        if (file) {
+            // Validate file size (max 10MB)
+            if (file.size > 10 * 1024 * 1024) {
+                setError('Le fichier est trop volumineux (max 10 MB)');
+                return;
+            }
+            setSelectedFile(file);
+            setError(null);
+        }
+    };
+
+    const handleSubmitProof = async () => {
+        if (!selectedFile) {
+            setError('Veuillez sélectionner un fichier');
+            return;
+        }
+
+        setUploading(true);
+        setError(null);
+
+        try {
+            // For now, we'll store the file name as proof URL
+            // In production, you'd upload to a file storage service (S3, etc.)
+            const proofUrl = `payment-proof-${prospect.reference}-${Date.now()}-${selectedFile.name}`;
+
+            const response = await fetch('/api/onboarding/submit-payment-proof', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    reference: prospect.reference,
+                    proofUrl: proofUrl,
+                    fileName: selectedFile.name,
+                }),
+            });
+
+            const data = await response.json();
+
+            if (data.success) {
+                setUploadSuccess(true);
+                onProofSubmitted?.();
+            } else {
+                setError(data.error || 'Erreur lors de la soumission');
+            }
+        } catch (err) {
+            setError('Erreur de connexion au serveur');
+        } finally {
+            setUploading(false);
+        }
+    };
+
     return (
         <div className="mt-8 bg-white rounded-2xl p-6 shadow-sm border border-slate-200">
             <h2 className="text-lg font-black text-slate-800 mb-2 flex items-center gap-2">
@@ -121,8 +181,16 @@ function PaymentOptionsSection({ prospect }: { prospect: Prospect }) {
             </p>
 
             {error && (
-                <div className="mb-4 p-3 bg-red-50 border border-red-200 rounded-lg text-red-600 text-sm">
+                <div className="mb-4 p-3 bg-red-50 border border-red-200 rounded-lg text-red-600 text-sm flex items-center gap-2">
+                    <AlertCircle size={16} />
                     {error}
+                </div>
+            )}
+
+            {uploadSuccess && (
+                <div className="mb-4 p-3 bg-green-50 border border-green-200 rounded-lg text-green-600 text-sm flex items-center gap-2">
+                    <CheckCircle size={16} />
+                    Preuve de paiement soumise avec succès ! Notre équipe va vérifier votre paiement.
                 </div>
             )}
 
@@ -213,13 +281,43 @@ function PaymentOptionsSection({ prospect }: { prospect: Prospect }) {
                             <p className="text-sm text-slate-600 mb-4">
                                 Après avoir effectué le virement bancaire, téléchargez le reçu ou l'avis de paiement pour accélérer le traitement de votre dossier.
                             </p>
-                            <div className="flex flex-col sm:flex-row gap-3">
-                                <label className="flex-1 py-3 px-4 bg-blue-600 text-white rounded-lg font-bold text-sm text-center cursor-pointer hover:bg-blue-700 transition flex items-center justify-center gap-2">
+
+                            {/* File Selection */}
+                            <div className="flex flex-col gap-3">
+                                <label className="flex-1 py-3 px-4 bg-white border-2 border-dashed border-blue-300 text-blue-600 rounded-lg font-bold text-sm text-center cursor-pointer hover:bg-blue-50 transition flex items-center justify-center gap-2">
                                     <Upload size={16} />
-                                    Télécharger le Reçu de Virement
-                                    <input type="file" className="hidden" accept="image/*,.pdf" title="Upload payment proof" />
+                                    {selectedFile ? selectedFile.name : 'Sélectionner le Reçu de Virement'}
+                                    <input
+                                        type="file"
+                                        className="hidden"
+                                        accept="image/*,.pdf"
+                                        title="Upload payment proof"
+                                        onChange={handleFileChange}
+                                    />
                                 </label>
+
+                                {/* Submit Button - Only show when file is selected */}
+                                {selectedFile && !uploadSuccess && (
+                                    <button
+                                        onClick={handleSubmitProof}
+                                        disabled={uploading}
+                                        className="py-3 px-4 bg-green-600 text-white rounded-lg font-bold text-sm hover:bg-green-700 transition flex items-center justify-center gap-2 disabled:opacity-50"
+                                    >
+                                        {uploading ? (
+                                            <>
+                                                <Loader2 size={16} className="animate-spin" />
+                                                Envoi en cours...
+                                            </>
+                                        ) : (
+                                            <>
+                                                <CheckCircle size={16} />
+                                                Soumettre la Preuve de Paiement
+                                            </>
+                                        )}
+                                    </button>
+                                )}
                             </div>
+
                             <p className="text-xs text-slate-500 mt-3">
                                 Formats acceptés: PDF, JPG, PNG (max 10 MB). La référence <span className="font-bold text-blue-600">{prospect.reference}</span> doit figurer sur le reçu.
                             </p>
@@ -230,6 +328,101 @@ function PaymentOptionsSection({ prospect }: { prospect: Prospect }) {
         </div>
     );
 }
+
+// Credentials Display Section Component
+function CredentialsSection({ prospect }: { prospect: Prospect }) {
+    const [showPassword, setShowPassword] = useState(false);
+    const [copiedEmail, setCopiedEmail] = useState(false);
+    const [copiedPassword, setCopiedPassword] = useState(false);
+
+    const copyToClipboard = async (text: string, type: 'email' | 'password') => {
+        try {
+            await navigator.clipboard.writeText(text);
+            if (type === 'email') {
+                setCopiedEmail(true);
+                setTimeout(() => setCopiedEmail(false), 2000);
+            } else {
+                setCopiedPassword(true);
+                setTimeout(() => setCopiedPassword(false), 2000);
+            }
+        } catch (err) {
+            console.error('Failed to copy:', err);
+        }
+    };
+
+    if (!prospect.tempEmail || !prospect.tempPasswordHash) {
+        return null;
+    }
+
+    return (
+        <div className="mt-8 bg-gradient-to-br from-indigo-50 to-purple-50 rounded-2xl p-6 shadow-sm border border-indigo-200">
+            <h2 className="text-lg font-black text-indigo-800 mb-2 flex items-center gap-2">
+                <Key size={20} />
+                Vos Identifiants de Connexion
+            </h2>
+            <p className="text-sm text-indigo-600 mb-4">
+                Conservez ces informations précieusement. Vous en aurez besoin pour vous connecter après l&apos;activation de votre compte.
+            </p>
+
+            <div className="space-y-3">
+                {/* Email Field */}
+                <div className="bg-white rounded-xl p-4 border border-indigo-100">
+                    <label className="text-xs font-bold text-slate-500 uppercase tracking-wide block mb-1">
+                        Email de connexion
+                    </label>
+                    <div className="flex items-center justify-between gap-2">
+                        <span className="font-mono font-bold text-slate-800 text-sm">
+                            {prospect.tempEmail}
+                        </span>
+                        <button
+                            onClick={() => copyToClipboard(prospect.tempEmail!, 'email')}
+                            className="p-2 hover:bg-indigo-50 rounded-lg transition text-indigo-600"
+                            title="Copier l'email"
+                        >
+                            {copiedEmail ? <CheckCircle size={18} className="text-green-600" /> : <Copy size={18} />}
+                        </button>
+                    </div>
+                </div>
+
+                {/* Password Field */}
+                <div className="bg-white rounded-xl p-4 border border-indigo-100">
+                    <label className="text-xs font-bold text-slate-500 uppercase tracking-wide block mb-1">
+                        Mot de passe temporaire
+                    </label>
+                    <div className="flex items-center justify-between gap-2">
+                        <span className="font-mono font-bold text-slate-800 text-sm">
+                            {showPassword ? prospect.tempPasswordHash : '••••••••••••'}
+                        </span>
+                        <div className="flex items-center gap-1">
+                            <button
+                                onClick={() => setShowPassword(!showPassword)}
+                                className="p-2 hover:bg-indigo-50 rounded-lg transition text-indigo-600"
+                                title={showPassword ? 'Masquer' : 'Afficher'}
+                            >
+                                {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                            </button>
+                            <button
+                                onClick={() => copyToClipboard(prospect.tempPasswordHash!, 'password')}
+                                className="p-2 hover:bg-indigo-50 rounded-lg transition text-indigo-600"
+                                title="Copier le mot de passe"
+                            >
+                                {copiedPassword ? <CheckCircle size={18} className="text-green-600" /> : <Copy size={18} />}
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div className="mt-4 p-3 bg-amber-50 border border-amber-200 rounded-lg flex items-start gap-2">
+                <AlertCircle size={16} className="text-amber-600 mt-0.5 flex-shrink-0" />
+                <p className="text-xs text-amber-700">
+                    <strong>Important:</strong> Ces identifiants sont temporaires et devront être modifiés lors de votre première connexion.
+                </p>
+            </div>
+        </div>
+    );
+}
+
 
 export default function OnboardingWaitingPage() {
     const params = useParams();
@@ -369,6 +562,9 @@ export default function OnboardingWaitingPage() {
                         })}
                     </div>
                 </div>
+
+                {/* Credentials Section - Always visible */}
+                <CredentialsSection prospect={prospect} />
 
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
                     {/* Status Card */}

@@ -81,41 +81,9 @@ export async function submitQuoteRequest(data: {
         });
         console.log('[submitQuoteRequest] Prospect created:', prospect.id);
 
-        const baseUrl = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000';
-
-        // Try sending emails but don't fail if they don't work
-        try {
-            await sendQuotationEmail({
-                to: data.email,
-                fullName: data.fullName,
-                companyName: data.companyName,
-                reference,
-                totalAmount: data.totalFirstYear,
-                waitingPageUrl: `${baseUrl}/onboarding/${reference}`,
-                tempEmail,
-                tempPassword,
-            });
-            console.log('[submitQuoteRequest] Quotation email sent');
-        } catch (emailError) {
-            console.warn('[submitQuoteRequest] Failed to send quotation email:', emailError);
-            // Continue anyway - email is not critical for demo
-        }
-
-        try {
-            await sendAdminNotification({
-                fullName: data.fullName,
-                companyName: data.companyName,
-                reference,
-                email: data.email,
-                phone: data.phone || '',
-                totalAmount: data.totalFirstYear,
-                adminUrl: `${baseUrl}/watchtower/prospects`,
-            });
-            console.log('[submitQuoteRequest] Admin notification sent');
-        } catch (emailError) {
-            console.warn('[submitQuoteRequest] Failed to send admin notification:', emailError);
-            // Continue anyway
-        }
+        // NOTE: Emails désactivés - gérer manuellement depuis Watchtower > Gestion Prospects
+        // Les emails (quotation + admin notification) peuvent être envoyés depuis l'interface admin
+        console.log('[submitQuoteRequest] ✅ Prospect saved. Skipping emails (manual mode).');
 
         return {
             success: true,
@@ -166,6 +134,8 @@ export async function getProspectByReference(reference: string) {
                 invoiceSentAt: true,
                 paymentSubmittedAt: true,
                 paymentConfirmedAt: true,
+                tempEmail: true,
+                tempPasswordHash: true,
             },
         });
 
@@ -328,7 +298,7 @@ export async function confirmPayment(reference: string, adminId: string) {
             },
         });
 
-        // Send account activation email
+        // Send account activation email with credentials
         const baseUrl = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000';
         await sendAccountActivatedEmail({
             to: prospect.email,
@@ -336,6 +306,8 @@ export async function confirmPayment(reference: string, adminId: string) {
             companyName: prospect.companyName,
             loginUrl: `${baseUrl}/login`,
             setupUrl: `${baseUrl}/setup`,
+            tempEmail: prospect.tempEmail || '',
+            tempPassword: prospect.tempPasswordHash || '',
         });
 
         return { success: true, prospect, companyId: company.id };

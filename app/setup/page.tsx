@@ -214,8 +214,8 @@ export default function SetupWizardPage() {
                             return (
                                 <div key={step.id} className="relative z-10 flex flex-col items-center">
                                     <div className={`w-10 h-10 rounded-full flex items-center justify-center transition-all ${isCompleted ? 'bg-blue-600 text-white' :
-                                            isCurrent ? 'bg-blue-100 text-blue-600 ring-4 ring-blue-200' :
-                                                'bg-slate-100 text-slate-400'
+                                        isCurrent ? 'bg-blue-100 text-blue-600 ring-4 ring-blue-200' :
+                                            'bg-slate-100 text-slate-400'
                                         }`}>
                                         {isCompleted ? <CheckCircle size={20} /> : <Icon size={18} />}
                                     </div>
@@ -248,7 +248,7 @@ export default function SetupWizardPage() {
                                         value={companyInfo.legalName}
                                         onChange={(e) => setCompanyInfo({ ...companyInfo, legalName: e.target.value })}
                                         placeholder="Ex: Epsylon Mining SARL"
-                                        className="w-full px-4 py-3 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition"
+                                        className="w-full px-4 py-3 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition text-slate-800 placeholder:text-slate-400"
                                     />
                                 </div>
 
@@ -261,7 +261,7 @@ export default function SetupWizardPage() {
                                             value={companyInfo.rccm}
                                             onChange={(e) => setCompanyInfo({ ...companyInfo, rccm: e.target.value })}
                                             placeholder="CD/LBB/RCCM/24-A-XXXXX"
-                                            className="w-full px-4 py-3 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition"
+                                            className="w-full px-4 py-3 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition text-slate-800 placeholder:text-slate-400"
                                         />
                                     </div>
                                     <div>
@@ -271,7 +271,7 @@ export default function SetupWizardPage() {
                                             value={companyInfo.nif}
                                             onChange={(e) => setCompanyInfo({ ...companyInfo, nif: e.target.value })}
                                             placeholder="A XXXXXXXXX"
-                                            className="w-full px-4 py-3 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition"
+                                            className="w-full px-4 py-3 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition text-slate-800 placeholder:text-slate-400"
                                         />
                                     </div>
                                 </div>
@@ -283,7 +283,7 @@ export default function SetupWizardPage() {
                                         value={companyInfo.sector}
                                         onChange={(e) => setCompanyInfo({ ...companyInfo, sector: e.target.value })}
                                         title="Sélectionnez votre secteur d'activité"
-                                        className="w-full px-4 py-3 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition bg-white"
+                                        className="w-full px-4 py-3 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition bg-white text-slate-800"
                                     >
                                         {SECTORS.map(s => <option key={s} value={s}>{s}</option>)}
                                     </select>
@@ -297,7 +297,7 @@ export default function SetupWizardPage() {
                                         value={companyInfo.address}
                                         onChange={(e) => setCompanyInfo({ ...companyInfo, address: e.target.value })}
                                         placeholder="123 Avenue des Mines"
-                                        className="w-full px-4 py-3 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition"
+                                        className="w-full px-4 py-3 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition text-slate-800 placeholder:text-slate-400"
                                     />
                                 </div>
 
@@ -310,7 +310,7 @@ export default function SetupWizardPage() {
                                             value={companyInfo.city}
                                             onChange={(e) => setCompanyInfo({ ...companyInfo, city: e.target.value })}
                                             placeholder="Lubumbashi"
-                                            className="w-full px-4 py-3 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition"
+                                            className="w-full px-4 py-3 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition text-slate-800 placeholder:text-slate-400"
                                         />
                                     </div>
                                     <div>
@@ -319,7 +319,7 @@ export default function SetupWizardPage() {
                                             value={companyInfo.province}
                                             onChange={(e) => setCompanyInfo({ ...companyInfo, province: e.target.value })}
                                             title="Sélectionnez votre province"
-                                            className="w-full px-4 py-3 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition bg-white"
+                                            className="w-full px-4 py-3 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition bg-white text-slate-800"
                                         >
                                             {PROVINCES_RDC.map(p => <option key={p} value={p}>{p}</option>)}
                                         </select>
@@ -533,7 +533,7 @@ export default function SetupWizardPage() {
                                             type="text"
                                             value={hseObjectives.trir}
                                             onChange={(e) => setHseObjectives({ ...hseObjectives, trir: e.target.value })}
-                                            className="w-full px-4 py-3 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none"
+                                            className="w-full px-4 py-3 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none text-slate-800"
                                         />
                                     </div>
                                     <div>
@@ -542,7 +542,7 @@ export default function SetupWizardPage() {
                                             type="text"
                                             value={hseObjectives.daysWithoutIncident}
                                             onChange={(e) => setHseObjectives({ ...hseObjectives, daysWithoutIncident: e.target.value })}
-                                            className="w-full px-4 py-3 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none"
+                                            className="w-full px-4 py-3 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none text-slate-800"
                                         />
                                     </div>
                                     <div>
@@ -551,7 +551,7 @@ export default function SetupWizardPage() {
                                             type="text"
                                             value={hseObjectives.trainingCompletion}
                                             onChange={(e) => setHseObjectives({ ...hseObjectives, trainingCompletion: e.target.value })}
-                                            className="w-full px-4 py-3 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none"
+                                            className="w-full px-4 py-3 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none text-slate-800"
                                         />
                                     </div>
                                 </div>
@@ -622,8 +622,8 @@ export default function SetupWizardPage() {
                         onClick={goBack}
                         disabled={currentStep === 1}
                         className={`flex items-center gap-2 px-6 py-3 rounded-xl font-bold transition ${currentStep === 1
-                                ? 'bg-slate-100 text-slate-400 cursor-not-allowed'
-                                : 'bg-slate-200 text-slate-700 hover:bg-slate-300'
+                            ? 'bg-slate-100 text-slate-400 cursor-not-allowed'
+                            : 'bg-slate-200 text-slate-700 hover:bg-slate-300'
                             }`}
                     >
                         <ArrowLeft size={18} /> Précédent
@@ -634,8 +634,8 @@ export default function SetupWizardPage() {
                             onClick={goNext}
                             disabled={currentStep === 1 && !isStep1Valid}
                             className={`flex items-center gap-2 px-6 py-3 rounded-xl font-bold transition ${currentStep === 1 && !isStep1Valid
-                                    ? 'bg-blue-300 text-white cursor-not-allowed'
-                                    : 'bg-blue-600 text-white hover:bg-blue-700'
+                                ? 'bg-blue-300 text-white cursor-not-allowed'
+                                : 'bg-blue-600 text-white hover:bg-blue-700'
                                 }`}
                         >
                             Suivant <ArrowRight size={18} />

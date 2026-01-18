@@ -95,7 +95,7 @@ const sidebarSections = [
     {
         title: 'Data & Config',
         items: [
-            { icon: Users, label: 'Ressources Humaines', href: '/ressources-humaines' },
+            { icon: Database, label: 'Resources', href: '/resources' },
             { icon: Settings, label: 'Settings', href: '/settings' },
         ]
     },
