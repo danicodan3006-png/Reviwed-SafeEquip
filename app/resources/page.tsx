@@ -398,6 +398,10 @@ export default function MasterDataPage() {
     const [jobRoleDeptFilter, setJobRoleDeptFilter] = useState<string>('ALL');
     const [catalogueCategoryFilter, setCatalogueCategoryFilter] = useState<string>('ALL');
 
+    // View mode and filter states for Trainers
+    const [trainersViewMode, setTrainersViewMode] = useState<'cards' | 'list'>('cards');
+    const [trainersTypeFilter, setTrainersTypeFilter] = useState<string>('ALL');
+
     // Tenant context for multi-tenant filtering
     const { currentTenant } = useTenant();
 
@@ -1368,52 +1372,119 @@ export default function MasterDataPage() {
                                     <GraduationCap size={16} className="text-cyan-400" />
                                     {t.trainers}
                                 </h2>
-                                <button onClick={() => openModal('TRAINER')} className="px-3 py-1.5 bg-indigo-600 text-white rounded-3xl text-[9px] font-black flex items-center gap-1">
-                                    <Plus size={12} /> {t.addNew}
-                                </button>
-                            </div>
-                            <div className="grid grid-cols-2 lg:grid-cols-3 gap-3">
-                                {trainers.map(trainer => (
-                                    <div key={trainer.id} className={`rounded-2xl border p-4 group ${theme === 'dark' ? 'bg-slate-800/50 border-slate-700 hover:border-cyan-500/50' : 'bg-white border-slate-200 hover:border-cyan-300'} transition-all`}>
-                                        <div className="flex items-start justify-between mb-3">
-                                            <div className="flex items-center gap-3">
-                                                <div className={`w-10 h-10 rounded-xl flex items-center justify-center text-lg font-black ${trainer.type === 'INTERNAL' ? 'bg-blue-500/20 text-blue-400' : 'bg-purple-500/20 text-purple-400'}`}>
-                                                    {trainer.name.charAt(0)}
-                                                </div>
-                                                <div>
-                                                    <span className="font-bold text-sm block">{trainer.name}</span>
-                                                    <span className={`text-[10px] ${muted}`}>{trainer.specialty}</span>
-                                                </div>
-                                            </div>
-                                            <div className="flex flex-col items-end gap-1">
-                                                <span className={`text-[8px] px-2 py-0.5 rounded-lg ${trainer.type === 'INTERNAL' ? 'bg-blue-500/20 text-blue-400' : 'bg-purple-500/20 text-purple-400'}`}>
-                                                    {trainer.type === 'INTERNAL' ? 'Interne' : 'Externe'}
-                                                </span>
-                                                <span className={`text-[9px] ${muted}`}>
-                                                    {trainer._count?.sessions || 0} sessions
-                                                </span>
-                                            </div>
-                                        </div>
-                                        {/* Qualifications badges */}
-                                        {trainer.qualifications && trainer.qualifications.length > 0 && (
-                                            <div className="flex flex-wrap gap-1 mb-3">
-                                                {trainer.qualifications.slice(0, 4).map((q: any) => (
-                                                    <span key={q.id} className="text-[8px] px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-400 font-bold">
-                                                        {q.trainingModule?.code || 'Module'}
-                                                    </span>
-                                                ))}
-                                                {trainer.qualifications.length > 4 && (
-                                                    <span className={`text-[8px] px-1.5 py-0.5 rounded ${muted}`}>+{trainer.qualifications.length - 4}</span>
-                                                )}
-                                            </div>
-                                        )}
-                                        <div className="flex justify-end gap-1 opacity-0 group-hover:opacity-100 transition">
-                                            <button title="Modifier formateur" onClick={() => openModal('TRAINER', trainer)} className={`p-1.5 rounded-lg ${input}`}><Edit size={12} /></button>
-                                            <button title="Supprimer formateur" onClick={() => handleDelete(trainer.id, 'TRAINER')} className="p-1.5 rounded-lg bg-red-500/10 text-red-500"><Trash2 size={12} /></button>
-                                        </div>
+                                <div className="flex items-center gap-2">
+                                    {/* Type Filter */}
+                                    <select
+                                        value={trainersTypeFilter}
+                                        onChange={e => setTrainersTypeFilter(e.target.value)}
+                                        className={`px-2 py-1.5 rounded-xl border text-[10px] ${input}`}
+                                    >
+                                        <option value="ALL">Tous les types</option>
+                                        <option value="INTERNE">Internes</option>
+                                        <option value="EXTERNE">Externes</option>
+                                    </select>
+                                    {/* View Toggle */}
+                                    <div className={`flex rounded-xl p-0.5 ${input}`}>
+                                        <button onClick={() => setTrainersViewMode('cards')} className={`p-1.5 rounded-lg transition ${trainersViewMode === 'cards' ? 'bg-indigo-600 text-white' : muted}`} title="Vue Icônes">
+                                            <LayoutGrid size={12} />
+                                        </button>
+                                        <button onClick={() => setTrainersViewMode('list')} className={`p-1.5 rounded-lg transition ${trainersViewMode === 'list' ? 'bg-indigo-600 text-white' : muted}`} title="Vue Liste">
+                                            <List size={12} />
+                                        </button>
                                     </div>
-                                ))}
+                                    <button onClick={() => openModal('TRAINER')} className="px-3 py-1.5 bg-indigo-600 text-white rounded-3xl text-[9px] font-black flex items-center gap-1">
+                                        <Plus size={12} /> {t.addNew}
+                                    </button>
+                                </div>
                             </div>
+                            {(() => {
+                                const filteredTrainers = trainersTypeFilter === 'ALL'
+                                    ? trainers
+                                    : trainers.filter(t => t.type === trainersTypeFilter);
+                                return trainersViewMode === 'cards' ? (
+                                    <div className="grid grid-cols-2 lg:grid-cols-3 gap-3">
+                                        {filteredTrainers.map(trainer => (
+                                            <div key={trainer.id} className={`rounded-2xl border p-4 group ${theme === 'dark' ? 'bg-slate-800/50 border-slate-700 hover:border-cyan-500/50' : 'bg-white border-slate-200 hover:border-cyan-300'} transition-all`}>
+                                                <div className="flex items-start justify-between mb-3">
+                                                    <div className="flex items-center gap-3">
+                                                        <div className={`w-10 h-10 rounded-xl flex items-center justify-center text-lg font-black ${trainer.type === 'INTERNAL' ? 'bg-blue-500/20 text-blue-400' : 'bg-purple-500/20 text-purple-400'}`}>
+                                                            {trainer.name.charAt(0)}
+                                                        </div>
+                                                        <div>
+                                                            <span className="font-bold text-sm block">{trainer.name}</span>
+                                                            <span className={`text-[10px] ${muted}`}>{trainer.specialty}</span>
+                                                        </div>
+                                                    </div>
+                                                    <div className="flex flex-col items-end gap-1">
+                                                        <span className={`text-[8px] px-2 py-0.5 rounded-lg ${trainer.type === 'INTERNAL' ? 'bg-blue-500/20 text-blue-400' : 'bg-purple-500/20 text-purple-400'}`}>
+                                                            {trainer.type === 'INTERNAL' ? 'Interne' : 'Externe'}
+                                                        </span>
+                                                        <span className={`text-[9px] ${muted}`}>
+                                                            {trainer._count?.sessions || 0} sessions
+                                                        </span>
+                                                    </div>
+                                                </div>
+                                                {/* Qualifications badges */}
+                                                {trainer.qualifications && trainer.qualifications.length > 0 && (
+                                                    <div className="flex flex-wrap gap-1 mb-3">
+                                                        {trainer.qualifications.slice(0, 4).map((q: any) => (
+                                                            <span key={q.id} className="text-[8px] px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-400 font-bold">
+                                                                {q.trainingModule?.code || 'Module'}
+                                                            </span>
+                                                        ))}
+                                                        {trainer.qualifications.length > 4 && (
+                                                            <span className={`text-[8px] px-1.5 py-0.5 rounded ${muted}`}>+{trainer.qualifications.length - 4}</span>
+                                                        )}
+                                                    </div>
+                                                )}
+                                                <div className="flex justify-end gap-1 opacity-0 group-hover:opacity-100 transition">
+                                                    <button title="Modifier formateur" onClick={() => openModal('TRAINER', trainer)} className={`p-1.5 rounded-lg ${input}`}><Edit size={12} /></button>
+                                                    <button title="Supprimer formateur" onClick={() => handleDelete(trainer.id, 'TRAINER')} className="p-1.5 rounded-lg bg-red-500/10 text-red-500"><Trash2 size={12} /></button>
+                                                </div>
+                                            </div>
+                                        ))}
+                                    </div>
+                                ) : (
+                                    /* List View */
+                                    <div className={`rounded-xl border overflow-hidden ${theme === 'dark' ? 'border-slate-700' : 'border-slate-200'}`}>
+                                        <table className="w-full">
+                                            <thead className={theme === 'dark' ? 'bg-slate-800/50' : 'bg-slate-50'}>
+                                                <tr>
+                                                    <th className="px-3 py-2 text-left text-[9px] font-black uppercase">Nom</th>
+                                                    <th className="px-3 py-2 text-center text-[9px] font-black uppercase">Type</th>
+                                                    <th className="px-3 py-2 text-left text-[9px] font-black uppercase">Organisation</th>
+                                                    <th className="px-3 py-2 text-left text-[9px] font-black uppercase">Certification</th>
+                                                    <th className="px-3 py-2 text-center text-[9px] font-black uppercase">Sessions</th>
+                                                    <th className="px-3 py-2 text-right text-[9px] font-black uppercase">Actions</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody className={`divide-y ${theme === 'dark' ? 'divide-slate-800' : 'divide-slate-100'}`}>
+                                                {filteredTrainers.map(trainer => (
+                                                    <tr key={trainer.id} className="group hover:bg-slate-800/30 transition">
+                                                        <td className="px-3 py-2 font-bold text-sm">{trainer.name}</td>
+                                                        <td className="px-3 py-2 text-center">
+                                                            <span className={`text-[8px] px-2 py-0.5 rounded-lg ${trainer.type === 'INTERNAL' || trainer.type === 'INTERNE' ? 'bg-blue-500/20 text-blue-400' : 'bg-purple-500/20 text-purple-400'}`}>
+                                                                {trainer.type === 'INTERNAL' || trainer.type === 'INTERNE' ? 'Interne' : 'Externe'}
+                                                            </span>
+                                                        </td>
+                                                        <td className="px-3 py-2 text-[10px]">{trainer.organization || '-'}</td>
+                                                        <td className="px-3 py-2 text-[10px]">{trainer.certification || trainer.specialty}</td>
+                                                        <td className="px-3 py-2 text-center">
+                                                            <span className="font-bold text-cyan-400">{trainer._count?.sessions || 0}</span>
+                                                        </td>
+                                                        <td className="px-3 py-2 text-right">
+                                                            <div className="flex justify-end gap-1 opacity-0 group-hover:opacity-100 transition">
+                                                                <button title="Edit" onClick={() => openModal('TRAINER', trainer)} className={`p-1 rounded-lg ${input}`}><Edit size={10} /></button>
+                                                                <button title="Delete" onClick={() => handleDelete(trainer.id, 'TRAINER')} className="p-1 rounded-lg bg-red-500/10 text-red-500"><Trash2 size={10} /></button>
+                                                            </div>
+                                                        </td>
+                                                    </tr>
+                                                ))}
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                );
+                            })()}
                         </div>
                     )
                 }
