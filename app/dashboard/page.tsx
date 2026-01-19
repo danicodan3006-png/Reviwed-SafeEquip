@@ -206,6 +206,39 @@ export default function DashboardPage() {
         );
     };
 
+    // Check if company is new (no data)
+    const isNewCompany = !loading && (!dbStats?.totalAgents || dbStats.totalAgents === 0);
+
+    // Welcome Section for New Companies
+    const WelcomeSection = () => (
+        <div className="mb-8 bg-gradient-to-r from-blue-900/50 to-purple-900/30 backdrop-blur rounded-3xl p-8 border border-blue-500/30 animate-in fade-in slide-in-from-bottom-4">
+            <div className="flex items-start gap-6">
+                <div className="w-20 h-20 bg-gradient-to-br from-blue-500 to-purple-500 rounded-2xl flex items-center justify-center shadow-lg shadow-blue-500/30">
+                    <span className="text-4xl">🎉</span>
+                </div>
+                <div className="flex-1">
+                    <h2 className="text-2xl font-black text-slate-50 mb-2">
+                        Bienvenue sur SafeEquip, {currentTenant?.name || 'Nouvelle Entreprise'} !
+                    </h2>
+                    <p className="text-slate-400 mb-4">
+                        Votre espace de gestion HSE, VME et Formation est prêt. Commencez par configurer votre organisation.
+                    </p>
+                    <div className="flex flex-wrap gap-3">
+                        <a href="/resources" className="px-5 py-3 bg-blue-600 hover:bg-blue-700 text-white font-black text-sm rounded-xl transition flex items-center gap-2 shadow-lg shadow-blue-500/30">
+                            <Users size={18} /> Ajouter du Personnel
+                        </a>
+                        <a href="/training" className="px-5 py-3 bg-purple-600 hover:bg-purple-700 text-white font-black text-sm rounded-xl transition flex items-center gap-2">
+                            <GraduationCap size={18} /> Créer des Formations
+                        </a>
+                        <a href="/vme" className="px-5 py-3 bg-slate-700 hover:bg-slate-600 text-white font-black text-sm rounded-xl transition flex items-center gap-2">
+                            <Truck size={18} /> Enregistrer des VME
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    );
+
     return (
         <div className="min-h-screen bg-slate-950 p-8 font-sans text-slate-50">
 
@@ -264,6 +297,9 @@ export default function DashboardPage() {
                     </button>
                 </div>
             )}
+
+            {/* 🎉 WELCOME SECTION FOR NEW COMPANIES */}
+            {isNewCompany && <WelcomeSection />}
 
             {/* HEADER */}
             <div className="flex justify-between items-end mb-4">

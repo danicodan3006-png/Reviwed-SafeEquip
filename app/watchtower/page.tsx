@@ -10,6 +10,7 @@ import {
     Calendar, Bell, CreditCard, Receipt, AlertCircle, CheckCircle, Loader2
 } from 'lucide-react';
 import { getCompanies, getHRStats } from '@/lib/actions/hr';
+import { getProspects } from '@/lib/actions/onboarding';
 
 // Super Admin Email
 const SUPER_ADMIN_EMAIL = 'dank@opticampustech.com';
@@ -110,6 +111,7 @@ export default function WatchtowerPage() {
     const [isLoading, setIsLoading] = useState(true);
     const [isAuthorized, setIsAuthorized] = useState(false);
     const [clients, setClients] = useState(INITIAL_CLIENTS);
+    const [prospectsData, setProspectsData] = useState<any[]>([]);
     const [showFinancialDetails, setShowFinancialDetails] = useState<string | null>(null);
 
     // Modals
@@ -148,34 +150,62 @@ export default function WatchtowerPage() {
                 setIsAuthorized(userData.email === SUPER_ADMIN_EMAIL);
             }
 
-            // Load companies from DB
+            // Load companies and prospects from DB
             try {
-                const companiesData = await getCompanies();
+                const [companiesData, prospectsResult] = await Promise.all([
+                    getCompanies(),
+                    getProspects()
+                ]);
+
                 const hrStats = await getHRStats();
 
+                // Store prospects data for financial sync
+                if (prospectsResult.success && prospectsResult.prospects) {
+                    setProspectsData(prospectsResult.prospects);
+                    console.log('📊 Watchtower - Prospects chargés:', prospectsResult.prospects.length);
+                }
+
                 // Transform DB companies to Watchtower format
-                const transformedClients = companiesData.map((company: any, idx: number) => ({
-                    id: company.id,
-                    name: company.name,
-                    contact: company.email || `contact@${company.name.toLowerCase().replace(/\s/g, '')}.com`,
-                    plan: company._count?.agents > 200 ? 'Enterprise' : company._count?.agents > 50 ? 'Business' : 'Starter',
-                    agentsUsed: company._count?.agents || 0,
-                    agentQuota: company._count?.agents > 200 ? 1000 : company._count?.agents > 50 ? 500 : 100,
-                    monthlyRevenue: company._count?.agents > 200 ? 2500 : company._count?.agents > 50 ? 299 : 99,
-                    status: 'active',
-                    joinedDate: company.createdAt ? new Date(company.createdAt).toISOString().split('T')[0] : '2024-01-01',
-                    allowedDomains: company.domain ? [company.domain] : [`${company.name.toLowerCase().replace(/\s/g, '')}.com`],
-                    admins: [],
-                    usersByRole: {
-                        admin: Math.ceil((company._count?.agents || 0) / 100),
-                        manager: Math.ceil((company._count?.agents || 0) / 50),
-                        hseTrainer: Math.ceil((company._count?.agents || 0) / 30),
-                        dataClerk: Math.ceil((company._count?.agents || 0) / 80)
-                    },
-                    warrantyStatus: idx === 0 ? 'collected' : 'pending',
-                    warrantyAmount: 10000,
-                    initialTrainingPersons: Math.ceil((company._count?.agents || 0) / 10)
-                }));
+                // Now sync with prospect data if available
+                const transformedClients = companiesData.map((company: any, idx: number) => {
+                    // Find matching prospect for this company (if any)
+                    const matchingProspect = prospectsResult.prospects?.find(
+                        (p: any) => p.companyName === company.name || p.createdCompanyId === company.id
+                    );
+
+                    // Use prospect financial data if available, otherwise estimate
+                    const hasProspectData = !!matchingProspect;
+
+                    return {
+                        id: company.id,
+                        name: company.name,
+                        contact: matchingProspect?.email || company.email || `contact@${company.name.toLowerCase().replace(/\s/g, '')}.com`,
+                        plan: company._count?.agents > 200 ? 'Enterprise' : company._count?.agents > 50 ? 'Business' : 'Starter',
+                        agentsUsed: matchingProspect?.agents || company._count?.agents || 0,
+                        agentQuota: company._count?.agents > 200 ? 1000 : company._count?.agents > 50 ? 500 : 100,
+                        monthlyRevenue: matchingProspect?.estimatedMonthly || (company._count?.agents > 200 ? 2500 : company._count?.agents > 50 ? 299 : 99),
+                        status: 'active',
+                        joinedDate: company.createdAt ? new Date(company.createdAt).toISOString().split('T')[0] : '2024-01-01',
+                        allowedDomains: company.domain ? [company.domain] : [`${company.name.toLowerCase().replace(/\s/g, '')}.com`],
+                        admins: [],
+                        usersByRole: {
+                            admin: matchingProspect?.admins || Math.ceil((company._count?.agents || 0) / 100),
+                            manager: matchingProspect?.managers || Math.ceil((company._count?.agents || 0) / 50),
+                            hseTrainer: matchingProspect?.instructors || Math.ceil((company._count?.agents || 0) / 30),
+                            dataClerk: matchingProspect?.dataclercs || Math.ceil((company._count?.agents || 0) / 80)
+                        },
+                        warrantyStatus: idx === 0 ? 'collected' : 'pending',
+                        warrantyAmount: matchingProspect?.deploymentFee || 10000,
+                        initialTrainingPersons: Math.ceil((matchingProspect?.agents || company._count?.agents || 0) / 10),
+                        // Store prospect financial data for reference
+                        prospectFinancials: hasProspectData ? {
+                            estimatedAnnual: matchingProspect.estimatedAnnual,
+                            trainingFees: matchingProspect.trainingFees,
+                            totalFirstYear: matchingProspect.totalFirstYear,
+                            reference: matchingProspect.reference
+                        } : null
+                    };
+                });
 
                 if (transformedClients.length > 0) {
                     setClients(transformedClients);
@@ -349,20 +379,94 @@ export default function WatchtowerPage() {
         ));
     };
 
+    // State for delete confirmation
+    const [deleteConfirmClient, setDeleteConfirmClient] = useState<any>(null);
+    const [deleting, setDeleting] = useState(false);
+
+    // Delete Company - for testing purposes
+    const deleteCompany = async (clientId: string) => {
+        if (!clientId) return;
+        setDeleting(true);
+
+        try {
+            const response = await fetch('/api/admin/delete-company', {
+                method: 'DELETE',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ companyId: clientId }),
+            });
+
+            const result = await response.json();
+
+            if (result.success) {
+                // Remove from local state
+                setClients(clients.filter(c => c.id !== clientId));
+                setDeleteConfirmClient(null);
+                console.log('✅ Entreprise supprimée:', clientId);
+            } else {
+                console.error('❌ Erreur suppression:', result.error);
+                alert('Erreur: ' + (result.error || 'Impossible de supprimer'));
+            }
+        } catch (error) {
+            console.error('❌ Erreur suppression:', error);
+            alert('Erreur de connexion au serveur');
+        } finally {
+            setDeleting(false);
+        }
+    };
+
     // Calculer les KPIs
     const totalClients = clients.length;
     const totalAgents = clients.reduce((sum, c) => sum + c.agentsUsed, 0);
-    const totalMRR = clients.reduce((sum, c) => sum + c.monthlyRevenue, 0);
-    const totalACV = clients.reduce((sum, c) => sum + calculateACV(c).total, 0);
     const pendingWarranties = clients.filter(c => c.warrantyStatus === 'pending').length;
     const upcomingRenewals = clients.filter(c => getRenewalStatus(c.joinedDate).isUpcoming).length;
 
-    // FIXED vs VARIABLE Revenue
-    const totalLicenses = clients.reduce((sum, c) => sum + calculateACV(c).totalLicenses, 0);
-    const totalAgentFees = totalAgents * PRICING.AGENT_RATE_ANNUAL; // $2.40/agent/an
-    const totalDataClerkFees = clients.reduce((sum, c) => sum + (c.usersByRole?.dataClerk || 0), 0) * PRICING.DATA_CLERK.annual;
-    const totalVariableQuarterly = totalAgents * PRICING.AGENT_RATE_MONTHLY * 3; // $0.20/agent/mois × 3 mois
-    const warrantyCollected = clients.filter(c => c.warrantyStatus === 'collected').length * PRICING.INSTALLATION_WARRANTY;
+    // Prospects KPIs (synchronized with Prospects page)
+    const pendingProspects = prospectsData.filter((p: any) =>
+        ['PENDING_APPROVAL', 'QUOTATION_APPROVED', 'INVOICE_SENT', 'PAYMENT_SUBMITTED'].includes(p.status)
+    );
+    const activeProspects = prospectsData.filter((p: any) =>
+        p.status === 'ACTIVE' || p.status === 'PAYMENT_CONFIRMED'
+    );
+    const prospectsPipelineValue = pendingProspects.reduce((sum: number, p: any) => sum + (p.totalFirstYear || 0), 0);
+
+    // ═══════════════════════════════════════════════════════════════
+    // COMPTABILITÉ RÉELLE - Basée sur les données des prospects
+    // ═══════════════════════════════════════════════════════════════
+
+    // 1. TOTAL ENCAISSÉ = Ce que les clients ont vraiment payé (totalFirstYear)
+    const totalCollected = activeProspects.reduce((sum: number, p: any) => sum + (p.totalFirstYear || 0), 0);
+
+    // 2. LICENCES ANNUELLES = Calculé depuis les licences réelles des prospects
+    const totalLicensesFromProspects = activeProspects.reduce((sum: number, p: any) => {
+        const admins = (p.admins || 0) * PRICING.ADMIN_CLIENT.annual;      // $840/admin
+        const managers = (p.managers || 0) * PRICING.MANAGER.annual;       // $600/manager
+        const instructors = (p.instructors || 0) * PRICING.HSE_TRAINER.annual; // $240/instructor
+        const dataclerks = (p.dataclercs || 0) * PRICING.DATA_CLERK.annual;    // $120/dataclerk
+        return sum + admins + managers + instructors + dataclerks;
+    }, 0);
+
+    // 3. FRAIS DE FORMATION = $250/personne (one-time mais encaissé)
+    const totalTrainingFees = activeProspects.reduce((sum: number, p: any) => sum + (p.trainingFees || 0), 0);
+
+    // 4. AGENTS ANNUEL = $2.40/agent/an
+    const totalAgentFeesAnnual = totalAgents * PRICING.AGENT_RATE_ANNUAL;
+
+    // 5. GARANTIES ENCAISSÉES
+    const totalGuaranteesCollected = activeProspects.reduce((sum: number, p: any) => sum + (p.deploymentFee || 0), 0);
+
+    // 6. COÛT ANNUEL RÉCURRENT = Licences + Agents (sans formation et garantie qui sont one-time)
+    const annualRecurringCost = totalLicensesFromProspects + totalAgentFeesAnnual;
+
+    // 7. SURPLUS/CRÉDIT = Total Encaissé - (Coût Annuel + Formation + Garantie)
+    // Ce surplus peut couvrir les futurs renouvellements ou augmentations
+    const totalOneTimeFees = totalTrainingFees + totalGuaranteesCollected;
+    const surplusCredit = totalCollected - (annualRecurringCost + totalOneTimeFees);
+
+    // Legacy variables (pour compatibilité avec le reste du code)
+    const totalACV = totalLicensesFromProspects;
+    const totalMRR = Math.round(totalLicensesFromProspects / 12);
+    const prospectsActiveRevenue = totalCollected;
+    const warrantyCollected = totalGuaranteesCollected;
     const warrantyPending = pendingWarranties * PRICING.INSTALLATION_WARRANTY;
 
     // Loading
@@ -466,9 +570,48 @@ export default function WatchtowerPage() {
                 </section>
             )}
 
-            {/* FINANCIAL DASHBOARD - Fixed vs Variable */}
+            {/* PROSPECTS PIPELINE SUMMARY - Synchronized with Prospects page */}
+            {prospectsData.length > 0 && (
+                <section className="mb-6">
+                    <div className="bg-gradient-to-r from-indigo-50 to-purple-50 border border-indigo-200 rounded-2xl p-4">
+                        <div className="flex items-center justify-between">
+                            <div className="flex items-center gap-4">
+                                <div className="w-10 h-10 bg-gradient-to-br from-indigo-500 to-purple-600 rounded-xl flex items-center justify-center">
+                                    <Users className="text-white" size={20} />
+                                </div>
+                                <div>
+                                    <p className="text-[10px] font-black text-indigo-600 uppercase tracking-widest">Pipeline Prospects</p>
+                                    <p className="text-xs text-slate-500">Données synchronisées en temps réel</p>
+                                </div>
+                            </div>
+                            <div className="flex items-center gap-6">
+                                <div className="text-center">
+                                    <p className="text-2xl font-black text-indigo-600">{pendingProspects.length}</p>
+                                    <p className="text-[10px] text-slate-500 uppercase">En attente</p>
+                                </div>
+                                <div className="text-center">
+                                    <p className="text-2xl font-black text-purple-600">${prospectsPipelineValue.toLocaleString()}</p>
+                                    <p className="text-[10px] text-slate-500 uppercase">Pipeline Value</p>
+                                </div>
+                                <div className="text-center">
+                                    <p className="text-2xl font-black text-green-600">${prospectsActiveRevenue.toLocaleString()}</p>
+                                    <p className="text-[10px] text-slate-500 uppercase">Revenus Actifs</p>
+                                </div>
+                                <Link
+                                    href="/watchtower/prospects"
+                                    className="px-4 py-2 bg-indigo-600 text-white rounded-xl font-bold text-sm hover:bg-indigo-700 transition flex items-center gap-2"
+                                >
+                                    Voir Détails <ArrowRight size={14} />
+                                </Link>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+            )}
+
+            {/* FINANCIAL DASHBOARD - Comptabilité Réelle */}
             <section className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
-                {/* FIXED REVENUE COLUMN */}
+                {/* REVENUS ENCAISSÉS */}
                 <div className="bg-white rounded-[32px] shadow-sm border border-slate-100 overflow-hidden">
                     <div className="px-6 py-4 border-b border-slate-100 bg-green-50">
                         <div className="flex items-center gap-3">
@@ -476,60 +619,71 @@ export default function WatchtowerPage() {
                                 <Receipt className="text-white" size={20} />
                             </div>
                             <div>
-                                <p className="text-[10px] font-black text-green-600 uppercase tracking-widest">Revenus Fixes</p>
-                                <p className="text-xs text-slate-500">Paiements annuels encaissés</p>
+                                <p className="text-[10px] font-black text-green-600 uppercase tracking-widest">Revenus Encaissés</p>
+                                <p className="text-xs text-slate-500">Paiements clients reçus</p>
                             </div>
                         </div>
                     </div>
-                    <div className="p-6 space-y-4">
+                    <div className="p-6 space-y-3">
                         <div className="flex justify-between items-center">
                             <span className="text-sm font-bold text-slate-600">Licences ACV</span>
-                            <span className="text-xl font-black text-green-600">${totalACV.toLocaleString()}</span>
+                            <span className="text-lg font-black text-green-600">${totalLicensesFromProspects.toLocaleString()}</span>
                         </div>
                         <div className="flex justify-between items-center">
-                            <span className="text-sm font-bold text-slate-600">Garanties Encaissées</span>
-                            <span className="text-xl font-black text-green-600">${warrantyCollected.toLocaleString()}</span>
+                            <span className="text-sm font-bold text-slate-600">Frais Formation</span>
+                            <span className="text-lg font-black text-purple-600">${totalTrainingFees.toLocaleString()}</span>
                         </div>
-                        <hr className="border-slate-100" />
                         <div className="flex justify-between items-center">
-                            <span className="text-sm font-black text-slate-800">Total Fixe Annuel</span>
-                            <span className="text-2xl font-black text-green-700">${(totalACV + warrantyCollected).toLocaleString()}</span>
+                            <span className="text-sm font-bold text-slate-600">Agents Annuel</span>
+                            <span className="text-lg font-black text-blue-600">${totalAgentFeesAnnual.toLocaleString()}</span>
+                        </div>
+                        <div className="flex justify-between items-center">
+                            <span className="text-sm font-bold text-slate-600">Garanties</span>
+                            <span className="text-lg font-black text-amber-600">${totalGuaranteesCollected.toLocaleString()}</span>
+                        </div>
+                        <hr className="border-slate-200" />
+                        <div className="flex justify-between items-center bg-green-50 -mx-6 px-6 py-3">
+                            <span className="text-sm font-black text-slate-800">TOTAL ENCAISSÉ</span>
+                            <span className="text-2xl font-black text-green-700">${totalCollected.toLocaleString()}</span>
                         </div>
                     </div>
                 </div>
 
-                {/* VARIABLE REVENUE COLUMN */}
+                {/* COÛTS RÉCURRENTS vs ONE-TIME */}
                 <div className="bg-white rounded-[32px] shadow-sm border border-slate-100 overflow-hidden">
                     <div className="px-6 py-4 border-b border-slate-100 bg-blue-50">
                         <div className="flex items-center gap-3">
                             <div className="w-10 h-10 bg-blue-600 rounded-xl flex items-center justify-center">
-                                <Users className="text-white" size={20} />
+                                <Calendar className="text-white" size={20} />
                             </div>
                             <div>
-                                <p className="text-[10px] font-black text-blue-600 uppercase tracking-widest">Revenus Variables</p>
-                                <p className="text-xs text-slate-500">Provision trimestrielle Capital Humain</p>
+                                <p className="text-[10px] font-black text-blue-600 uppercase tracking-widest">Analyse Récurrence</p>
+                                <p className="text-xs text-slate-500">Annuel vs One-Time</p>
                             </div>
                         </div>
                     </div>
                     <div className="p-6 space-y-4">
-                        <div className="flex justify-between items-center">
-                            <span className="text-sm font-bold text-slate-600">Agents actifs</span>
-                            <span className="text-xl font-black text-blue-600">{totalAgents.toLocaleString()}</span>
-                        </div>
-                        <div className="flex justify-between items-center">
-                            <span className="text-sm font-bold text-slate-600">Taux mensuel</span>
-                            <span className="text-sm font-bold text-slate-500">${PRICING.AGENT_RATE_MONTHLY}/agent</span>
-                        </div>
-                        <hr className="border-slate-100" />
+                        {/* Récurrent */}
                         <div className="bg-blue-50 rounded-xl p-4">
-                            <p className="text-[10px] font-black text-blue-600 uppercase tracking-widest mb-2">Prochain Prélèvement Q1</p>
-                            <p className="text-3xl font-black text-blue-700">${totalVariableQuarterly.toLocaleString()}</p>
-                            <p className="text-[10px] text-slate-500 mt-1">{totalAgents} × $0.20 × 3 mois</p>
+                            <p className="text-[10px] font-black text-blue-600 uppercase tracking-widest mb-2">Coût Annuel Récurrent</p>
+                            <p className="text-2xl font-black text-blue-700">${annualRecurringCost.toLocaleString()}</p>
+                            <p className="text-[10px] text-slate-500 mt-1">Licences + Agents (renouvelé chaque année)</p>
+                        </div>
+                        {/* One-Time */}
+                        <div className="bg-purple-50 rounded-xl p-4">
+                            <p className="text-[10px] font-black text-purple-600 uppercase tracking-widest mb-2">Frais Uniques (One-Time)</p>
+                            <p className="text-2xl font-black text-purple-700">${totalOneTimeFees.toLocaleString()}</p>
+                            <p className="text-[10px] text-slate-500 mt-1">Formation + Garantie (payé une seule fois)</p>
+                        </div>
+                        {/* Agents détail */}
+                        <div className="flex justify-between items-center text-sm">
+                            <span className="text-slate-600">Agents actifs:</span>
+                            <span className="font-bold text-slate-800">{totalAgents.toLocaleString()} × $2.40/an</span>
                         </div>
                     </div>
                 </div>
 
-                {/* SUMMARY COLUMN */}
+                {/* SURPLUS / CRÉDIT */}
                 <div className="bg-gradient-to-br from-slate-800 to-slate-900 rounded-[32px] shadow-xl text-white overflow-hidden">
                     <div className="px-6 py-4 border-b border-white/10">
                         <div className="flex items-center gap-3">
@@ -537,7 +691,7 @@ export default function WatchtowerPage() {
                                 <DollarSign className="text-white" size={20} />
                             </div>
                             <div>
-                                <p className="text-[10px] font-black uppercase tracking-widest text-white/70">Tableau de Bord</p>
+                                <p className="text-[10px] font-black uppercase tracking-widest text-white/70">Bilan Financier</p>
                                 <p className="text-xs text-white/50">Vue consolidée</p>
                             </div>
                         </div>
@@ -554,21 +708,29 @@ export default function WatchtowerPage() {
                             </div>
                         </div>
                         <hr className="border-white/10" />
-                        <div className="space-y-2">
-                            <div className="flex justify-between text-sm">
+                        {/* Surplus/Crédit */}
+                        <div className={`rounded-xl p-4 ${surplusCredit >= 0 ? 'bg-emerald-500/20' : 'bg-red-500/20'}`}>
+                            <p className="text-[10px] font-black uppercase tracking-widest text-white/70 mb-1">
+                                {surplusCredit >= 0 ? 'Surplus / Crédit Futur' : 'Déficit'}
+                            </p>
+                            <p className={`text-3xl font-black ${surplusCredit >= 0 ? 'text-emerald-400' : 'text-red-400'}`}>
+                                ${Math.abs(surplusCredit).toLocaleString()}
+                            </p>
+                            <p className="text-[10px] text-white/50 mt-1">
+                                {surplusCredit >= 0
+                                    ? 'Disponible pour renouvellement ou upgrade'
+                                    : 'Montant à recouvrer'}
+                            </p>
+                        </div>
+                        <div className="space-y-2 text-sm">
+                            <div className="flex justify-between">
                                 <span className="text-white/70">Garanties en attente</span>
                                 <span className="font-bold text-yellow-400">${warrantyPending.toLocaleString()}</span>
                             </div>
-                            <div className="flex justify-between text-sm">
+                            <div className="flex justify-between">
                                 <span className="text-white/70">Renouvellements {"<"}30j</span>
                                 <span className="font-bold text-orange-400">{upcomingRenewals}</span>
                             </div>
-                        </div>
-                        <hr className="border-white/10" />
-                        <div>
-                            <p className="text-[10px] font-black uppercase tracking-widest text-white/50 mb-1">Revenu Annuel Estimé</p>
-                            <p className="text-4xl font-black">${(totalACV + warrantyCollected + totalVariableQuarterly * 4).toLocaleString()}</p>
-                            <p className="text-[10px] text-white/40">Fixe + Variable (4 trimestres)</p>
                         </div>
                     </div>
                 </div>
@@ -723,8 +885,16 @@ export default function WatchtowerPage() {
                                                     <button
                                                         onClick={() => infiltrateClient(client.id)}
                                                         className="inline-flex items-center gap-1.5 px-3 py-2 bg-slate-800 text-white rounded-xl text-[9px] font-black uppercase tracking-widest hover:bg-slate-700 transition"
+                                                        title="Voir l'entreprise"
                                                     >
                                                         <Eye size={12} />
+                                                    </button>
+                                                    <button
+                                                        onClick={() => setDeleteConfirmClient(client)}
+                                                        className="inline-flex items-center gap-1.5 px-3 py-2 bg-red-100 text-red-600 rounded-xl text-[9px] font-black uppercase tracking-widest hover:bg-red-200 transition"
+                                                        title="Supprimer l'entreprise"
+                                                    >
+                                                        <Trash2 size={12} />
                                                     </button>
                                                 </div>
                                             </td>
@@ -1259,6 +1429,68 @@ export default function WatchtowerPage() {
                                     Cet utilisateur pourra gérer les agents et planifier les formations, mais pas accéder à la Watchtower
                                 </p>
                             </div>
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {/* DELETE CONFIRMATION MODAL */}
+            {deleteConfirmClient && (
+                <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+                    <div className="bg-white rounded-[32px] w-full max-w-md p-8 shadow-2xl animate-in zoom-in-95 fade-in duration-300">
+                        <div className="text-center mb-6">
+                            <div className="w-20 h-20 bg-red-100 rounded-2xl flex items-center justify-center mx-auto mb-4">
+                                <Trash2 className="text-red-500" size={40} />
+                            </div>
+                            <h2 className="text-2xl font-black text-slate-800 mb-2">Supprimer l'entreprise ?</h2>
+                            <p className="text-slate-500 text-sm">
+                                Vous êtes sur le point de supprimer <span className="font-black text-red-600">{deleteConfirmClient.name}</span> et toutes ses données.
+                            </p>
+                        </div>
+
+                        <div className="bg-red-50 border border-red-200 rounded-2xl p-4 mb-6">
+                            <div className="flex items-start gap-3">
+                                <AlertTriangle className="text-red-500 flex-shrink-0 mt-0.5" size={20} />
+                                <div>
+                                    <p className="text-sm font-bold text-red-800 mb-1">Action irréversible !</p>
+                                    <p className="text-xs text-red-600">
+                                        Cette action supprimera définitivement :
+                                    </p>
+                                    <ul className="text-xs text-red-600 mt-2 space-y-1 list-disc list-inside">
+                                        <li>Tous les agents et utilisateurs</li>
+                                        <li>Toutes les sessions de formation</li>
+                                        <li>Tous les incidents et équipements VME</li>
+                                        <li>Toutes les données de l'entreprise</li>
+                                    </ul>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div className="flex gap-3">
+                            <button
+                                onClick={() => setDeleteConfirmClient(null)}
+                                className="flex-1 py-4 bg-slate-100 text-slate-600 rounded-2xl font-black text-sm hover:bg-slate-200 transition"
+                                disabled={deleting}
+                            >
+                                Annuler
+                            </button>
+                            <button
+                                onClick={() => deleteCompany(deleteConfirmClient.id)}
+                                disabled={deleting}
+                                className="flex-1 py-4 bg-red-600 text-white rounded-2xl font-black text-sm hover:bg-red-700 transition flex items-center justify-center gap-2 disabled:opacity-50"
+                            >
+                                {deleting ? (
+                                    <>
+                                        <Loader2 size={18} className="animate-spin" />
+                                        Suppression...
+                                    </>
+                                ) : (
+                                    <>
+                                        <Trash2 size={18} />
+                                        Supprimer
+                                    </>
+                                )}
+                            </button>
                         </div>
                     </div>
                 </div>

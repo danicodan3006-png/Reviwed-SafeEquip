@@ -97,7 +97,7 @@ export function TenantProvider({ children }: { children: React.ReactNode }) {
 
         try {
             const userData = JSON.parse(session);
-            const isAdmin = userData.email === SUPER_ADMIN_EMAIL;
+            const isAdmin = userData.email === SUPER_ADMIN_EMAIL || userData.isSuperAdmin === true;
             setIsSuperAdmin(isAdmin);
 
             // Get active company ID

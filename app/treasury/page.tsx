@@ -8,6 +8,7 @@ import {
     Building2, AlertTriangle, Clock, FileText, Plus, Filter, Eye, Target, Rocket
 } from 'lucide-react';
 import { useTenant } from '@/lib/TenantProvider';
+import { getProspects } from '@/lib/actions/onboarding';
 
 // ═══════════════════════════════════════════════════════════════
 // TYPES & CONSTANTS
@@ -89,6 +90,17 @@ export default function TreasuryPage() {
     const [showAddTransaction, setShowAddTransaction] = useState(false);
     const [showAddService, setShowAddService] = useState(false);
 
+    // Real stats from prospects (for Vision tab sync)
+    const [prospectsStats, setProspectsStats] = useState({
+        companies: 0,
+        admins: 0,
+        managers: 0,
+        instructors: 0,
+        dataclerks: 0,
+        agents: 0,
+        totalRevenue: 0, // Total encaissé réel
+    });
+
     // New transaction form
     const [newTx, setNewTx] = useState({
         type: 'income' as 'income' | 'expense',
@@ -98,6 +110,58 @@ export default function TreasuryPage() {
         currency: 'USD',
         reference: '',
     });
+
+    // Load real data from prospects
+    useEffect(() => {
+        const loadProspectsData = async () => {
+            try {
+                const result = await getProspects();
+                if (result.success && result.prospects) {
+                    // Convert prospects to transactions
+                    const prospectTransactions: Transaction[] = result.prospects
+                        .filter((p: any) => p.status === 'ACTIVE' || p.status === 'PAYMENT_CONFIRMED')
+                        .map((p: any) => ({
+                            id: `prospect-${p.id}`,
+                            date: p.paymentConfirmedAt ? new Date(p.paymentConfirmedAt).toISOString().split('T')[0] : new Date().toISOString().split('T')[0],
+                            type: 'income' as 'income',
+                            category: 'Licence',
+                            description: `Contrat ${p.companyName} - ${p.admins} Admin, ${p.managers} Mgr, ${p.instructors} HSE, ${p.agents} agents`,
+                            amount: p.totalFirstYear || 0,
+                            currency: 'USD',
+                            reference: p.reference,
+                        }));
+
+                    // Also add pending prospects as "pending income"
+                    const pendingProspects = result.prospects
+                        .filter((p: any) => ['PENDING_APPROVAL', 'QUOTATION_APPROVED', 'INVOICE_SENT', 'PAYMENT_SUBMITTED'].includes(p.status));
+
+                    // Calculate real license counts from all ACTIVE prospects
+                    const activeProspects = result.prospects.filter((p: any) =>
+                        p.status === 'ACTIVE' || p.status === 'PAYMENT_CONFIRMED'
+                    );
+
+                    const stats = {
+                        companies: activeProspects.length,
+                        admins: activeProspects.reduce((sum: number, p: any) => sum + (p.admins || 0), 0),
+                        managers: activeProspects.reduce((sum: number, p: any) => sum + (p.managers || 0), 0),
+                        instructors: activeProspects.reduce((sum: number, p: any) => sum + (p.instructors || 0), 0),
+                        dataclerks: activeProspects.reduce((sum: number, p: any) => sum + (p.dataclercs || 0), 0),
+                        agents: activeProspects.reduce((sum: number, p: any) => sum + (p.agents || 0), 0),
+                        totalRevenue: activeProspects.reduce((sum: number, p: any) => sum + (p.totalFirstYear || 0), 0),
+                    };
+                    setProspectsStats(stats);
+
+                    if (prospectTransactions.length > 0) {
+                        setTransactions(prospectTransactions);
+                        console.log('💰 Treasury - Transactions chargées depuis Prospects:', prospectTransactions.length);
+                    }
+                }
+            } catch (error) {
+                console.error('Error loading prospects for treasury:', error);
+            }
+        };
+        loadProspectsData();
+    }, []);
 
     // New service form
     const [newService, setNewService] = useState({
@@ -693,11 +757,11 @@ export default function TreasuryPage() {
                     {/* License Targets */}
                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                         {[
-                            { label: 'SuperAdmin Company', target: 600, current: 2, price: 15000, color: 'purple', icon: Building2 },
-                            { label: 'Managers', target: 1200, current: 5, price: 8000, color: 'blue', icon: Users },
-                            { label: 'Trainers / HSE Officers', target: 4800, current: 12, price: 500, color: 'amber', icon: Shield },
-                            { label: 'Data Clerks', target: 1000, current: 3, price: 300, color: 'cyan', icon: FileText },
-                            { label: 'Agents', target: 200000, current: 150, price: 50, color: 'emerald', icon: Users },
+                            { label: 'SuperAdmin Company', target: 600, current: prospectsStats.companies, price: 15000, color: 'purple', icon: Building2 },
+                            { label: 'Managers', target: 1200, current: prospectsStats.admins + prospectsStats.managers, price: 8000, color: 'blue', icon: Users },
+                            { label: 'Trainers / HSE Officers', target: 4800, current: prospectsStats.instructors, price: 500, color: 'amber', icon: Shield },
+                            { label: 'Data Clerks', target: 1000, current: prospectsStats.dataclerks, price: 300, color: 'cyan', icon: FileText },
+                            { label: 'Agents', target: 200000, current: prospectsStats.agents, price: 50, color: 'emerald', icon: Users },
                         ].map((item, idx) => {
                             const progress = (item.current / item.target) * 100;
                             const currentRevenue = item.current * item.price;
@@ -758,21 +822,22 @@ export default function TreasuryPage() {
 
                         {(() => {
                             const targets = [
-                                { label: 'SuperAdmin', target: 600, current: 2, price: 15000 },
-                                { label: 'Managers', target: 1200, current: 5, price: 8000 },
-                                { label: 'Trainers/HSE', target: 4800, current: 12, price: 500 },
-                                { label: 'Data Clerks', target: 1000, current: 3, price: 300 },
-                                { label: 'Agents', target: 200000, current: 150, price: 50 },
+                                { label: 'SuperAdmin', target: 600, current: prospectsStats.companies, price: 15000 },
+                                { label: 'Managers', target: 1200, current: prospectsStats.admins + prospectsStats.managers, price: 8000 },
+                                { label: 'Trainers/HSE', target: 4800, current: prospectsStats.instructors, price: 500 },
+                                { label: 'Data Clerks', target: 1000, current: prospectsStats.dataclerks, price: 300 },
+                                { label: 'Agents', target: 200000, current: prospectsStats.agents, price: 50 },
                             ];
-                            const totalCurrent = targets.reduce((acc, t) => acc + t.current * t.price, 0);
+                            // Revenu RÉEL encaissé (somme des totalFirstYear)
+                            const totalCurrent = prospectsStats.totalRevenue;
                             const totalTarget = targets.reduce((acc, t) => acc + t.target * t.price, 0);
-                            const progressPercent = (totalCurrent / totalTarget) * 100;
+                            const progressPercent = totalTarget > 0 ? (totalCurrent / totalTarget) * 100 : 0;
 
                             return (
                                 <div className="space-y-6">
                                     <div className="grid grid-cols-3 gap-4">
                                         <div className="bg-emerald-500/10 rounded-xl p-4 border border-emerald-500/30 text-center">
-                                            <p className="text-[10px] font-bold text-slate-400 uppercase mb-2">Revenus Actuels</p>
+                                            <p className="text-[10px] font-bold text-slate-400 uppercase mb-2">Revenus Encaissés</p>
                                             <p className="text-3xl font-black text-emerald-400">${totalCurrent.toLocaleString()}</p>
                                         </div>
                                         <div className="bg-purple-500/10 rounded-xl p-4 border border-purple-500/30 text-center">

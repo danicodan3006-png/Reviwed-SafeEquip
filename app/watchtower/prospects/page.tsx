@@ -68,24 +68,49 @@ type Prospect = {
 export default function WatchtowerProspectsPage() {
     const [prospects, setProspects] = useState<Prospect[]>([]);
     const [loading, setLoading] = useState(true);
+    const [refreshing, setRefreshing] = useState(false);
+    const [lastRefresh, setLastRefresh] = useState<Date>(new Date());
     const [selectedProspect, setSelectedProspect] = useState<Prospect | null>(null);
     const [statusFilter, setStatusFilter] = useState<string>('ALL');
     const [searchQuery, setSearchQuery] = useState('');
     const [actionLoading, setActionLoading] = useState(false);
 
     // Load prospects
-    const loadProspects = async () => {
-        setLoading(true);
+    const loadProspects = async (isManualRefresh = false) => {
+        if (isManualRefresh) {
+            setRefreshing(true);
+        } else if (prospects.length > 0) {
+            // Silent refresh for auto-refresh
+        } else {
+            setLoading(true);
+        }
+
         const result = await getProspects(statusFilter !== 'ALL' ? { status: statusFilter } : undefined);
         if (result.success) {
             setProspects(result.prospects as Prospect[]);
+            setLastRefresh(new Date());
         }
         setLoading(false);
+        setRefreshing(false);
     };
 
+    // Initial load
     useEffect(() => {
         loadProspects();
     }, [statusFilter]);
+
+    // Auto-refresh every 30 seconds
+    useEffect(() => {
+        const interval = setInterval(() => {
+            loadProspects();
+        }, 30000); // 30 seconds
+        return () => clearInterval(interval);
+    }, [statusFilter]);
+
+    // Manual refresh handler
+    const handleRefresh = () => {
+        loadProspects(true);
+    };
 
     // Filter prospects by search
     const filteredProspects = prospects.filter(p =>
@@ -165,12 +190,22 @@ export default function WatchtowerProspectsPage() {
                             <p className="text-sm text-slate-400">Gestion des Prospects</p>
                         </div>
                     </div>
-                    <button
-                        onClick={loadProspects}
-                        className="flex items-center gap-2 px-4 py-2 bg-slate-700 rounded-lg hover:bg-slate-600 transition"
-                    >
-                        <RefreshCw size={16} /> Actualiser
-                    </button>
+                    <div className="flex items-center gap-4">
+                        {/* Auto-refresh indicator */}
+                        <div className="flex items-center gap-2 text-xs text-slate-500">
+                            <span className="w-1.5 h-1.5 bg-green-500 rounded-full animate-pulse"></span>
+                            <span>Auto-refresh 30s • {lastRefresh.toLocaleTimeString()}</span>
+                        </div>
+                        <button
+                            onClick={handleRefresh}
+                            disabled={refreshing}
+                            className="flex items-center gap-2 px-4 py-2 bg-slate-700 rounded-lg hover:bg-slate-600 transition disabled:opacity-50"
+                            title="Rafraîchir les prospects"
+                        >
+                            <RefreshCw size={16} className={refreshing ? 'animate-spin' : ''} />
+                            {refreshing ? 'Actualisation...' : 'Actualiser'}
+                        </button>
+                    </div>
                 </div>
             </header>
 

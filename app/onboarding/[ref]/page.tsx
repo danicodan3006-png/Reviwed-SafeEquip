@@ -22,7 +22,8 @@ import {
     EyeOff,
     Download,
     Key,
-    Copy
+    Copy,
+    RefreshCw
 } from 'lucide-react';
 import { getProspectByReference } from '@/lib/actions/onboarding';
 
@@ -171,7 +172,7 @@ function PaymentOptionsSection({ prospect, onProofSubmitted }: { prospect: Prosp
     };
 
     return (
-        <div className="mt-8 bg-white rounded-2xl p-6 shadow-sm border border-slate-200">
+        <div className="mt-8 bg-white rounded-2xl p-6 shadow-sm border border-slate-200 animate-in slide-in-from-bottom-2">
             <h2 className="text-lg font-black text-slate-800 mb-2 flex items-center gap-2">
                 <CreditCard size={20} className="text-blue-600" />
                 Options de Paiement
@@ -200,11 +201,11 @@ function PaymentOptionsSection({ prospect, onProofSubmitted }: { prospect: Prosp
                 <button
                     onClick={handleStripePayment}
                     disabled={stripeLoading}
-                    className="p-5 bg-gradient-to-r from-indigo-600 to-purple-600 rounded-xl text-white hover:from-indigo-700 hover:to-purple-700 transition disabled:opacity-50 group"
+                    className="p-5 bg-gradient-to-r from-indigo-600 to-purple-600 rounded-xl text-white hover:from-indigo-700 hover:to-purple-700 transition disabled:opacity-50 group card-hover btn-glow"
                 >
                     <div className="flex items-center justify-between mb-3">
                         <div className="flex items-center gap-2">
-                            <CreditCard size={24} />
+                            <CreditCard size={24} className="icon-hover" />
                             <span className="font-black text-lg">Carte Bancaire</span>
                         </div>
                         {stripeLoading && <Loader2 size={20} className="animate-spin" />}
@@ -217,7 +218,7 @@ function PaymentOptionsSection({ prospect, onProofSubmitted }: { prospect: Prosp
                 <button
                     onClick={handlePayPalPayment}
                     disabled={paypalLoading}
-                    className="p-5 bg-gradient-to-r from-blue-500 to-blue-600 rounded-xl text-white hover:from-blue-600 hover:to-blue-700 transition disabled:opacity-50 group"
+                    className="p-5 bg-gradient-to-r from-blue-500 to-blue-600 rounded-xl text-white hover:from-blue-600 hover:to-blue-700 transition disabled:opacity-50 group card-hover btn-glow"
                 >
                     <div className="flex items-center justify-between mb-3">
                         <div className="flex items-center gap-2">
@@ -355,9 +356,9 @@ function CredentialsSection({ prospect }: { prospect: Prospect }) {
     }
 
     return (
-        <div className="mt-8 bg-gradient-to-br from-indigo-50 to-purple-50 rounded-2xl p-6 shadow-sm border border-indigo-200">
+        <div className="mt-8 bg-gradient-to-br from-indigo-50 to-purple-50 rounded-2xl p-6 shadow-sm border border-indigo-200 animate-in slide-in-from-bottom-2 glass">
             <h2 className="text-lg font-black text-indigo-800 mb-2 flex items-center gap-2">
-                <Key size={20} />
+                <Key size={20} className="animate-float" />
                 Vos Identifiants de Connexion
             </h2>
             <p className="text-sm text-indigo-600 mb-4">
@@ -430,20 +431,48 @@ export default function OnboardingWaitingPage() {
 
     const [prospect, setProspect] = useState<Prospect | null>(null);
     const [loading, setLoading] = useState(true);
+    const [refreshing, setRefreshing] = useState(false);
     const [error, setError] = useState<string | null>(null);
+    const [lastRefresh, setLastRefresh] = useState<Date>(new Date());
 
-    useEffect(() => {
-        async function loadProspect() {
+    // Function to load/refresh prospect data
+    const loadProspect = async (isManualRefresh = false) => {
+        if (isManualRefresh) {
+            setRefreshing(true);
+        }
+        try {
             const result = await getProspectByReference(reference);
             if (result.success && result.prospect) {
                 setProspect(result.prospect as Prospect);
+                setLastRefresh(new Date());
             } else {
                 setError(result.error || 'Référence non trouvée');
             }
+        } catch (err) {
+            console.error('Error loading prospect:', err);
+        } finally {
             setLoading(false);
+            setRefreshing(false);
         }
+    };
+
+    // Initial load
+    useEffect(() => {
         loadProspect();
     }, [reference]);
+
+    // Auto-refresh every 30 seconds
+    useEffect(() => {
+        const interval = setInterval(() => {
+            loadProspect();
+        }, 30000); // 30 seconds
+        return () => clearInterval(interval);
+    }, [reference]);
+
+    // Manual refresh handler
+    const handleRefresh = () => {
+        loadProspect(true);
+    };
 
     const getCurrentStepIndex = () => {
         if (!prospect) return 0;
@@ -476,10 +505,13 @@ export default function OnboardingWaitingPage() {
 
     if (loading) {
         return (
-            <div className="min-h-screen bg-slate-50 flex items-center justify-center">
-                <div className="text-center">
-                    <Loader2 className="w-12 h-12 text-blue-600 animate-spin mx-auto mb-4" />
-                    <p className="text-slate-500">Chargement de votre dossier...</p>
+            <div className="min-h-screen bg-gradient-to-br from-slate-50 to-blue-50/30 flex items-center justify-center">
+                <div className="text-center animate-in fade-in">
+                    <div className="w-20 h-20 bg-blue-100 rounded-2xl flex items-center justify-center mx-auto mb-4 animate-float">
+                        <Loader2 className="w-10 h-10 text-blue-600 animate-spin" />
+                    </div>
+                    <p className="text-slate-600 font-medium">Chargement de votre dossier...</p>
+                    <p className="text-slate-400 text-sm mt-1">Veuillez patienter</p>
                 </div>
             </div>
         );
@@ -506,20 +538,44 @@ export default function OnboardingWaitingPage() {
     return (
         <div className="min-h-screen bg-gradient-to-br from-slate-50 to-blue-50/30">
             {/* Header */}
-            <header className="bg-white border-b border-slate-100 py-4 px-8">
+            <header className="bg-white border-b border-slate-100 py-4 px-8 animate-in fade-in">
                 <div className="max-w-5xl mx-auto flex items-center justify-between">
                     <div className="flex items-center gap-3">
                         <img src="/safeequip-logo.png" alt="SafeEquip Logo" className="h-12 w-auto" />
                     </div>
-                    <div className="text-sm text-slate-500">
-                        Réf: <span className="font-bold text-slate-800">{prospect.reference}</span>
+                    <div className="flex items-center gap-4">
+                        {/* Refresh Button */}
+                        <button
+                            onClick={handleRefresh}
+                            disabled={refreshing}
+                            className="flex items-center gap-2 px-3 py-2 bg-blue-50 hover:bg-blue-100 text-blue-600 rounded-xl transition disabled:opacity-50"
+                            title="Rafraîchir les données"
+                        >
+                            <RefreshCw size={16} className={refreshing ? 'animate-spin' : ''} />
+                            <span className="text-sm font-medium hidden sm:inline">
+                                {refreshing ? 'Actualisation...' : 'Actualiser'}
+                            </span>
+                        </button>
+
+                        {/* Reference Badge */}
+                        <div className="text-sm text-slate-500">
+                            Réf: <span className="font-bold text-slate-800 bg-blue-50 px-2 py-1 rounded">{prospect.reference}</span>
+                        </div>
                     </div>
+                </div>
+
+                {/* Auto-refresh indicator */}
+                <div className="max-w-5xl mx-auto mt-2">
+                    <p className="text-[10px] text-slate-400 flex items-center gap-2">
+                        <span className="w-1.5 h-1.5 bg-green-500 rounded-full animate-pulse"></span>
+                        Mise à jour automatique toutes les 30s • Dernière: {lastRefresh.toLocaleTimeString()}
+                    </p>
                 </div>
             </header>
 
             <main className="max-w-5xl mx-auto px-8 py-12">
                 {/* Welcome Message */}
-                <div className="text-center mb-12">
+                <div className="text-center mb-12 animate-in slide-in-from-top-2">
                     <h1 className="text-3xl font-black text-slate-800 mb-2">
                         Bienvenue, {prospect.fullName}
                     </h1>
@@ -530,7 +586,7 @@ export default function OnboardingWaitingPage() {
                 </div>
 
                 {/* Stepper */}
-                <div className="bg-white rounded-2xl p-8 shadow-sm border border-slate-200 mb-8">
+                <div className="bg-white rounded-2xl p-8 shadow-sm border border-slate-200 mb-8 animate-in fade-in card-hover">
                     <div className="flex items-center justify-between relative">
                         {/* Progress Line */}
                         <div className="absolute left-0 right-0 top-6 h-1 bg-slate-200 mx-8">
@@ -646,9 +702,9 @@ export default function OnboardingWaitingPage() {
                             </p>
                             <Link
                                 href="/login"
-                                className="w-full inline-flex items-center justify-center gap-2 px-6 py-4 bg-green-600 text-white rounded-xl font-black hover:bg-green-700 transition"
+                                className="w-full inline-flex items-center justify-center gap-2 px-6 py-4 bg-green-600 text-white rounded-xl font-black hover:bg-green-700 transition btn-glow"
                             >
-                                Accéder à la Connexion <ArrowRight size={18} />
+                                Accéder à la Connexion <ArrowRight size={18} className="icon-hover" />
                             </Link>
                         </div>
                     )}

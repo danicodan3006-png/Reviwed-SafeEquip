@@ -178,62 +178,77 @@ export default function Sidebar() {
                 </div>
             )}
 
-            {/* 👑 OLYMPE - SUPER ADMIN ACCESS */}
-            <div className="mb-4 px-2">
-                <button
-                    onClick={() => setOlympeExpanded(!olympeExpanded)}
-                    className={`w-full flex items-center gap-3 p-3 rounded-xl border transition-all ${isActive('/watchtower') || isActive('/olympe') || isActive('/treasury')
-                        ? 'bg-gradient-to-r from-amber-600 to-amber-500 border-amber-400 text-white shadow-lg shadow-amber-600/30'
-                        : 'bg-gradient-to-r from-amber-900/40 to-amber-800/30 border-amber-700/50 text-amber-400 hover:border-amber-500/50 hover:shadow-lg hover:shadow-amber-900/30'
-                        }`}
-                >
-                    <div className={`w-10 h-10 rounded-lg flex items-center justify-center ${isActive('/watchtower') || isActive('/olympe') ? 'bg-amber-400/30' : 'bg-amber-500/20'
-                        }`}>
-                        <Crown className="text-amber-300" size={20} />
-                    </div>
-                    <div className="flex-1 text-left">
-                        <span className="font-bold text-sm">Olympe</span>
-                        <p className="text-[10px] opacity-70">Super Admin Portal</p>
-                    </div>
-                    <ChevronDown size={14} className={`text-amber-300 transition-transform ${olympeExpanded ? 'rotate-180' : ''}`} />
-                </button>
+            {/* 👑 OLYMPE - SUPER ADMIN ACCESS (Only visible to Super Admin) */}
+            {isSuperAdmin && (
+                <div className="mb-4 px-2">
+                    <button
+                        onClick={() => setOlympeExpanded(!olympeExpanded)}
+                        className={`w-full flex items-center gap-3 p-3 rounded-xl border transition-all ${isActive('/watchtower') || isActive('/olympe') || isActive('/treasury')
+                            ? 'bg-gradient-to-r from-amber-600 to-amber-500 border-amber-400 text-white shadow-lg shadow-amber-600/30'
+                            : 'bg-gradient-to-r from-amber-900/40 to-amber-800/30 border-amber-700/50 text-amber-400 hover:border-amber-500/50 hover:shadow-lg hover:shadow-amber-900/30'
+                            }`}
+                    >
+                        <div className={`w-10 h-10 rounded-lg flex items-center justify-center ${isActive('/watchtower') || isActive('/olympe') ? 'bg-amber-400/30' : 'bg-amber-500/20'
+                            }`}>
+                            <Crown className="text-amber-300" size={20} />
+                        </div>
+                        <div className="flex-1 text-left">
+                            <span className="font-bold text-sm">Olympe</span>
+                            <p className="text-[10px] opacity-70">Super Admin Portal</p>
+                        </div>
+                        <ChevronDown size={14} className={`text-amber-300 transition-transform ${olympeExpanded ? 'rotate-180' : ''}`} />
+                    </button>
 
-                {/* Olympe Sub-menu */}
-                {olympeExpanded && (
-                    <div className="mt-2 ml-4 space-y-1 animate-in fade-in slide-in-from-top-2 duration-200">
-                        <Link
-                            href="/watchtower"
-                            className={`flex items-center gap-2 px-3 py-2 rounded-lg text-sm transition ${isActive('/watchtower')
-                                ? 'bg-amber-500/30 text-amber-300 font-bold'
-                                : 'text-amber-400/70 hover:bg-amber-500/20 hover:text-amber-300'
-                                }`}
-                        >
-                            <Zap size={14} />
-                            Watchtower
-                        </Link>
-                        <Link
-                            href="/olympe/portail"
-                            className={`flex items-center gap-2 px-3 py-2 rounded-lg text-sm transition ${isActive('/olympe/portail')
-                                ? 'bg-amber-500/30 text-amber-300 font-bold'
-                                : 'text-amber-400/70 hover:bg-amber-500/20 hover:text-amber-300'
-                                }`}
-                        >
-                            <Crown size={14} />
-                            Portail Admin
-                        </Link>
-                        <Link
-                            href="/treasury"
-                            className={`flex items-center gap-2 px-3 py-2 rounded-lg text-sm transition ${isActive('/treasury')
-                                ? 'bg-amber-500/30 text-amber-300 font-bold'
-                                : 'text-amber-400/70 hover:bg-amber-500/20 hover:text-amber-300'
-                                }`}
-                        >
-                            <Wallet size={14} />
-                            Trésorerie
-                        </Link>
+                    {/* Olympe Sub-menu */}
+                    {olympeExpanded && (
+                        <div className="mt-2 ml-4 space-y-1 animate-in fade-in slide-in-from-top-2 duration-200">
+                            <Link
+                                href="/watchtower"
+                                className={`flex items-center gap-2 px-3 py-2 rounded-lg text-sm transition ${isActive('/watchtower')
+                                    ? 'bg-amber-500/30 text-amber-300 font-bold'
+                                    : 'text-amber-400/70 hover:bg-amber-500/20 hover:text-amber-300'
+                                    }`}
+                            >
+                                <Zap size={14} />
+                                Watchtower
+                            </Link>
+                            <Link
+                                href="/treasury"
+                                className={`flex items-center gap-2 px-3 py-2 rounded-lg text-sm transition ${isActive('/treasury')
+                                    ? 'bg-amber-500/30 text-amber-300 font-bold'
+                                    : 'text-amber-400/70 hover:bg-amber-500/20 hover:text-amber-300'
+                                    }`}
+                            >
+                                <Wallet size={14} />
+                                Trésorerie
+                            </Link>
+                        </div>
+                    )}
+                </div>
+            )}
+
+            {/* 🏢 COMPANY INFO - For Regular Users (Non Super Admin) */}
+            {!isSuperAdmin && currentTenant && (
+                <div className="mb-4 px-2">
+                    <div className="p-3 bg-gradient-to-r from-blue-900/40 to-indigo-900/30 rounded-xl border border-blue-500/30">
+                        <div className="flex items-center gap-3">
+                            <div className="w-10 h-10 bg-blue-500/30 rounded-lg flex items-center justify-center">
+                                <Briefcase className="text-blue-400" size={18} />
+                            </div>
+                            <div className="flex-1">
+                                <p className="text-sm font-bold text-white truncate">{currentTenant.name}</p>
+                                <p className="text-[10px] text-slate-400">Mon Entreprise</p>
+                            </div>
+                        </div>
+                        <div className="mt-3 pt-3 border-t border-slate-700/50">
+                            <div className="flex items-center gap-2">
+                                <Crown className="text-amber-400" size={14} />
+                                <span className="text-xs text-amber-300 font-medium">Administrateur</span>
+                            </div>
+                        </div>
                     </div>
-                )}
-            </div>
+                </div>
+            )}
 
             {/* ALERTS QUICK ACCESS */}
             <div className="mb-4 px-2">

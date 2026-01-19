@@ -85,11 +85,18 @@ export default function LoginPage() {
                     companyName: data.user.companyName,
                     prospectId: data.user.prospectId,
                     reference: data.user.reference,
+                    setupComplete: data.user.setupComplete,
+                    isSuperAdmin: data.user.isSuperAdmin || false,
                     loggedInAt: new Date().toISOString()
                 }));
 
-                // Redirect to setup wizard or dashboard
-                window.location.href = '/setup';
+                // Redirect based on setup status
+                // If setup is complete, go to dashboard; otherwise go to setup wizard
+                if (data.user.setupComplete) {
+                    window.location.href = '/dashboard';
+                } else {
+                    window.location.href = '/setup';
+                }
                 return;
             }
 
