@@ -310,10 +310,10 @@ export default function Sidebar() {
                                                 href={item.href}
                                                 className={`sidebar-item group flex items-center gap-3 px-3 py-2.5 rounded-xl transition-all duration-200 ${active
                                                     ? 'active bg-gradient-to-r from-blue-600 to-blue-500 text-white shadow-lg shadow-blue-600/30'
-                                                    : 'text-slate-400 hover:text-white'
+                                                    : 'text-slate-400 hover:text-white hover:bg-slate-800/70 hover:shadow-md hover:shadow-blue-500/10'
                                                     }`}
                                             >
-                                                <ItemIcon size={18} className={`icon-hover transition-transform duration-200 ${active ? '' : 'group-hover:scale-110'}`} />
+                                                <ItemIcon size={18} className={`icon-hover transition-all duration-200 ${active ? '' : 'group-hover:scale-110 group-hover:text-blue-400'}`} />
                                                 <span className="text-sm font-medium">{item.label}</span>
                                             </Link>
                                         );

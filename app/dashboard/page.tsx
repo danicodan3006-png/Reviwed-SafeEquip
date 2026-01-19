@@ -292,7 +292,10 @@ export default function DashboardPage() {
                             </span>
                         </p>
                     </div>
-                    <button className="px-4 py-2 bg-amber-500/20 border border-amber-500/50 rounded-xl text-xs font-black text-amber-400 hover:bg-amber-500/30 transition">
+                    <button
+                        title="Acquitter l'alerte"
+                        className="px-4 py-2 bg-amber-500/20 border border-amber-500/50 rounded-xl text-xs font-black text-amber-400 hover:bg-amber-500/30 transition"
+                    >
                         ACKNOWLEDGE
                     </button>
                 </div>
@@ -311,6 +314,7 @@ export default function DashboardPage() {
                     {/* Alerts Badge */}
                     <button
                         onClick={() => setShowAlertsPanel(!showAlertsPanel)}
+                        title="Afficher les alertes"
                         className="relative p-2 bg-slate-800/50 rounded-xl border border-slate-700 hover:border-amber-500/50 transition"
                     >
                         <Bell className="text-slate-400" size={20} />
@@ -343,6 +347,7 @@ export default function DashboardPage() {
                     <select
                         value={selectedDepartment}
                         onChange={(e) => setSelectedDepartment(e.target.value)}
+                        aria-label="Sélectionner un département"
                         className="bg-slate-800 border border-slate-700 text-slate-200 text-sm font-bold rounded-xl px-3 py-2 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 outline-none transition"
                     >
                         {DEPARTMENTS.map(d => <option key={d} value={d}>{d}</option>)}
@@ -354,6 +359,7 @@ export default function DashboardPage() {
                     <select
                         value={selectedZone}
                         onChange={(e) => setSelectedZone(e.target.value)}
+                        aria-label="Sélectionner une zone"
                         className="bg-slate-800 border border-slate-700 text-slate-200 text-sm font-bold rounded-xl px-3 py-2 focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 outline-none transition"
                     >
                         {ZONES.map(z => <option key={z} value={z}>{z}</option>)}
