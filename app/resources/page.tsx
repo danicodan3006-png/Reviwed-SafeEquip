@@ -6,7 +6,7 @@ import {
     Plus, Search, Edit, Trash2, CheckCircle, X, Shield, Sun, Moon,
     Briefcase, Clock, DollarSign, TrendingUp, AlertCircle, ChevronDown,
     ChevronRight, Grip, Activity, Link2, RefreshCw, Zap, PieChart, Save, Loader2,
-    UserCheck, Award, Target, Archive, GitBranch
+    UserCheck, Award, Target, Archive, GitBranch, Mail
 } from 'lucide-react';
 import { getCompanies, getAgents, getTrainers, getTrainingModules, getHRStats, createAgent, deleteAgent, updateAgent, createCompany, updateCompany, deleteCompany } from '@/lib/actions/hr';
 import {
@@ -138,13 +138,14 @@ function HierarchyTree({ companies, departments, people, theme, muted, onEditCom
                                             <span className="flex items-center gap-1">
                                                 <Users size={10} /> {stats.employeeCount} employés
                                             </span>
-                                            <span className="flex items-center gap-1">
-                                                <Building2 size={10} /> {companyDepts.length} dép.
-                                            </span>
-                                            {/* HR Capacity for contractors */}
-                                            {isContractor && (
-                                                <span className="flex items-center gap-1 text-purple-400 font-bold">
-                                                    <UserCheck size={10} /> {company.hrCapacity || 0} capacité RH
+                                            {/* Department count: INTERNAL shows all depts, CONTRACTOR shows parent dept */}
+                                            {!isContractor ? (
+                                                <span className="flex items-center gap-1">
+                                                    <Building2 size={10} /> {departments.length} dép.
+                                                </span>
+                                            ) : company.parentDepartment && (
+                                                <span className="flex items-center gap-1 text-orange-400">
+                                                    <Building2 size={10} /> 1 dép. rattaché
                                                 </span>
                                             )}
                                         </div>
@@ -204,6 +205,25 @@ function HierarchyTree({ companies, departments, people, theme, muted, onEditCom
                         {isExpanded && companyDepts.length === 0 && (
                             <div className={`ml-6 mt-2 pl-4 border-l-2 border-dashed border-slate-600/30 py-4 text-center ${muted}`}>
                                 <p className="text-[10px]">Aucun département</p>
+                            </div>
+                        )}
+
+                        {/* Sub-Departments for Contractors */}
+                        {isExpanded && isContractor && company.subDepartments && Array.isArray(company.subDepartments) && company.subDepartments.length > 0 && (
+                            <div className="ml-6 mt-2 pl-4 border-l-2 border-dashed border-orange-500/30">
+                                <div className="flex items-center gap-2 mb-2">
+                                    <span className={`text-[9px] font-black uppercase ${muted}`}>Sous-Départements</span>
+                                </div>
+                                <div className="grid grid-cols-3 gap-2">
+                                    {(company.subDepartments as any[]).map((sd: any, idx: number) => (
+                                        <div key={idx} className={`rounded-xl p-2 ${theme === 'dark' ? 'bg-orange-500/10 border border-orange-500/20' : 'bg-orange-50 border border-orange-200'}`}>
+                                            <p className="font-bold text-[10px] text-orange-400">{sd.name}</p>
+                                            {sd.responsable && (
+                                                <p className={`text-[9px] ${muted}`}>👤 {sd.responsable}</p>
+                                            )}
+                                        </div>
+                                    ))}
+                                </div>
                             </div>
                         )}
                     </div>
@@ -363,6 +383,11 @@ export default function MasterDataPage() {
     const [importFile, setImportFile] = useState<File | null>(null);
     const [isImporting, setIsImporting] = useState(false);
 
+    // Personnel tab filter states
+    const [statusFilter, setStatusFilter] = useState<string>('ALL');
+    const [companyFilter, setCompanyFilter] = useState<string>('ALL');
+    const [deptFilter, setDeptFilter] = useState<string>('ALL');
+
     // Tenant context for multi-tenant filtering
     const { currentTenant } = useTenant();
 
@@ -389,7 +414,12 @@ export default function MasterDataPage() {
                 setCompanies(companiesData.map((c: any) => ({ ...c, budget: 50000, type: c.type })));
                 setPeople(agentsData.map((a: any) => ({
                     ...a,
-                    deptId: a.team?.id || 'd1',
+                    // Keep agent's department string for display
+                    departmentName: a.department || '',
+                    // Team object for team column
+                    team: a.team,
+                    teamName: a.team?.name || '',
+                    deptId: a.team?.section?.departmentId || 'd1',
                     roleId: a.jobRole?.id || 'r1',
                     status: a.status,
                     manager: a.manager,
@@ -763,89 +793,190 @@ export default function MasterDataPage() {
                 )}
 
                 {/* ═══ TAB: PERSONNEL ═══ */}
-                {activeTab === 'PERSONNEL' && (
-                    <div className={`rounded-3xl border p-4 ${card}`}>
-                        <div className="flex items-center justify-between mb-4">
-                            <div className="flex items-center gap-3">
-                                <h2 className="font-black text-sm flex items-center gap-2">
-                                    <Users size={16} className="text-purple-400" />
-                                    {t.employees}
-                                </h2>
-                                <div className={`flex items-center gap-2 px-3 py-1.5 rounded-3xl border ${input}`}>
-                                    <Search size={14} className={muted} />
-                                    <input type="text" value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} placeholder={t.search} className={`bg-transparent text-xs font-bold outline-none w-48`} />
+                {activeTab === 'PERSONNEL' && (() => {
+                    // Personnel stats
+                    const activeCount = people.filter(p => p.status === 'ACTIVE').length;
+                    const onLeaveCount = people.filter(p => p.status === 'ON_LEAVE').length;
+                    const inactiveCount = people.filter(p => p.status === 'INACTIVE' || p.status === 'TERMINATED').length;
+
+                    // Filtered people
+                    const filteredPeople = people.filter(p => {
+                        const matchesSearch = `${p.firstName} ${p.lastName}`.toLowerCase().includes(searchTerm.toLowerCase()) || p.matricule?.toLowerCase().includes(searchTerm.toLowerCase());
+                        const matchesStatus = statusFilter === 'ALL' || p.status === statusFilter || (statusFilter === 'INACTIVE' && (p.status === 'INACTIVE' || p.status === 'TERMINATED'));
+                        const matchesCompany = companyFilter === 'ALL' || p.companyId === companyFilter;
+                        const matchesDept = deptFilter === 'ALL' || p.deptId === deptFilter;
+                        return matchesSearch && matchesStatus && matchesCompany && matchesDept;
+                    });
+
+                    return (
+                        <div className={`rounded-3xl border p-4 ${card}`}>
+                            {/* KPI Stats Bar */}
+                            <div className="grid grid-cols-4 gap-3 mb-4">
+                                <div className={`p-3 rounded-2xl ${theme === 'dark' ? 'bg-purple-500/10 border border-purple-500/30' : 'bg-purple-50 border border-purple-200'}`}>
+                                    <p className={`text-[9px] font-black uppercase ${muted}`}>Total Effectif</p>
+                                    <p className="text-2xl font-black text-purple-400">{people.length}</p>
+                                </div>
+                                <div className={`p-3 rounded-2xl ${theme === 'dark' ? 'bg-green-500/10 border border-green-500/30' : 'bg-green-50 border border-green-200'}`}>
+                                    <p className={`text-[9px] font-black uppercase ${muted}`}>Actifs</p>
+                                    <p className="text-2xl font-black text-green-400">{activeCount}</p>
+                                </div>
+                                <div className={`p-3 rounded-2xl ${theme === 'dark' ? 'bg-blue-500/10 border border-blue-500/30' : 'bg-blue-50 border border-blue-200'}`}>
+                                    <p className={`text-[9px] font-black uppercase ${muted}`}>En Congé</p>
+                                    <p className="text-2xl font-black text-blue-400">{onLeaveCount}</p>
+                                </div>
+                                <div className={`p-3 rounded-2xl ${theme === 'dark' ? 'bg-red-500/10 border border-red-500/30' : 'bg-red-50 border border-red-200'}`}>
+                                    <p className={`text-[9px] font-black uppercase ${muted}`}>Inactifs</p>
+                                    <p className="text-2xl font-black text-red-400">{inactiveCount}</p>
                                 </div>
                             </div>
-                            <button onClick={() => openModal('PERSON')} className="px-3 py-1.5 bg-indigo-600 text-white rounded-3xl text-[9px] font-black flex items-center gap-1">
-                                <Plus size={12} /> {t.addNew}
-                            </button>
-                        </div>
 
-                        <div className="overflow-x-auto">
-                            <table className="w-full text-xs">
-                                <thead className={theme === 'dark' ? 'bg-slate-800' : 'bg-slate-100'}>
-                                    <tr>
-                                        <th className="px-3 py-2 text-left text-[9px] font-black uppercase">Agent</th>
-                                        <th className="px-3 py-2 text-left text-[9px] font-black uppercase">Matricule</th>
-                                        <th className="px-3 py-2 text-left text-[9px] font-black uppercase">Job Role</th>
-                                        <th className="px-3 py-2 text-left text-[9px] font-black uppercase">Manager</th>
-                                        <th className="px-3 py-2 text-left text-[9px] font-black uppercase">Company</th>
-                                        <th className="px-3 py-2 text-center text-[9px] font-black uppercase">Statut</th>
-                                        <th className="px-3 py-2 text-right text-[9px] font-black uppercase">Actions</th>
-                                    </tr>
-                                </thead>
-                                <tbody className={`divide-y ${theme === 'dark' ? 'divide-slate-800' : 'divide-slate-100'}`}>
-                                    {people.filter(p => `${p.firstName} ${p.lastName}`.toLowerCase().includes(searchTerm.toLowerCase()) || p.matricule.toLowerCase().includes(searchTerm.toLowerCase())).map(person => {
-                                        const company = companies.find(c => c.id === person.companyId);
-                                        const dept = departments.find(d => d.id === person.deptId);
-                                        const isContractor = company?.type === 'CONTRACTOR';
-                                        return (
-                                            <tr key={person.id} className="group hover:bg-slate-800/30 transition">
-                                                <td className="px-3 py-2.5 font-bold">{person.firstName} {person.lastName}</td>
-                                                <td className="px-3 py-2.5 font-mono text-[10px]">{person.matricule}</td>
-                                                <td className="px-3 py-2.5">
-                                                    {person.jobRole ? (
-                                                        <span className={`px-1.5 py-0.5 rounded-lg text-[9px] font-black bg-amber-500/20 text-amber-400`}>
-                                                            {person.jobRole.name}
+                            {/* Header with Search & Filters */}
+                            <div className="flex items-center justify-between mb-4 flex-wrap gap-3">
+                                <div className="flex items-center gap-3 flex-wrap">
+                                    <h2 className="font-black text-sm flex items-center gap-2">
+                                        <Users size={16} className="text-purple-400" />
+                                        {t.employees}
+                                    </h2>
+                                    <div className={`flex items-center gap-2 px-3 py-1.5 rounded-3xl border ${input}`}>
+                                        <Search size={14} className={muted} />
+                                        <input type="text" value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} placeholder={t.search} className={`bg-transparent text-xs font-bold outline-none w-40`} />
+                                    </div>
+                                    {/* Status Filter Chips */}
+                                    <div className="flex gap-1">
+                                        {[{ key: 'ALL', label: 'Tous', color: 'slate' }, { key: 'ACTIVE', label: 'Actifs', color: 'green' }, { key: 'ON_LEAVE', label: 'Congé', color: 'blue' }, { key: 'INACTIVE', label: 'Inactifs', color: 'red' }].map(s => (
+                                            <button key={s.key} onClick={() => setStatusFilter(s.key)} className={`px-2 py-1 rounded-xl text-[9px] font-black transition ${statusFilter === s.key ? `bg-${s.color}-500 text-white` : `bg-${s.color}-500/10 text-${s.color}-400`}`}>
+                                                {s.label}
+                                            </button>
+                                        ))}
+                                    </div>
+                                </div>
+                                <div className="flex items-center gap-2">
+                                    {/* Import Button */}
+                                    <button onClick={() => setIsImportModalOpen(true)} className={`px-3 py-1.5 rounded-3xl text-[9px] font-black flex items-center gap-1 border ${theme === 'dark' ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-400' : 'border-emerald-300 bg-emerald-50 text-emerald-600'}`}>
+                                        <Database size={12} /> Importer
+                                    </button>
+                                    <button onClick={() => openModal('PERSON')} className="px-3 py-1.5 bg-indigo-600 text-white rounded-3xl text-[9px] font-black flex items-center gap-1">
+                                        <Plus size={12} /> {t.addNew}
+                                    </button>
+                                </div>
+                            </div>
+
+                            {/* Additional Filters */}
+                            <div className="flex gap-2 mb-4">
+                                <select title="Filtrer par entreprise" className={`px-3 py-1.5 rounded-xl text-[10px] font-bold ${input}`} value={companyFilter} onChange={e => setCompanyFilter(e.target.value)}>
+                                    <option value="ALL">Toutes Entreprises</option>
+                                    {companies.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+                                </select>
+                                <select title="Filtrer par département" className={`px-3 py-1.5 rounded-xl text-[10px] font-bold ${input}`} value={deptFilter} onChange={e => setDeptFilter(e.target.value)}>
+                                    <option value="ALL">Tous Départements</option>
+                                    {departments.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}
+                                </select>
+                                <span className={`text-[10px] ${muted} flex items-center`}>{filteredPeople.length} résultat(s)</span>
+                            </div>
+
+                            <div className="overflow-x-auto">
+                                <table className="w-full text-xs">
+                                    <thead className={theme === 'dark' ? 'bg-slate-800' : 'bg-slate-100'}>
+                                        <tr>
+                                            <th className="px-3 py-2 text-left text-[9px] font-black uppercase">Agent</th>
+                                            <th className="px-3 py-2 text-left text-[9px] font-black uppercase">Matricule</th>
+                                            <th className="px-3 py-2 text-left text-[9px] font-black uppercase">Job Role</th>
+                                            <th className="px-3 py-2 text-left text-[9px] font-black uppercase">Département</th>
+                                            <th className="px-3 py-2 text-left text-[9px] font-black uppercase">Équipe</th>
+                                            <th className="px-3 py-2 text-left text-[9px] font-black uppercase">Manager</th>
+                                            <th className="px-3 py-2 text-left text-[9px] font-black uppercase">Contact</th>
+                                            <th className="px-3 py-2 text-center text-[9px] font-black uppercase">Statut</th>
+                                            <th className="px-3 py-2 text-right text-[9px] font-black uppercase">Actions</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody className={`divide-y ${theme === 'dark' ? 'divide-slate-800' : 'divide-slate-100'}`}>
+                                        {filteredPeople.map(person => {
+                                            const company = companies.find(c => c.id === person.companyId);
+                                            const dept = departments.find(d => d.id === person.deptId);
+                                            const isContractor = company?.type === 'CONTRACTOR';
+                                            const initials = `${person.firstName?.[0] || ''}${person.lastName?.[0] || ''}`.toUpperCase();
+                                            const avatarColors = ['bg-purple-500', 'bg-blue-500', 'bg-green-500', 'bg-orange-500', 'bg-pink-500', 'bg-cyan-500'];
+                                            const avatarColor = avatarColors[person.id?.charCodeAt(0) % avatarColors.length] || 'bg-slate-500';
+                                            return (
+                                                <tr key={person.id} className="group hover:bg-slate-800/30 transition">
+                                                    <td className="px-3 py-2.5">
+                                                        <div className="flex items-center gap-2">
+                                                            <div className={`w-8 h-8 rounded-full ${avatarColor} flex items-center justify-center text-white text-[10px] font-black`}>
+                                                                {initials}
+                                                            </div>
+                                                            <div>
+                                                                <p className="font-bold">{person.firstName} {person.lastName}</p>
+                                                                <span className={`text-[9px] px-1 py-0.5 rounded ${isContractor ? 'bg-orange-500/20 text-orange-400' : 'bg-blue-500/20 text-blue-400'}`}>
+                                                                    {company?.name}
+                                                                </span>
+                                                            </div>
+                                                        </div>
+                                                    </td>
+                                                    <td className="px-3 py-2.5 font-mono text-[10px]">{person.matricule}</td>
+                                                    <td className="px-3 py-2.5">
+                                                        {person.jobRole ? (
+                                                            <span className={`px-1.5 py-0.5 rounded-lg text-[9px] font-black bg-amber-500/20 text-amber-400`}>
+                                                                {person.jobRole.name}
+                                                            </span>
+                                                        ) : (
+                                                            <span className={`text-[10px] ${muted}`}>-</span>
+                                                        )}
+                                                    </td>
+                                                    <td className="px-3 py-2.5">
+                                                        {person.departmentName ? (
+                                                            <span className={`px-1.5 py-0.5 rounded-lg text-[9px] font-black bg-cyan-500/20 text-cyan-400`}>
+                                                                {person.departmentName}
+                                                            </span>
+                                                        ) : (
+                                                            <span className={`text-[10px] ${muted}`}>-</span>
+                                                        )}
+                                                    </td>
+                                                    <td className="px-3 py-2.5">
+                                                        {person.teamName ? (
+                                                            <span className={`px-1.5 py-0.5 rounded-lg text-[9px] font-black bg-purple-500/20 text-purple-400`}>
+                                                                {person.teamName}
+                                                            </span>
+                                                        ) : (
+                                                            <span className={`text-[10px] ${muted}`}>-</span>
+                                                        )}
+                                                    </td>
+                                                    <td className="px-3 py-2.5">
+                                                        {person.manager ? (
+                                                            <span className={`text-[10px] flex items-center gap-1`}>
+                                                                <Users size={10} className="text-purple-400" />
+                                                                {person.manager.firstName} {person.manager.lastName?.[0]}.
+                                                            </span>
+                                                        ) : (
+                                                            <span className={`text-[10px] ${muted}`}>-</span>
+                                                        )}
+                                                    </td>
+                                                    <td className="px-3 py-2.5">
+                                                        <div className="text-[10px]">
+                                                            {person.email && <p className="truncate max-w-[120px]">{person.email}</p>}
+                                                            {person.phone && <p className={muted}>{person.phone}</p>}
+                                                            {!person.email && !person.phone && <span className={muted}>-</span>}
+                                                        </div>
+                                                    </td>
+                                                    <td className="px-3 py-2.5 text-center">
+                                                        <span className={`px-2 py-1 rounded-lg text-[9px] font-black ${person.status === 'ACTIVE' ? 'bg-green-500/20 text-green-400' : person.status === 'ON_LEAVE' ? 'bg-blue-500/20 text-blue-400' : 'bg-red-500/20 text-red-400'}`}>
+                                                            {person.status}
                                                         </span>
-                                                    ) : (
-                                                        <span className={`text-[10px] ${muted}`}>-</span>
-                                                    )}
-                                                </td>
-                                                <td className="px-3 py-2.5">
-                                                    {person.manager ? (
-                                                        <span className={`text-[10px] flex items-center gap-1`}>
-                                                            <Users size={10} className="text-purple-400" />
-                                                            {person.manager.firstName} {person.manager.lastName?.[0]}.
-                                                        </span>
-                                                    ) : (
-                                                        <span className={`text-[10px] ${muted}`}>-</span>
-                                                    )}
-                                                </td>
-                                                <td className="px-3 py-2.5">
-                                                    <span className={`px-1.5 py-0.5 rounded-lg text-[9px] font-black ${isContractor ? 'bg-orange-500/20 text-orange-400' : 'bg-blue-500/20 text-blue-400'}`}>
-                                                        {company?.name}
-                                                    </span>
-                                                </td>
-                                                <td className="px-3 py-2.5 text-center">
-                                                    <span className={`px-2 py-1 rounded-lg text-[9px] font-black ${person.status === 'ACTIVE' ? 'bg-green-500/20 text-green-400' : 'bg-red-500/20 text-red-400'}`}>
-                                                        {person.status}
-                                                    </span>
-                                                </td>
-                                                <td className="px-3 py-2.5 text-right">
-                                                    <div className="flex justify-end gap-1 opacity-0 group-hover:opacity-100 transition">
-                                                        <button title="Edit agent" onClick={() => openModal('PERSON', person)} className={`p-1.5 rounded-lg ${input}`}><Edit size={12} /></button>
-                                                        <button title="Delete agent" onClick={() => handleDelete(person.id, 'PERSON')} className="p-1.5 rounded-lg bg-red-500/10 text-red-500"><Trash2 size={12} /></button>
-                                                    </div>
-                                                </td>
-                                            </tr>
-                                        );
-                                    })}
-                                </tbody>
-                            </table>
+                                                    </td>
+                                                    <td className="px-3 py-2.5 text-right">
+                                                        <div className="flex justify-end gap-1 opacity-0 group-hover:opacity-100 transition">
+                                                            <button title="Edit agent" onClick={() => openModal('PERSON', person)} className={`p-1.5 rounded-lg ${input}`}><Edit size={12} /></button>
+                                                            <button title="Delete agent" onClick={() => handleDelete(person.id, 'PERSON')} className="p-1.5 rounded-lg bg-red-500/10 text-red-500"><Trash2 size={12} /></button>
+                                                        </div>
+                                                    </td>
+                                                </tr>
+                                            );
+                                        })}
+                                    </tbody>
+                                </table>
+                            </div>
                         </div>
-                    </div>
-                )}
+                    );
+                })()}
 
                 {/* ═══ TAB: JOB ROLES ═══ */}
                 {activeTab === 'JOBROLES' && (
@@ -1426,41 +1557,93 @@ export default function MasterDataPage() {
 
                                 {editingType === 'PERSON' && (
                                     <>
-                                        <div className="grid grid-cols-2 gap-4">
-                                            <div>
-                                                <label className={`text-[10px] font-black uppercase ${muted}`}>Prénom</label>
-                                                <input className={`w-full mt-1 px-4 py-3 rounded-2xl border ${input}`} value={currentItem.firstName || ''} onChange={e => setCurrentItem({ ...currentItem, firstName: e.target.value })} />
+                                        {/* Identité */}
+                                        <div className={`rounded-2xl border p-4 ${theme === 'dark' ? 'bg-purple-500/10 border-purple-500/30' : 'bg-purple-50 border-purple-200'}`}>
+                                            <label className={`text-[10px] font-black uppercase text-purple-400 flex items-center gap-2 mb-3`}>
+                                                <Users size={12} /> Identité
+                                            </label>
+                                            <div className="grid grid-cols-2 gap-4 mb-3">
+                                                <div>
+                                                    <label className={`text-[10px] font-black uppercase ${muted}`}>Prénom</label>
+                                                    <input className={`w-full mt-1 px-4 py-3 rounded-2xl border ${input}`} value={currentItem.firstName || ''} onChange={e => setCurrentItem({ ...currentItem, firstName: e.target.value })} placeholder="Jean" />
+                                                </div>
+                                                <div>
+                                                    <label className={`text-[10px] font-black uppercase ${muted}`}>Nom</label>
+                                                    <input className={`w-full mt-1 px-4 py-3 rounded-2xl border ${input}`} value={currentItem.lastName || ''} onChange={e => setCurrentItem({ ...currentItem, lastName: e.target.value })} placeholder="Kalubi" />
+                                                </div>
                                             </div>
-                                            <div>
-                                                <label className={`text-[10px] font-black uppercase ${muted}`}>Nom</label>
-                                                <input className={`w-full mt-1 px-4 py-3 rounded-2xl border ${input}`} value={currentItem.lastName || ''} onChange={e => setCurrentItem({ ...currentItem, lastName: e.target.value })} />
-                                            </div>
-                                        </div>
-                                        <div>
-                                            <label className={`text-[10px] font-black uppercase ${muted}`}>Matricule</label>
-                                            <input className={`w-full mt-1 px-4 py-3 rounded-2xl border ${input} font-mono uppercase`} value={currentItem.matricule || ''} onChange={e => setCurrentItem({ ...currentItem, matricule: e.target.value })} />
-                                        </div>
-                                        <div className="grid grid-cols-2 gap-4">
-                                            <div>
-                                                <label className={`text-[10px] font-black uppercase ${muted}`}>Company</label>
-                                                <select className={`w-full mt-1 px-4 py-3 rounded-2xl border ${input}`} value={currentItem.companyId || ''} onChange={e => setCurrentItem({ ...currentItem, companyId: e.target.value })}>
-                                                    <option value="">-- Choisir --</option>
-                                                    {companies.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
-                                                </select>
-                                            </div>
-                                            <div>
-                                                <label className={`text-[10px] font-black uppercase ${muted}`}>Département</label>
-                                                <select className={`w-full mt-1 px-4 py-3 rounded-2xl border ${input}`} value={currentItem.deptId || ''} onChange={e => setCurrentItem({ ...currentItem, deptId: e.target.value })}>
-                                                    <option value="">-- Choisir --</option>
-                                                    {departments.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}
-                                                </select>
+                                            <div className="grid grid-cols-2 gap-4">
+                                                <div>
+                                                    <label className={`text-[10px] font-black uppercase ${muted}`}>Matricule</label>
+                                                    <input className={`w-full mt-1 px-4 py-3 rounded-2xl border ${input} font-mono uppercase`} value={currentItem.matricule || ''} onChange={e => setCurrentItem({ ...currentItem, matricule: e.target.value })} placeholder="EMP-001" />
+                                                </div>
+                                                <div>
+                                                    <label className={`text-[10px] font-black uppercase ${muted}`}>Date d'Embauche</label>
+                                                    <input type="date" className={`w-full mt-1 px-4 py-3 rounded-2xl border ${input}`} value={currentItem.hireDate || ''} onChange={e => setCurrentItem({ ...currentItem, hireDate: e.target.value })} />
+                                                </div>
                                             </div>
                                         </div>
-                                        {/* Manager (Reports To) & Job Role */}
+
+                                        {/* Contact */}
+                                        <div className={`rounded-2xl border p-4 ${theme === 'dark' ? 'bg-blue-500/10 border-blue-500/30' : 'bg-blue-50 border-blue-200'}`}>
+                                            <label className={`text-[10px] font-black uppercase text-blue-400 flex items-center gap-2 mb-3`}>
+                                                <Mail size={12} /> Contact
+                                            </label>
+                                            <div className="grid grid-cols-2 gap-4">
+                                                <div>
+                                                    <label className={`text-[10px] font-black uppercase ${muted}`}>Email</label>
+                                                    <input type="email" className={`w-full mt-1 px-4 py-3 rounded-2xl border ${input}`} value={currentItem.email || ''} onChange={e => setCurrentItem({ ...currentItem, email: e.target.value })} placeholder="jean.kalubi@company.cd" />
+                                                </div>
+                                                <div>
+                                                    <label className={`text-[10px] font-black uppercase ${muted}`}>Téléphone</label>
+                                                    <input type="tel" className={`w-full mt-1 px-4 py-3 rounded-2xl border ${input}`} value={currentItem.phone || ''} onChange={e => setCurrentItem({ ...currentItem, phone: e.target.value })} placeholder="+243 XXX XXX XXX" />
+                                                </div>
+                                            </div>
+                                        </div>
+
+                                        {/* Affectation */}
+                                        <div className={`rounded-2xl border p-4 ${theme === 'dark' ? 'bg-cyan-500/10 border-cyan-500/30' : 'bg-cyan-50 border-cyan-200'}`}>
+                                            <label className={`text-[10px] font-black uppercase text-cyan-400 flex items-center gap-2 mb-3`}>
+                                                <Building2 size={12} /> Affectation & Traçabilité
+                                            </label>
+                                            <div className="grid grid-cols-2 gap-4 mb-3">
+                                                <div>
+                                                    <label className={`text-[10px] font-black uppercase ${muted}`}>Entreprise</label>
+                                                    <select title="Sélectionner l'entreprise" className={`w-full mt-1 px-4 py-3 rounded-2xl border ${input}`} value={currentItem.companyId || ''} onChange={e => setCurrentItem({ ...currentItem, companyId: e.target.value })}>
+                                                        <option value="">-- Choisir --</option>
+                                                        {companies.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+                                                    </select>
+                                                </div>
+                                                <div>
+                                                    <label className={`text-[10px] font-black uppercase ${muted}`}>Département</label>
+                                                    <select title="Sélectionner le département" className={`w-full mt-1 px-4 py-3 rounded-2xl border ${input}`} value={currentItem.deptId || ''} onChange={e => setCurrentItem({ ...currentItem, deptId: e.target.value })}>
+                                                        <option value="">-- Choisir --</option>
+                                                        {departments.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}
+                                                    </select>
+                                                </div>
+                                            </div>
+                                            <div className="grid grid-cols-2 gap-4">
+                                                <div>
+                                                    <label className={`text-[10px] font-black uppercase ${muted}`}>Section / Équipe</label>
+                                                    <input className={`w-full mt-1 px-4 py-3 rounded-2xl border ${input}`} value={currentItem.teamName || currentItem.team?.name || ''} onChange={e => setCurrentItem({ ...currentItem, teamName: e.target.value })} placeholder="Ex: Équipe Alpha, Shift Jour" readOnly />
+                                                </div>
+                                                <div>
+                                                    <label className={`text-[10px] font-black uppercase ${muted}`}>Job Role</label>
+                                                    <select title="Sélectionner le poste" className={`w-full mt-1 px-4 py-3 rounded-2xl border ${input}`} value={currentItem.jobRoleId || ''} onChange={e => setCurrentItem({ ...currentItem, jobRoleId: e.target.value || null })}>
+                                                        <option value="">-- Aucun --</option>
+                                                        {jobRoles.map(r => (
+                                                            <option key={r.id} value={r.id}>{r.code} - {r.name}</option>
+                                                        ))}
+                                                    </select>
+                                                </div>
+                                            </div>
+                                        </div>
+
+                                        {/* Hiérarchie & Statut */}
                                         <div className="grid grid-cols-2 gap-4">
                                             <div>
                                                 <label className={`text-[10px] font-black uppercase ${muted}`}>Manager (Reports To)</label>
-                                                <select className={`w-full mt-1 px-4 py-3 rounded-2xl border ${input}`} value={currentItem.managerId || ''} onChange={e => setCurrentItem({ ...currentItem, managerId: e.target.value || null })}>
+                                                <select title="Sélectionner le manager" className={`w-full mt-1 px-4 py-3 rounded-2xl border ${input}`} value={currentItem.managerId || ''} onChange={e => setCurrentItem({ ...currentItem, managerId: e.target.value || null })}>
                                                     <option value="">-- Aucun (Top Level) --</option>
                                                     {people.filter(p => p.id !== currentItem.id).map(p => (
                                                         <option key={p.id} value={p.id}>{p.firstName} {p.lastName} ({p.matricule})</option>
@@ -1468,24 +1651,14 @@ export default function MasterDataPage() {
                                                 </select>
                                             </div>
                                             <div>
-                                                <label className={`text-[10px] font-black uppercase ${muted}`}>Job Role</label>
-                                                <select className={`w-full mt-1 px-4 py-3 rounded-2xl border ${input}`} value={currentItem.jobRoleId || ''} onChange={e => setCurrentItem({ ...currentItem, jobRoleId: e.target.value || null })}>
-                                                    <option value="">-- Aucun --</option>
-                                                    {jobRoles.map(r => (
-                                                        <option key={r.id} value={r.id}>{r.code} - {r.name}</option>
-                                                    ))}
+                                                <label className={`text-[10px] font-black uppercase ${muted}`}>Statut</label>
+                                                <select title="Sélectionner le statut" className={`w-full mt-1 px-4 py-3 rounded-2xl border ${input}`} value={currentItem.status || 'ACTIVE'} onChange={e => setCurrentItem({ ...currentItem, status: e.target.value })}>
+                                                    <option value="ACTIVE">✅ Actif</option>
+                                                    <option value="INACTIVE">⏸️ Inactif</option>
+                                                    <option value="ON_LEAVE">🏖️ En congé</option>
+                                                    <option value="TERMINATED">❌ Terminé</option>
                                                 </select>
                                             </div>
-                                        </div>
-                                        {/* Status */}
-                                        <div>
-                                            <label className={`text-[10px] font-black uppercase ${muted}`}>Statut</label>
-                                            <select className={`w-full mt-1 px-4 py-3 rounded-2xl border ${input}`} value={currentItem.status || 'ACTIVE'} onChange={e => setCurrentItem({ ...currentItem, status: e.target.value })}>
-                                                <option value="ACTIVE">✅ Actif</option>
-                                                <option value="INACTIVE">⏸️ Inactif</option>
-                                                <option value="ON_LEAVE">🏖️ En congé</option>
-                                                <option value="TERMINATED">❌ Terminé</option>
-                                            </select>
                                         </div>
                                     </>
                                 )}

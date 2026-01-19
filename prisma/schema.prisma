@@ -120,6 +120,10 @@ model Company {
   // Capacité Ressources Humaines (important pour contractors)
   hrCapacity    Int               @default(0)  // Nombre d'employés que le contractor peut fournir
   
+  // Structure organisationnelle du contractor (JSON arrays)
+  subDepartments Json?            // [{name: "Admin", responsable: "Jean K."}, ...]
+  teamsList      Json?            // [{name: "Team Alpha", shift: "JOUR", effectif: 10}, ...]
+  
   // Onboarding Status
   setupCompletedAt DateTime?      // Null = wizard not completed
   
