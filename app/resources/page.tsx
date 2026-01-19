@@ -6,7 +6,7 @@ import {
     Plus, Search, Edit, Trash2, CheckCircle, X, Shield, Sun, Moon,
     Briefcase, Clock, DollarSign, TrendingUp, AlertCircle, ChevronDown,
     ChevronRight, Grip, Activity, Link2, RefreshCw, Zap, PieChart, Save, Loader2,
-    UserCheck, Award, Target, Archive, GitBranch, Mail
+    UserCheck, Award, Target, Archive, GitBranch, Mail, List, LayoutGrid
 } from 'lucide-react';
 import { getCompanies, getAgents, getTrainers, getTrainingModules, getHRStats, createAgent, deleteAgent, updateAgent, createCompany, updateCompany, deleteCompany } from '@/lib/actions/hr';
 import {
@@ -389,6 +389,10 @@ export default function MasterDataPage() {
     const [statusFilter, setStatusFilter] = useState<string>('ALL');
     const [companyFilter, setCompanyFilter] = useState<string>('ALL');
     const [deptFilter, setDeptFilter] = useState<string>('ALL');
+
+    // View mode states for Job Roles and Catalogue
+    const [jobRolesViewMode, setJobRolesViewMode] = useState<'cards' | 'list'>('cards');
+    const [catalogueViewMode, setCatalogueViewMode] = useState<'cards' | 'list'>('cards');
 
     // Tenant context for multi-tenant filtering
     const { currentTenant } = useTenant();
@@ -991,9 +995,20 @@ export default function MasterDataPage() {
                                 <Briefcase size={16} className="text-amber-400" />
                                 Job Roles & Requirements
                             </h2>
-                            <button onClick={() => openModal('JOBROLE')} className="px-3 py-1.5 bg-indigo-600 text-white rounded-3xl text-[9px] font-black flex items-center gap-1">
-                                <Plus size={12} /> Nouveau Rôle
-                            </button>
+                            <div className="flex items-center gap-2">
+                                {/* View Toggle */}
+                                <div className={`flex rounded-xl p-0.5 ${input}`}>
+                                    <button onClick={() => setJobRolesViewMode('cards')} className={`p-1.5 rounded-lg transition ${jobRolesViewMode === 'cards' ? 'bg-indigo-600 text-white' : muted}`} title="Vue Icônes">
+                                        <LayoutGrid size={12} />
+                                    </button>
+                                    <button onClick={() => setJobRolesViewMode('list')} className={`p-1.5 rounded-lg transition ${jobRolesViewMode === 'list' ? 'bg-indigo-600 text-white' : muted}`} title="Vue Liste">
+                                        <List size={12} />
+                                    </button>
+                                </div>
+                                <button onClick={() => openModal('JOBROLE')} className="px-3 py-1.5 bg-indigo-600 text-white rounded-3xl text-[9px] font-black flex items-center gap-1">
+                                    <Plus size={12} /> Nouveau Rôle
+                                </button>
+                            </div>
                         </div>
 
                         {/* Info Banner */}
@@ -1005,55 +1020,96 @@ export default function MasterDataPage() {
                         </div>
 
                         {/* Job Roles List - Live Data */}
-                        <div className="grid grid-cols-2 gap-3">
-                            {jobRoles.length === 0 ? (
-                                <div className={`col-span-2 text-center py-8 ${muted}`}>
-                                    <Briefcase size={32} className="mx-auto mb-2 opacity-50" />
-                                    <p className="text-sm font-bold">Aucun rôle défini</p>
-                                    <p className="text-[10px]">Cliquez sur "Nouveau Rôle" pour commencer</p>
-                                </div>
-                            ) : (
-                                jobRoles.map((role: any) => (
-                                    <div key={role.id} className={`rounded-2xl border p-3 group ${theme === 'dark' ? 'bg-slate-800/50 border-slate-700 hover:border-slate-600' : 'bg-white border-slate-200 hover:border-slate-300'}`}>
-                                        <div className="flex items-start justify-between mb-2">
-                                            <div>
-                                                <div className="flex items-center gap-2">
-                                                    <span className={`text-[9px] font-mono font-black px-1.5 py-0.5 rounded ${theme === 'dark' ? 'bg-amber-500/20 text-amber-400' : 'bg-amber-100 text-amber-700'}`}>{role.code}</span>
-                                                    {role.responsibilityLevel && (
-                                                        <span className={`text-[8px] px-1.5 py-0.5 rounded font-black ${role.responsibilityLevel === 'EXECUTIVE' ? 'bg-purple-500/20 text-purple-400' :
-                                                            role.responsibilityLevel === 'COMPANY' ? 'bg-blue-500/20 text-blue-400' :
-                                                                role.responsibilityLevel === 'DEPT' ? 'bg-green-500/20 text-green-400' :
-                                                                    'bg-slate-500/20 text-slate-400'
-                                                            }`}>
-                                                            {role.responsibilityLevel}
-                                                        </span>
-                                                    )}
-                                                </div>
-                                                <h3 className="font-bold text-sm mt-1">{role.name}</h3>
-                                                <p className={`text-[10px] ${muted}`}>{role.department}</p>
-                                            </div>
-                                            <div className="flex gap-1 opacity-0 group-hover:opacity-100">
-                                                <button title="Edit role" onClick={() => openModal('JOBROLE', role)} className={`p-1 rounded-lg ${input}`}><Edit size={10} /></button>
-                                                <button title="Delete role" onClick={() => handleDelete(role.id, 'JOBROLE')} className="p-1 rounded-lg bg-red-500/10 text-red-500"><Trash2 size={10} /></button>
-                                            </div>
-                                        </div>
-                                        <div className={`flex items-center gap-3 text-[10px] ${muted} mt-2 pt-2 border-t ${theme === 'dark' ? 'border-slate-700' : 'border-slate-200'}`}>
-                                            <span className="flex items-center gap-1">
-                                                <Users size={10} /> <span className="font-bold text-white">{role._count?.agents || 0}</span> agents
-                                            </span>
-                                            <span className="flex items-center gap-1">
-                                                <BookOpen size={10} /> <span className="font-bold text-amber-400">{role.requirements?.length || 0}</span> formations
-                                            </span>
-                                            {role.approvalLevel > 0 && (
-                                                <span className="flex items-center gap-1">
-                                                    <Shield size={10} /> <span className="font-bold text-indigo-400">Lvl {role.approvalLevel}</span>
-                                                </span>
-                                            )}
-                                        </div>
+                        {jobRolesViewMode === 'cards' ? (
+                            <div className="grid grid-cols-2 gap-3">
+                                {jobRoles.length === 0 ? (
+                                    <div className={`col-span-2 text-center py-8 ${muted}`}>
+                                        <Briefcase size={32} className="mx-auto mb-2 opacity-50" />
+                                        <p className="text-sm font-bold">Aucun rôle défini</p>
+                                        <p className="text-[10px]">Cliquez sur "Nouveau Rôle" pour commencer</p>
                                     </div>
-                                ))
-                            )}
-                        </div>
+                                ) : (
+                                    jobRoles.map((role: any) => (
+                                        <div key={role.id} className={`rounded-2xl border p-3 group ${theme === 'dark' ? 'bg-slate-800/50 border-slate-700 hover:border-slate-600' : 'bg-white border-slate-200 hover:border-slate-300'}`}>
+                                            <div className="flex items-start justify-between mb-2">
+                                                <div>
+                                                    <div className="flex items-center gap-2">
+                                                        <span className={`text-[9px] font-mono font-black px-1.5 py-0.5 rounded ${theme === 'dark' ? 'bg-amber-500/20 text-amber-400' : 'bg-amber-100 text-amber-700'}`}>{role.code}</span>
+                                                        {role.responsibilityLevel && (
+                                                            <span className={`text-[8px] px-1.5 py-0.5 rounded font-black ${role.responsibilityLevel === 'EXECUTIVE' ? 'bg-purple-500/20 text-purple-400' :
+                                                                role.responsibilityLevel === 'COMPANY' ? 'bg-blue-500/20 text-blue-400' :
+                                                                    role.responsibilityLevel === 'DEPT' ? 'bg-green-500/20 text-green-400' :
+                                                                        'bg-slate-500/20 text-slate-400'
+                                                                }`}>
+                                                                {role.responsibilityLevel}
+                                                            </span>
+                                                        )}
+                                                    </div>
+                                                    <h3 className="font-bold text-sm mt-1">{role.name}</h3>
+                                                    <p className={`text-[10px] ${muted}`}>{role.department}</p>
+                                                </div>
+                                                <div className="flex gap-1 opacity-0 group-hover:opacity-100">
+                                                    <button title="Edit role" onClick={() => openModal('JOBROLE', role)} className={`p-1 rounded-lg ${input}`}><Edit size={10} /></button>
+                                                    <button title="Delete role" onClick={() => handleDelete(role.id, 'JOBROLE')} className="p-1 rounded-lg bg-red-500/10 text-red-500"><Trash2 size={10} /></button>
+                                                </div>
+                                            </div>
+                                            <div className={`flex items-center gap-3 text-[10px] ${muted} mt-2 pt-2 border-t ${theme === 'dark' ? 'border-slate-700' : 'border-slate-200'}`}>
+                                                <span className="flex items-center gap-1">
+                                                    <Users size={10} /> <span className="font-bold text-white">{role._count?.agents || 0}</span> agents
+                                                </span>
+                                                <span className="flex items-center gap-1">
+                                                    <BookOpen size={10} /> <span className="font-bold text-amber-400">{role.requirements?.length || 0}</span> formations
+                                                </span>
+                                                {role.approvalLevel > 0 && (
+                                                    <span className="flex items-center gap-1">
+                                                        <Shield size={10} /> <span className="font-bold text-indigo-400">Lvl {role.approvalLevel}</span>
+                                                    </span>
+                                                )}
+                                            </div>
+                                        </div>
+                                    ))
+                                )}
+                            </div>
+                        ) : (
+                            /* List View */
+                            <div className={`rounded-xl border overflow-hidden ${theme === 'dark' ? 'border-slate-700' : 'border-slate-200'}`}>
+                                <table className="w-full">
+                                    <thead className={theme === 'dark' ? 'bg-slate-800/50' : 'bg-slate-50'}>
+                                        <tr>
+                                            <th className="px-3 py-2 text-left text-[9px] font-black uppercase">Code</th>
+                                            <th className="px-3 py-2 text-left text-[9px] font-black uppercase">Nom du Rôle</th>
+                                            <th className="px-3 py-2 text-left text-[9px] font-black uppercase">Département</th>
+                                            <th className="px-3 py-2 text-center text-[9px] font-black uppercase">Agents</th>
+                                            <th className="px-3 py-2 text-center text-[9px] font-black uppercase">Formations</th>
+                                            <th className="px-3 py-2 text-right text-[9px] font-black uppercase">Actions</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody className={`divide-y ${theme === 'dark' ? 'divide-slate-800' : 'divide-slate-100'}`}>
+                                        {jobRoles.map((role: any) => (
+                                            <tr key={role.id} className="group hover:bg-slate-800/30 transition">
+                                                <td className="px-3 py-2">
+                                                    <span className={`text-[9px] font-mono font-black px-1.5 py-0.5 rounded ${theme === 'dark' ? 'bg-amber-500/20 text-amber-400' : 'bg-amber-100 text-amber-700'}`}>{role.code}</span>
+                                                </td>
+                                                <td className="px-3 py-2 font-bold text-sm">{role.name}</td>
+                                                <td className="px-3 py-2 text-[10px]">{role.department}</td>
+                                                <td className="px-3 py-2 text-center">
+                                                    <span className="font-bold text-purple-400">{role._count?.agents || 0}</span>
+                                                </td>
+                                                <td className="px-3 py-2 text-center">
+                                                    <span className="font-bold text-amber-400">{role.requirements?.length || 0}</span>
+                                                </td>
+                                                <td className="px-3 py-2 text-right">
+                                                    <div className="flex justify-end gap-1 opacity-0 group-hover:opacity-100 transition">
+                                                        <button title="Edit" onClick={() => openModal('JOBROLE', role)} className={`p-1 rounded-lg ${input}`}><Edit size={10} /></button>
+                                                        <button title="Delete" onClick={() => handleDelete(role.id, 'JOBROLE')} className="p-1 rounded-lg bg-red-500/10 text-red-500"><Trash2 size={10} /></button>
+                                                    </div>
+                                                </td>
+                                            </tr>
+                                        ))}
+                                    </tbody>
+                                </table>
+                            </div>
+                        )}
 
                         {/* Link to Skills Matrix */}
                         <div className={`mt-4 p-3 rounded-xl flex items-center justify-between ${theme === 'dark' ? 'bg-indigo-500/10 border border-indigo-500/30' : 'bg-indigo-50 border border-indigo-200'}`}>
@@ -1075,44 +1131,99 @@ export default function MasterDataPage() {
                         <div className={`rounded-3xl border p-4 ${card}`}>
                             <div className="flex items-center justify-between mb-4">
                                 <h2 className="font-black text-sm">{t.modules}</h2>
-                                <button onClick={() => openModal('MODULE')} className="px-3 py-1.5 bg-indigo-600 text-white rounded-3xl text-[9px] font-black flex items-center gap-1">
-                                    <Plus size={12} /> {t.addNew}
-                                </button>
+                                <div className="flex items-center gap-2">
+                                    {/* View Toggle */}
+                                    <div className={`flex rounded-xl p-0.5 ${input}`}>
+                                        <button onClick={() => setCatalogueViewMode('cards')} className={`p-1.5 rounded-lg transition ${catalogueViewMode === 'cards' ? 'bg-indigo-600 text-white' : muted}`} title="Vue Icônes">
+                                            <LayoutGrid size={12} />
+                                        </button>
+                                        <button onClick={() => setCatalogueViewMode('list')} className={`p-1.5 rounded-lg transition ${catalogueViewMode === 'list' ? 'bg-indigo-600 text-white' : muted}`} title="Vue Liste">
+                                            <List size={12} />
+                                        </button>
+                                    </div>
+                                    <button onClick={() => openModal('MODULE')} className="px-3 py-1.5 bg-indigo-600 text-white rounded-3xl text-[9px] font-black flex items-center gap-1">
+                                        <Plus size={12} /> {t.addNew}
+                                    </button>
+                                </div>
                             </div>
 
-                            <div className="grid grid-cols-3 gap-3">
-                                {modules.map(mod => {
-                                    const catColor = CATEGORY_COLORS[mod.category] || CATEGORY_COLORS.HSE;
-                                    return (
-                                        <div key={mod.id} className={`rounded-2xl border p-3 group ${theme === 'dark' ? 'bg-slate-800/50 border-slate-700 hover:border-slate-600' : 'bg-white border-slate-200 hover:border-slate-300'} transition-all`}>
-                                            <div className="flex items-start justify-between mb-2">
-                                                <div>
-                                                    <span className={`text-[10px] font-mono font-black px-1.5 py-0.5 rounded ${catColor.bg} ${catColor.text}`}>{mod.code}</span>
-                                                    <h3 className="font-bold text-sm mt-1">{mod.title}</h3>
+                            {catalogueViewMode === 'cards' ? (
+                                <div className="grid grid-cols-3 gap-3">
+                                    {modules.map(mod => {
+                                        const catColor = CATEGORY_COLORS[mod.category] || CATEGORY_COLORS.HSE;
+                                        return (
+                                            <div key={mod.id} className={`rounded-2xl border p-3 group ${theme === 'dark' ? 'bg-slate-800/50 border-slate-700 hover:border-slate-600' : 'bg-white border-slate-200 hover:border-slate-300'} transition-all`}>
+                                                <div className="flex items-start justify-between mb-2">
+                                                    <div>
+                                                        <span className={`text-[10px] font-mono font-black px-1.5 py-0.5 rounded ${catColor.bg} ${catColor.text}`}>{mod.code}</span>
+                                                        <h3 className="font-bold text-sm mt-1">{mod.title}</h3>
+                                                    </div>
+                                                    <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition">
+                                                        <button title="Modifier module" onClick={() => openModal('MODULE', mod)} className={`p-1 rounded-lg ${input}`}><Edit size={10} /></button>
+                                                        <button title="Supprimer module" onClick={() => handleDelete(mod.id, 'MODULE')} className="p-1 rounded-lg bg-red-500/10 text-red-500"><Trash2 size={10} /></button>
+                                                    </div>
                                                 </div>
-                                                <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition">
-                                                    <button title="Modifier module" onClick={() => openModal('MODULE', mod)} className={`p-1 rounded-lg ${input}`}><Edit size={10} /></button>
-                                                    <button title="Supprimer module" onClick={() => handleDelete(mod.id, 'MODULE')} className="p-1 rounded-lg bg-red-500/10 text-red-500"><Trash2 size={10} /></button>
+                                                <div className={`flex items-center gap-3 text-[10px] ${muted}`}>
+                                                    <span className="flex items-center gap-1"><Clock size={10} /> {mod.durationHours}h</span>
+                                                    <span className="flex items-center gap-1"><DollarSign size={10} /> ${mod.costPerSession}</span>
+                                                    <span>{mod.validityMonths > 0 ? `${mod.validityMonths}m` : '∞'}</span>
+                                                </div>
+                                                {/* New: Capacity & Trainers info */}
+                                                <div className={`flex items-center gap-3 text-[10px] mt-2 ${muted}`}>
+                                                    <span className="flex items-center gap-1 px-1.5 py-0.5 rounded bg-purple-500/10 text-purple-400">
+                                                        <Users size={10} /> Max {mod.maxCapacity || 20}
+                                                    </span>
+                                                    <span className="flex items-center gap-1 px-1.5 py-0.5 rounded bg-cyan-500/10 text-cyan-400">
+                                                        <GraduationCap size={10} /> {mod.trainerCount || 0} formateur{(mod.trainerCount || 0) !== 1 ? 's' : ''}
+                                                    </span>
                                                 </div>
                                             </div>
-                                            <div className={`flex items-center gap-3 text-[10px] ${muted}`}>
-                                                <span className="flex items-center gap-1"><Clock size={10} /> {mod.durationHours}h</span>
-                                                <span className="flex items-center gap-1"><DollarSign size={10} /> ${mod.costPerSession}</span>
-                                                <span>{mod.validityMonths > 0 ? `${mod.validityMonths}m` : '∞'}</span>
-                                            </div>
-                                            {/* New: Capacity & Trainers info */}
-                                            <div className={`flex items-center gap-3 text-[10px] mt-2 ${muted}`}>
-                                                <span className="flex items-center gap-1 px-1.5 py-0.5 rounded bg-purple-500/10 text-purple-400">
-                                                    <Users size={10} /> Max {mod.maxCapacity || 20}
-                                                </span>
-                                                <span className="flex items-center gap-1 px-1.5 py-0.5 rounded bg-cyan-500/10 text-cyan-400">
-                                                    <GraduationCap size={10} /> {mod.trainerCount || 0} formateur{(mod.trainerCount || 0) !== 1 ? 's' : ''}
-                                                </span>
-                                            </div>
-                                        </div>
-                                    );
-                                })}
-                            </div>
+                                        );
+                                    })}
+                                </div>
+                            ) : (
+                                /* List View */
+                                <div className={`rounded-xl border overflow-hidden ${theme === 'dark' ? 'border-slate-700' : 'border-slate-200'}`}>
+                                    <table className="w-full">
+                                        <thead className={theme === 'dark' ? 'bg-slate-800/50' : 'bg-slate-50'}>
+                                            <tr>
+                                                <th className="px-3 py-2 text-left text-[9px] font-black uppercase">Code</th>
+                                                <th className="px-3 py-2 text-left text-[9px] font-black uppercase">Titre</th>
+                                                <th className="px-3 py-2 text-center text-[9px] font-black uppercase">Catégorie</th>
+                                                <th className="px-3 py-2 text-center text-[9px] font-black uppercase">Durée</th>
+                                                <th className="px-3 py-2 text-center text-[9px] font-black uppercase">Validité</th>
+                                                <th className="px-3 py-2 text-center text-[9px] font-black uppercase">Capacité</th>
+                                                <th className="px-3 py-2 text-right text-[9px] font-black uppercase">Actions</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody className={`divide-y ${theme === 'dark' ? 'divide-slate-800' : 'divide-slate-100'}`}>
+                                            {modules.map(mod => {
+                                                const catColor = CATEGORY_COLORS[mod.category] || CATEGORY_COLORS.HSE;
+                                                return (
+                                                    <tr key={mod.id} className="group hover:bg-slate-800/30 transition">
+                                                        <td className="px-3 py-2">
+                                                            <span className={`text-[9px] font-mono font-black px-1.5 py-0.5 rounded ${catColor.bg} ${catColor.text}`}>{mod.code}</span>
+                                                        </td>
+                                                        <td className="px-3 py-2 font-bold text-sm">{mod.title}</td>
+                                                        <td className="px-3 py-2 text-center text-[10px]">{mod.category}</td>
+                                                        <td className="px-3 py-2 text-center text-[10px]">{mod.durationHours}h</td>
+                                                        <td className="px-3 py-2 text-center text-[10px]">{mod.validityMonths > 0 ? `${mod.validityMonths}m` : '∞'}</td>
+                                                        <td className="px-3 py-2 text-center">
+                                                            <span className="font-bold text-purple-400">{mod.maxCapacity || 20}</span>
+                                                        </td>
+                                                        <td className="px-3 py-2 text-right">
+                                                            <div className="flex justify-end gap-1 opacity-0 group-hover:opacity-100 transition">
+                                                                <button title="Edit" onClick={() => openModal('MODULE', mod)} className={`p-1 rounded-lg ${input}`}><Edit size={10} /></button>
+                                                                <button title="Delete" onClick={() => handleDelete(mod.id, 'MODULE')} className="p-1 rounded-lg bg-red-500/10 text-red-500"><Trash2 size={10} /></button>
+                                                            </div>
+                                                        </td>
+                                                    </tr>
+                                                );
+                                            })}
+                                        </tbody>
+                                    </table>
+                                </div>
+                            )}
                         </div>
                     )
                 }
@@ -1985,10 +2096,10 @@ function CapacityGauge({ declared, current, theme }: { declared: number; current
                             Capacité Agents
                         </p>
                         <span className={`text-[8px] font-bold px-1.5 py-0.5 rounded-lg ${isOverCapacity
-                                ? 'bg-red-500/20 text-red-400'
-                                : isNearLimit
-                                    ? 'bg-orange-500/20 text-orange-400'
-                                    : 'bg-green-500/20 text-green-400'
+                            ? 'bg-red-500/20 text-red-400'
+                            : isNearLimit
+                                ? 'bg-orange-500/20 text-orange-400'
+                                : 'bg-green-500/20 text-green-400'
                             }`}>
                             {getStatusText()}
                         </span>
