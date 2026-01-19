@@ -11,6 +11,9 @@ export async function getCompanies() {
         include: {
             _count: {
                 select: { agents: true, trainers: true, incidents: true }
+            },
+            parentDepartment: {
+                select: { id: true, name: true, icon: true, color: true }
             }
         },
         orderBy: { name: 'asc' },
@@ -34,8 +37,20 @@ export async function createCompany(data: {
     domain?: string;
     contactPerson?: string;
     email?: string;
+    hrCapacity?: number;
+    parentDepartmentId?: string | null;
 }) {
-    return await prisma.company.create({ data });
+    return await prisma.company.create({
+        data: {
+            name: data.name,
+            type: data.type,
+            domain: data.domain,
+            contactPerson: data.contactPerson,
+            email: data.email,
+            hrCapacity: data.hrCapacity || 0,
+            parentDepartmentId: data.parentDepartmentId || null
+        }
+    });
 }
 
 export async function updateCompany(id: string, data: {
@@ -44,11 +59,20 @@ export async function updateCompany(id: string, data: {
     domain?: string;
     contactPerson?: string;
     email?: string;
-    budget?: number;
+    hrCapacity?: number;
+    parentDepartmentId?: string | null;
 }) {
     return await prisma.company.update({
         where: { id },
-        data
+        data: {
+            ...(data.name !== undefined && { name: data.name }),
+            ...(data.type !== undefined && { type: data.type }),
+            ...(data.domain !== undefined && { domain: data.domain }),
+            ...(data.contactPerson !== undefined && { contactPerson: data.contactPerson }),
+            ...(data.email !== undefined && { email: data.email }),
+            ...(data.hrCapacity !== undefined && { hrCapacity: data.hrCapacity }),
+            ...(data.parentDepartmentId !== undefined && { parentDepartmentId: data.parentDepartmentId })
+        }
     });
 }
 

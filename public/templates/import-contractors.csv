@@ -1,0 +1,4 @@
+Nom Entreprise,Département Rattachement,Capacité RH,Contact,Email,Sous-Dép 1,Responsable 1,Sous-Dép 2,Responsable 2,Sous-Dép 3,Responsable 3,Équipe 1,Shift 1,Effectif 1,Équipe 2,Shift 2,Effectif 2,Équipe 3,Shift 3,Effectif 3
+EPS Mining Services,MAINTENANCE,150,Jean Kalubi,jean@epsmining.cd,Section Mécanique,P. Mwamba,Section Électrique,K. Kabongo,Section Soudure,J. Mutombo,Alpha,JOUR,25,Bravo,NUIT,20,Charlie,MIXTE,15
+TechForce Drilling,FORAGE,80,Marie Ngalula,contact@techforce.cd,Forage Diamant,A. Kasongo,Forage RC,B. Lukusa,,,,Delta,JOUR,30,Echo,NUIT,25,,
+SafeTeam Training,HSE,40,Patrick Kabila,info@safeteam.cd,Formation Initiale,C. Ndaya,Formation Continue,D. Ilunga,,,Foxtrot,JOUR,20,,,,,

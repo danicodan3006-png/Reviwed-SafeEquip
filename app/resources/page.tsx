@@ -6,7 +6,7 @@ import {
     Plus, Search, Edit, Trash2, CheckCircle, X, Shield, Sun, Moon,
     Briefcase, Clock, DollarSign, TrendingUp, AlertCircle, ChevronDown,
     ChevronRight, Grip, Activity, Link2, RefreshCw, Zap, PieChart, Save, Loader2,
-    UserCheck, Award, Target, Archive
+    UserCheck, Award, Target, Archive, GitBranch
 } from 'lucide-react';
 import { getCompanies, getAgents, getTrainers, getTrainingModules, getHRStats, createAgent, deleteAgent, updateAgent, createCompany, updateCompany, deleteCompany } from '@/lib/actions/hr';
 import {
@@ -19,6 +19,7 @@ import {
     createPolicyRule, updatePolicyRule, togglePolicyRule, deletePolicyRule,
     updateAgentJobRole, updateAgentManager, logAuditEvent, getAuditLogs, getInactiveAgents
 } from '@/lib/actions/resources';
+import { seedResourcesForCompany, checkIfNeedsSeeding } from '@/lib/seed/seed-resources';
 import { useTenant } from '@/lib/TenantProvider';
 
 // ═══════════════════════════════════════════════════════════════════════
@@ -126,6 +127,12 @@ function HierarchyTree({ companies, departments, people, theme, muted, onEditCom
                                                 }`}>
                                                 {isContractor ? t.contractor : t.internal}
                                             </span>
+                                            {/* Show linked department for contractors */}
+                                            {isContractor && company.parentDepartment && (
+                                                <span className="text-[8px] px-1.5 py-0.5 rounded-lg font-black bg-purple-500/20 text-purple-400 flex items-center gap-1">
+                                                    <GitBranch size={8} /> {company.parentDepartment.name}
+                                                </span>
+                                            )}
                                         </div>
                                         <div className={`flex items-center gap-3 text-[10px] ${muted} mt-1`}>
                                             <span className="flex items-center gap-1">
@@ -134,9 +141,12 @@ function HierarchyTree({ companies, departments, people, theme, muted, onEditCom
                                             <span className="flex items-center gap-1">
                                                 <Building2 size={10} /> {companyDepts.length} dép.
                                             </span>
-                                            <span className="flex items-center gap-1 text-green-400">
-                                                <DollarSign size={10} /> ${company.budget?.toLocaleString() || '0'}
-                                            </span>
+                                            {/* HR Capacity for contractors */}
+                                            {isContractor && (
+                                                <span className="flex items-center gap-1 text-purple-400 font-bold">
+                                                    <UserCheck size={10} /> {company.hrCapacity || 0} capacité RH
+                                                </span>
+                                            )}
                                         </div>
                                     </div>
                                 </div>
@@ -334,8 +344,11 @@ export default function MasterDataPage() {
     const [jobRoles, setJobRoles] = useState<any[]>([]);
     const [policyRules, setPolicyRules] = useState<any[]>([]);
     const [archiveStats, setArchiveStats] = useState<any>(null);
+    const [auditLogs, setAuditLogs] = useState<any[]>([]);
+    const [inactiveAgents, setInactiveAgents] = useState<any[]>([]);
     const [stats, setStats] = useState<any>(null);
     const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
+    const [isSeeding, setIsSeeding] = useState(false);
 
     // Helper to show toast
     const showToast = (message: string, type: 'success' | 'error' = 'success') => setToast({ message, type });
@@ -344,6 +357,11 @@ export default function MasterDataPage() {
     const [isModalOpen, setIsModalOpen] = useState(false);
     const [editingType, setEditingType] = useState<string | null>(null);
     const [currentItem, setCurrentItem] = useState<any>(null);
+
+    // Import modal state
+    const [isImportModalOpen, setIsImportModalOpen] = useState(false);
+    const [importFile, setImportFile] = useState<File | null>(null);
+    const [isImporting, setIsImporting] = useState(false);
 
     // Tenant context for multi-tenant filtering
     const { currentTenant } = useTenant();
@@ -451,25 +469,23 @@ export default function MasterDataPage() {
                 let result;
 
                 if (editingType === 'COMPANY') {
+                    // All companies created after onboarding are CONTRACTOR type
+                    const companyData = {
+                        name: data.name,
+                        type: 'CONTRACTOR', // Auto-set to CONTRACTOR
+                        domain: data.domain,
+                        contactPerson: data.contactPerson,
+                        email: data.email,
+                        hrCapacity: data.hrCapacity || 0,
+                        parentDepartmentId: data.parentDepartmentId || null
+                    };
+
                     if (data.id) {
-                        result = await updateCompany(data.id, {
-                            name: data.name,
-                            type: data.type,
-                            domain: data.domain,
-                            contactPerson: data.contactPerson,
-                            email: data.email,
-                            budget: data.budget
-                        });
-                        setCompanies(prev => prev.map(c => c.id === data.id ? { ...c, ...data } : c));
+                        result = await updateCompany(data.id, companyData);
+                        setCompanies(prev => prev.map(c => c.id === data.id ? { ...c, ...data, type: 'CONTRACTOR' } : c));
                     } else {
-                        result = await createCompany({
-                            name: data.name,
-                            type: data.type || 'INTERNAL',
-                            domain: data.domain,
-                            contactPerson: data.contactPerson,
-                            email: data.email
-                        });
-                        setCompanies(prev => [...prev, { ...result, budget: data.budget || 0 }]);
+                        result = await createCompany(companyData);
+                        setCompanies(prev => [...prev, { ...result, hrCapacity: data.hrCapacity || 0 }]);
                     }
                     await logAuditEvent({ entityType: 'Company', entityId: data.id || result.id, action: data.id ? 'UPDATE' : 'CREATE' });
                 }
@@ -715,9 +731,19 @@ export default function MasterDataPage() {
                     <div className={`rounded-3xl border p-4 ${card}`}>
                         <div className="flex items-center justify-between mb-4">
                             <h2 className="font-black text-sm">{t.entities}</h2>
-                            <button onClick={() => openModal('COMPANY')} className="px-3 py-1.5 bg-indigo-600 text-white rounded-3xl text-[9px] font-black flex items-center gap-1">
-                                <Plus size={12} /> {t.addNew}
-                            </button>
+                            <div className="flex gap-2">
+                                {/* Import Button */}
+                                <button
+                                    onClick={() => setIsImportModalOpen(true)}
+                                    className={`px-3 py-1.5 rounded-3xl text-[9px] font-black flex items-center gap-1 border ${theme === 'dark' ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-400 hover:bg-emerald-500/20' : 'border-emerald-300 bg-emerald-50 text-emerald-600 hover:bg-emerald-100'}`}
+                                >
+                                    <Database size={12} /> Importer Excel
+                                </button>
+                                {/* Add Button */}
+                                <button onClick={() => openModal('COMPANY')} className="px-3 py-1.5 bg-indigo-600 text-white rounded-3xl text-[9px] font-black flex items-center gap-1">
+                                    <Plus size={12} /> {t.addNew}
+                                </button>
+                            </div>
                         </div>
 
                         {/* Hierarchy Tree Visualization */}
@@ -1111,8 +1137,21 @@ export default function MasterDataPage() {
                                     <Database size={16} className="text-amber-400" />
                                     {t.tabs.archives}
                                 </h2>
+                                <button
+                                    onClick={async () => {
+                                        const logs = await getAuditLogs({ limit: 100 });
+                                        setAuditLogs(logs);
+                                        const inactive = await getInactiveAgents();
+                                        setInactiveAgents(inactive);
+                                        showToast('Archives rafraîchies', 'success');
+                                    }}
+                                    className="px-3 py-1.5 bg-indigo-600 text-white rounded-3xl text-[9px] font-black flex items-center gap-1"
+                                >
+                                    <RefreshCw size={12} /> Rafraîchir
+                                </button>
                             </div>
-                            <div className="grid grid-cols-3 gap-4">
+                            {/* Stats Cards */}
+                            <div className="grid grid-cols-3 gap-4 mb-4">
                                 <div className={`rounded-2xl border p-4 ${theme === 'dark' ? 'bg-gradient-to-br from-amber-500/10 to-orange-500/5 border-amber-500/30' : 'bg-amber-50 border-amber-200'}`}>
                                     <h3 className="font-bold text-sm">Historique Formations</h3>
                                     <p className={`text-[10px] ${muted} mt-1`}>Sessions passées complétées</p>
@@ -1135,6 +1174,84 @@ export default function MasterDataPage() {
                                     </p>
                                 </div>
                             </div>
+
+                            {/* Audit Log Table */}
+                            <div className={`rounded-2xl border p-4 ${theme === 'dark' ? 'bg-slate-800/50 border-slate-700' : 'bg-white border-slate-200'}`}>
+                                <h3 className="font-black text-sm mb-3 flex items-center gap-2">
+                                    <Archive size={14} className="text-indigo-400" />
+                                    Journal d'Audit - Dernières Modifications
+                                </h3>
+                                {auditLogs.length === 0 ? (
+                                    <div className={`text-center py-6 ${muted}`}>
+                                        <Archive size={24} className="mx-auto mb-2 opacity-50" />
+                                        <p className="text-[10px]">Cliquez sur "Rafraîchir" pour charger les logs</p>
+                                    </div>
+                                ) : (
+                                    <div className="overflow-x-auto max-h-64 overflow-y-auto">
+                                        <table className="w-full text-xs">
+                                            <thead className={`sticky top-0 ${theme === 'dark' ? 'bg-slate-700' : 'bg-slate-100'}`}>
+                                                <tr>
+                                                    <th className="px-2 py-1.5 text-left text-[9px] font-black uppercase">Date</th>
+                                                    <th className="px-2 py-1.5 text-left text-[9px] font-black uppercase">Type</th>
+                                                    <th className="px-2 py-1.5 text-left text-[9px] font-black uppercase">Action</th>
+                                                    <th className="px-2 py-1.5 text-left text-[9px] font-black uppercase">Utilisateur</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody className={`divide-y ${theme === 'dark' ? 'divide-slate-700' : 'divide-slate-100'}`}>
+                                                {auditLogs.slice(0, 50).map((log: any) => (
+                                                    <tr key={log.id} className="hover:bg-slate-700/30 transition">
+                                                        <td className="px-2 py-1.5 font-mono text-[9px]">
+                                                            {new Date(log.createdAt).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}
+                                                        </td>
+                                                        <td className="px-2 py-1.5">
+                                                            <span className={`px-1.5 py-0.5 rounded text-[8px] font-black ${log.entityType === 'Agent' ? 'bg-purple-500/20 text-purple-400' :
+                                                                log.entityType === 'Company' ? 'bg-blue-500/20 text-blue-400' :
+                                                                    log.entityType === 'JobRole' ? 'bg-amber-500/20 text-amber-400' :
+                                                                        log.entityType === 'TrainingModule' ? 'bg-green-500/20 text-green-400' :
+                                                                            'bg-slate-500/20 text-slate-400'
+                                                                }`}>
+                                                                {log.entityType}
+                                                            </span>
+                                                        </td>
+                                                        <td className="px-2 py-1.5">
+                                                            <span className={`px-1.5 py-0.5 rounded text-[8px] font-black ${log.action === 'CREATE' ? 'bg-green-500/20 text-green-400' :
+                                                                log.action === 'UPDATE' ? 'bg-blue-500/20 text-blue-400' :
+                                                                    log.action === 'DELETE' ? 'bg-red-500/20 text-red-400' :
+                                                                        'bg-slate-500/20 text-slate-400'
+                                                                }`}>
+                                                                {log.action}
+                                                            </span>
+                                                        </td>
+                                                        <td className="px-2 py-1.5 text-[10px]">{log.userName || 'Système'}</td>
+                                                    </tr>
+                                                ))}
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                )}
+                            </div>
+
+                            {/* Inactive Agents Section */}
+                            {inactiveAgents.length > 0 && (
+                                <div className={`mt-4 rounded-2xl border p-4 ${theme === 'dark' ? 'bg-slate-800/50 border-slate-700' : 'bg-white border-slate-200'}`}>
+                                    <h3 className="font-black text-sm mb-3 flex items-center gap-2">
+                                        <Users size={14} className="text-slate-400" />
+                                        Agents Inactifs ({inactiveAgents.length})
+                                    </h3>
+                                    <div className="grid grid-cols-4 gap-2">
+                                        {inactiveAgents.slice(0, 8).map((agent: any) => (
+                                            <div key={agent.id} className={`p-2 rounded-xl ${theme === 'dark' ? 'bg-slate-700/50' : 'bg-slate-100'}`}>
+                                                <p className="font-bold text-[10px]">{agent.firstName} {agent.lastName}</p>
+                                                <p className={`text-[9px] ${muted}`}>{agent.matricule}</p>
+                                                <span className={`text-[8px] px-1 py-0.5 rounded mt-1 inline-block ${agent.status === 'INACTIVE' ? 'bg-orange-500/20 text-orange-400' : 'bg-red-500/20 text-red-400'
+                                                    }`}>
+                                                    {agent.status}
+                                                </span>
+                                            </div>
+                                        ))}
+                                    </div>
+                                </div>
+                            )}
                         </div>
                     )
                 }
@@ -1153,34 +1270,140 @@ export default function MasterDataPage() {
                             <div className="p-6 space-y-4">
                                 {editingType === 'COMPANY' && (
                                     <>
+                                        {/* Nom de l'entreprise */}
                                         <div>
-                                            <label className={`text-[10px] font-black uppercase ${muted}`}>Nom</label>
-                                            <input className={`w-full mt-1 px-4 py-3 rounded-2xl border ${input}`} value={currentItem.name || ''} onChange={e => setCurrentItem({ ...currentItem, name: e.target.value })} />
+                                            <label className={`text-[10px] font-black uppercase ${muted}`}>Nom de l'Entreprise</label>
+                                            <input
+                                                className={`w-full mt-1 px-4 py-3 rounded-2xl border ${input}`}
+                                                value={currentItem.name || ''}
+                                                onChange={e => setCurrentItem({ ...currentItem, name: e.target.value })}
+                                                placeholder="Ex: EPS Contractors"
+                                            />
                                         </div>
+
+                                        {/* Département de Rattachement */}
+                                        <div>
+                                            <label className={`text-[10px] font-black uppercase ${muted}`}>Département de Rattachement</label>
+                                            <select
+                                                className={`w-full mt-1 px-4 py-3 rounded-2xl border ${input}`}
+                                                value={currentItem.parentDepartmentId || ''}
+                                                onChange={e => setCurrentItem({ ...currentItem, parentDepartmentId: e.target.value || null })}
+                                                title="Sélectionner le département"
+                                            >
+                                                <option value="">-- Choisir un département --</option>
+                                                {departments.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}
+                                            </select>
+                                        </div>
+
+                                        {/* Capacité RH - TRÈS IMPORTANT */}
+                                        <div className={`rounded-2xl border p-4 ${theme === 'dark' ? 'bg-purple-500/10 border-purple-500/30' : 'bg-purple-50 border-purple-200'}`}>
+                                            <label className={`text-[10px] font-black uppercase text-purple-400 flex items-center gap-2`}>
+                                                <Users size={12} /> Capacité Ressources Humaines
+                                            </label>
+                                            <p className={`text-[9px] ${muted} mt-1`}>Nombre d'employés que ce contractor peut fournir</p>
+                                            <input
+                                                type="number"
+                                                className={`w-full mt-2 px-4 py-3 rounded-2xl border ${input} text-xl font-black text-center`}
+                                                value={currentItem.hrCapacity || 0}
+                                                onChange={e => setCurrentItem({ ...currentItem, hrCapacity: Number(e.target.value) })}
+                                                placeholder="0"
+                                                min={0}
+                                            />
+                                        </div>
+
+                                        {/* Contact */}
                                         <div className="grid grid-cols-2 gap-4">
                                             <div>
-                                                <label className={`text-[10px] font-black uppercase ${muted}`}>Type</label>
-                                                <select className={`w-full mt-1 px-4 py-3 rounded-2xl border ${input}`} value={currentItem.type || 'INTERNAL'} onChange={e => setCurrentItem({ ...currentItem, type: e.target.value })}>
-                                                    <option value="INTERNAL">Interne</option>
-                                                    <option value="CONTRACTOR">Contractant</option>
-                                                </select>
+                                                <label className={`text-[10px] font-black uppercase ${muted}`}>Personne de Contact</label>
+                                                <input
+                                                    className={`w-full mt-1 px-4 py-3 rounded-2xl border ${input}`}
+                                                    value={currentItem.contactPerson || ''}
+                                                    onChange={e => setCurrentItem({ ...currentItem, contactPerson: e.target.value })}
+                                                    placeholder="Nom du manager"
+                                                />
                                             </div>
                                             <div>
-                                                <label className={`text-[10px] font-black uppercase ${muted}`}>Budget ($)</label>
-                                                <input type="number" className={`w-full mt-1 px-4 py-3 rounded-2xl border ${input}`} value={currentItem.budget || 0} onChange={e => setCurrentItem({ ...currentItem, budget: Number(e.target.value) })} />
+                                                <label className={`text-[10px] font-black uppercase ${muted}`}>Email</label>
+                                                <input
+                                                    type="email"
+                                                    className={`w-full mt-1 px-4 py-3 rounded-2xl border ${input}`}
+                                                    value={currentItem.email || ''}
+                                                    onChange={e => setCurrentItem({ ...currentItem, email: e.target.value })}
+                                                    placeholder="contact@entreprise.com"
+                                                />
                                             </div>
                                         </div>
-                                        {currentItem.type === 'CONTRACTOR' && (
-                                            <div>
-                                                <label className={`text-[10px] font-black uppercase ${muted}`}>Département de Rattachement</label>
-                                                <select className={`w-full mt-1 px-4 py-3 rounded-2xl border ${input}`} value={currentItem.parentDeptId || ''} onChange={e => setCurrentItem({ ...currentItem, parentDeptId: e.target.value })}>
-                                                    <option value="">-- Aucun --</option>
-                                                    {departments.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}
-                                                </select>
+
+                                        {/* Sous-Départements & Équipes - pour traçabilité AssetForce */}
+                                        <div className={`rounded-2xl border p-4 ${theme === 'dark' ? 'bg-cyan-500/10 border-cyan-500/30' : 'bg-cyan-50 border-cyan-200'}`}>
+                                            <div className="flex items-center justify-between mb-3">
+                                                <label className={`text-[10px] font-black uppercase text-cyan-400 flex items-center gap-2`}>
+                                                    <Building2 size={12} /> Structure Organisationnelle
+                                                </label>
                                             </div>
-                                        )}
+                                            <p className={`text-[9px] ${muted} mb-4`}>Déclarez les sous-départements et équipes pour la traçabilité AssetForce</p>
+
+                                            {/* Sous-Départements dynamiques */}
+                                            <div className="mb-4">
+                                                <div className="flex items-center justify-between mb-2">
+                                                    <span className={`text-[9px] font-black uppercase ${muted}`}>Sous-Départements</span>
+                                                    <button type="button" onClick={() => setCurrentItem({ ...currentItem, subDepartments: [...(currentItem.subDepartments || []), { name: '', responsable: '' }] })} className="px-2 py-1 bg-cyan-500/20 text-cyan-400 rounded-lg text-[9px] font-black flex items-center gap-1 hover:bg-cyan-500/30">
+                                                        <Plus size={10} /> Ajouter
+                                                    </button>
+                                                </div>
+                                                {(currentItem.subDepartments || []).length === 0 ? (
+                                                    <div className={`text-center py-3 rounded-xl border border-dashed ${theme === 'dark' ? 'border-slate-600' : 'border-slate-300'}`}>
+                                                        <p className={`text-[9px] ${muted}`}>Aucun sous-département. Cliquez + Ajouter</p>
+                                                    </div>
+                                                ) : (
+                                                    <div className="space-y-2">
+                                                        {(currentItem.subDepartments || []).map((dept: any, idx: number) => (
+                                                            <div key={idx} className={`flex items-center gap-2 p-2 rounded-xl ${theme === 'dark' ? 'bg-slate-800/50' : 'bg-slate-100'}`}>
+                                                                <span className="text-[9px] font-bold text-cyan-400 w-6">{idx + 1}.</span>
+                                                                <input className={`flex-1 px-2 py-1.5 rounded-lg border text-[10px] ${input}`} value={dept.name || ''} onChange={e => { const u = [...(currentItem.subDepartments || [])]; u[idx] = { ...u[idx], name: e.target.value }; setCurrentItem({ ...currentItem, subDepartments: u }); }} placeholder="Nom du sous-département" />
+                                                                <input className={`w-28 px-2 py-1.5 rounded-lg border text-[10px] ${input}`} value={dept.responsable || ''} onChange={e => { const u = [...(currentItem.subDepartments || [])]; u[idx] = { ...u[idx], responsable: e.target.value }; setCurrentItem({ ...currentItem, subDepartments: u }); }} placeholder="Responsable" />
+                                                                <button type="button" onClick={() => setCurrentItem({ ...currentItem, subDepartments: (currentItem.subDepartments || []).filter((_: any, i: number) => i !== idx) })} className="p-1 rounded-lg bg-red-500/20 text-red-400 hover:bg-red-500/30"><Trash2 size={10} /></button>
+                                                            </div>
+                                                        ))}
+                                                    </div>
+                                                )}
+                                            </div>
+
+                                            {/* Équipes dynamiques */}
+                                            <div>
+                                                <div className="flex items-center justify-between mb-2">
+                                                    <span className={`text-[9px] font-black uppercase ${muted}`}>Équipes</span>
+                                                    <button type="button" onClick={() => setCurrentItem({ ...currentItem, teamsList: [...(currentItem.teamsList || []), { name: '', shift: 'JOUR', effectif: 0 }] })} className="px-2 py-1 bg-purple-500/20 text-purple-400 rounded-lg text-[9px] font-black flex items-center gap-1 hover:bg-purple-500/30">
+                                                        <Plus size={10} /> Ajouter
+                                                    </button>
+                                                </div>
+                                                {(currentItem.teamsList || []).length === 0 ? (
+                                                    <div className={`text-center py-3 rounded-xl border border-dashed ${theme === 'dark' ? 'border-slate-600' : 'border-slate-300'}`}>
+                                                        <p className={`text-[9px] ${muted}`}>Aucune équipe. Cliquez + Ajouter</p>
+                                                    </div>
+                                                ) : (
+                                                    <div className="space-y-2">
+                                                        {(currentItem.teamsList || []).map((team: any, idx: number) => (
+                                                            <div key={idx} className={`flex items-center gap-2 p-2 rounded-xl ${theme === 'dark' ? 'bg-slate-800/50' : 'bg-slate-100'}`}>
+                                                                <span className="text-[9px] font-bold text-purple-400 w-6">{idx + 1}.</span>
+                                                                <input className={`flex-1 px-2 py-1.5 rounded-lg border text-[10px] ${input}`} value={team.name || ''} onChange={e => { const u = [...(currentItem.teamsList || [])]; u[idx] = { ...u[idx], name: e.target.value }; setCurrentItem({ ...currentItem, teamsList: u }); }} placeholder="Nom de l'équipe" />
+                                                                <select className={`w-20 px-1 py-1.5 rounded-lg border text-[10px] ${input}`} value={team.shift || 'JOUR'} onChange={e => { const u = [...(currentItem.teamsList || [])]; u[idx] = { ...u[idx], shift: e.target.value }; setCurrentItem({ ...currentItem, teamsList: u }); }} title="Shift">
+                                                                    <option value="JOUR">Jour</option>
+                                                                    <option value="NUIT">Nuit</option>
+                                                                    <option value="MIXTE">Mixte</option>
+                                                                </select>
+                                                                <input type="number" className={`w-14 px-1 py-1.5 rounded-lg border text-[10px] text-center ${input}`} value={team.effectif || 0} onChange={e => { const u = [...(currentItem.teamsList || [])]; u[idx] = { ...u[idx], effectif: Number(e.target.value) }; setCurrentItem({ ...currentItem, teamsList: u }); }} placeholder="Eff." min={0} />
+                                                                <button type="button" onClick={() => setCurrentItem({ ...currentItem, teamsList: (currentItem.teamsList || []).filter((_: any, i: number) => i !== idx) })} className="p-1 rounded-lg bg-red-500/20 text-red-400 hover:bg-red-500/30"><Trash2 size={10} /></button>
+                                                            </div>
+                                                        ))}
+                                                    </div>
+                                                )}
+                                            </div>
+                                        </div>
                                     </>
                                 )}
+
+
 
                                 {editingType === 'DEPT' && (
                                     <>
@@ -1232,6 +1455,37 @@ export default function MasterDataPage() {
                                                     {departments.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}
                                                 </select>
                                             </div>
+                                        </div>
+                                        {/* Manager (Reports To) & Job Role */}
+                                        <div className="grid grid-cols-2 gap-4">
+                                            <div>
+                                                <label className={`text-[10px] font-black uppercase ${muted}`}>Manager (Reports To)</label>
+                                                <select className={`w-full mt-1 px-4 py-3 rounded-2xl border ${input}`} value={currentItem.managerId || ''} onChange={e => setCurrentItem({ ...currentItem, managerId: e.target.value || null })}>
+                                                    <option value="">-- Aucun (Top Level) --</option>
+                                                    {people.filter(p => p.id !== currentItem.id).map(p => (
+                                                        <option key={p.id} value={p.id}>{p.firstName} {p.lastName} ({p.matricule})</option>
+                                                    ))}
+                                                </select>
+                                            </div>
+                                            <div>
+                                                <label className={`text-[10px] font-black uppercase ${muted}`}>Job Role</label>
+                                                <select className={`w-full mt-1 px-4 py-3 rounded-2xl border ${input}`} value={currentItem.jobRoleId || ''} onChange={e => setCurrentItem({ ...currentItem, jobRoleId: e.target.value || null })}>
+                                                    <option value="">-- Aucun --</option>
+                                                    {jobRoles.map(r => (
+                                                        <option key={r.id} value={r.id}>{r.code} - {r.name}</option>
+                                                    ))}
+                                                </select>
+                                            </div>
+                                        </div>
+                                        {/* Status */}
+                                        <div>
+                                            <label className={`text-[10px] font-black uppercase ${muted}`}>Statut</label>
+                                            <select className={`w-full mt-1 px-4 py-3 rounded-2xl border ${input}`} value={currentItem.status || 'ACTIVE'} onChange={e => setCurrentItem({ ...currentItem, status: e.target.value })}>
+                                                <option value="ACTIVE">✅ Actif</option>
+                                                <option value="INACTIVE">⏸️ Inactif</option>
+                                                <option value="ON_LEAVE">🏖️ En congé</option>
+                                                <option value="TERMINATED">❌ Terminé</option>
+                                            </select>
                                         </div>
                                     </>
                                 )}
@@ -1294,7 +1548,19 @@ export default function MasterDataPage() {
                                                 <input className={`w-full mt-1 px-4 py-3 rounded-2xl border ${input}`} value={currentItem.title || ''} onChange={e => setCurrentItem({ ...currentItem, title: e.target.value })} />
                                             </div>
                                         </div>
-                                        <div className="grid grid-cols-3 gap-4">
+                                        {/* Category */}
+                                        <div>
+                                            <label className={`text-[10px] font-black uppercase ${muted}`}>Catégorie</label>
+                                            <select className={`w-full mt-1 px-4 py-3 rounded-2xl border ${input}`} value={currentItem.category || 'HSE'} onChange={e => setCurrentItem({ ...currentItem, category: e.target.value })}>
+                                                <option value="ONBOARDING">🎓 Onboarding</option>
+                                                <option value="HSE">🛡️ HSE (Health Safety Environment)</option>
+                                                <option value="VME">🚧 VME (Véhicules & Matériels)</option>
+                                                <option value="TECHNICAL">⚙️ Technical</option>
+                                                <option value="COMPUTER">💻 Computer / IT</option>
+                                                <option value="DEVELOPMENT">📈 Development</option>
+                                            </select>
+                                        </div>
+                                        <div className="grid grid-cols-4 gap-4">
                                             <div>
                                                 <label className={`text-[10px] font-black uppercase ${muted}`}>Durée (h)</label>
                                                 <input type="number" className={`w-full mt-1 px-4 py-3 rounded-2xl border ${input}`} value={currentItem.durationHours || ''} onChange={e => setCurrentItem({ ...currentItem, durationHours: Number(e.target.value) })} />
@@ -1307,28 +1573,57 @@ export default function MasterDataPage() {
                                                 <label className={`text-[10px] font-black uppercase ${muted}`}>Coût ($)</label>
                                                 <input type="number" className={`w-full mt-1 px-4 py-3 rounded-2xl border ${input}`} value={currentItem.costPerSession || ''} onChange={e => setCurrentItem({ ...currentItem, costPerSession: Number(e.target.value) })} />
                                             </div>
+                                            <div>
+                                                <label className={`text-[10px] font-black uppercase ${muted}`}>Capacité Max</label>
+                                                <input type="number" className={`w-full mt-1 px-4 py-3 rounded-2xl border ${input}`} value={currentItem.maxCapacity || 20} onChange={e => setCurrentItem({ ...currentItem, maxCapacity: Number(e.target.value) })} placeholder="20" />
+                                            </div>
                                         </div>
                                     </>
                                 )}
 
                                 {editingType === 'TRAINER' && (
                                     <>
-                                        <div>
-                                            <label className={`text-[10px] font-black uppercase ${muted}`}>Nom</label>
-                                            <input className={`w-full mt-1 px-4 py-3 rounded-2xl border ${input}`} value={currentItem.name || ''} onChange={e => setCurrentItem({ ...currentItem, name: e.target.value })} />
+                                        <div className="grid grid-cols-2 gap-4">
+                                            <div>
+                                                <label className={`text-[10px] font-black uppercase ${muted}`}>Prénom</label>
+                                                <input className={`w-full mt-1 px-4 py-3 rounded-2xl border ${input}`} value={currentItem.firstName || ''} onChange={e => setCurrentItem({ ...currentItem, firstName: e.target.value })} />
+                                            </div>
+                                            <div>
+                                                <label className={`text-[10px] font-black uppercase ${muted}`}>Nom</label>
+                                                <input className={`w-full mt-1 px-4 py-3 rounded-2xl border ${input}`} value={currentItem.lastName || ''} onChange={e => setCurrentItem({ ...currentItem, lastName: e.target.value })} />
+                                            </div>
                                         </div>
                                         <div className="grid grid-cols-2 gap-4">
                                             <div>
                                                 <label className={`text-[10px] font-black uppercase ${muted}`}>Type</label>
                                                 <select className={`w-full mt-1 px-4 py-3 rounded-2xl border ${input}`} value={currentItem.type || 'INTERNAL'} onChange={e => setCurrentItem({ ...currentItem, type: e.target.value })}>
-                                                    <option value="INTERNAL">Interne</option>
-                                                    <option value="EXTERNAL">Externe</option>
+                                                    <option value="INTERNAL">🏢 Interne</option>
+                                                    <option value="EXTERNAL">🌐 Externe</option>
                                                 </select>
                                             </div>
                                             <div>
                                                 <label className={`text-[10px] font-black uppercase ${muted}`}>Spécialité</label>
-                                                <input className={`w-full mt-1 px-4 py-3 rounded-2xl border ${input}`} value={currentItem.specialty || ''} onChange={e => setCurrentItem({ ...currentItem, specialty: e.target.value })} />
+                                                <input className={`w-full mt-1 px-4 py-3 rounded-2xl border ${input}`} value={currentItem.specialty || ''} onChange={e => setCurrentItem({ ...currentItem, specialty: e.target.value })} placeholder="HSE, VME, etc." />
                                             </div>
+                                        </div>
+                                        <div className="grid grid-cols-2 gap-4">
+                                            <div>
+                                                <label className={`text-[10px] font-black uppercase ${muted}`}>Heures Max/Semaine</label>
+                                                <input type="number" className={`w-full mt-1 px-4 py-3 rounded-2xl border ${input}`} value={currentItem.maxHoursPerWeek || 40} onChange={e => setCurrentItem({ ...currentItem, maxHoursPerWeek: Number(e.target.value) })} />
+                                            </div>
+                                            <div>
+                                                <label className={`text-[10px] font-black uppercase ${muted}`}>Agent Lié (si interne)</label>
+                                                <select className={`w-full mt-1 px-4 py-3 rounded-2xl border ${input}`} value={currentItem.agentId || ''} onChange={e => setCurrentItem({ ...currentItem, agentId: e.target.value || null })}>
+                                                    <option value="">-- Aucun --</option>
+                                                    {people.map(p => (
+                                                        <option key={p.id} value={p.id}>{p.firstName} {p.lastName} ({p.matricule})</option>
+                                                    ))}
+                                                </select>
+                                            </div>
+                                        </div>
+                                        <div>
+                                            <label className={`text-[10px] font-black uppercase ${muted}`}>Certification</label>
+                                            <input className={`w-full mt-1 px-4 py-3 rounded-2xl border ${input}`} value={currentItem.certification || ''} onChange={e => setCurrentItem({ ...currentItem, certification: e.target.value })} placeholder="Certifié VME Level 2" />
                                         </div>
                                     </>
                                 )}
@@ -1343,14 +1638,112 @@ export default function MasterDataPage() {
                 )
             }
 
+            {/* ═══ IMPORT MODAL ═══ */}
+            {
+                isImportModalOpen && (
+                    <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+                        <div className={`w-full max-w-2xl rounded-3xl shadow-2xl overflow-hidden ${theme === 'dark' ? 'bg-slate-900 border border-slate-700' : 'bg-white border border-slate-200'}`}>
+                            <div className={`px-6 py-4 flex items-center justify-between border-b ${theme === 'dark' ? 'border-slate-700' : 'border-slate-200'}`}>
+                                <div className="flex items-center gap-3">
+                                    <div className="w-10 h-10 rounded-xl bg-emerald-500/20 flex items-center justify-center">
+                                        <Database size={20} className="text-emerald-400" />
+                                    </div>
+                                    <div>
+                                        <h3 className="font-black text-lg">Importer des Données</h3>
+                                        <p className={`text-[10px] ${muted}`}>Importez vos contractors depuis un fichier Excel</p>
+                                    </div>
+                                </div>
+                                <button onClick={() => { setIsImportModalOpen(false); setImportFile(null); }} className={`p-2 rounded-full ${input}`}><X size={16} /></button>
+                            </div>
+
+                            <div className="p-6 space-y-6">
+                                {/* Template Download */}
+                                <div className={`rounded-2xl border p-4 ${theme === 'dark' ? 'bg-blue-500/10 border-blue-500/30' : 'bg-blue-50 border-blue-200'}`}>
+                                    <div className="flex items-center justify-between">
+                                        <div>
+                                            <p className="font-bold text-sm text-blue-400">1. Téléchargez le Template</p>
+                                            <p className={`text-[10px] ${muted} mt-1`}>Téléchargez le modèle CSV avec les colonnes pour sous-départements et équipes</p>
+                                        </div>
+                                        <a
+                                            href="/templates/import-contractors.csv"
+                                            download="import-contractors-template.csv"
+                                            className="px-4 py-2 bg-blue-500 text-white rounded-2xl text-[10px] font-black flex items-center gap-2 hover:bg-blue-600 transition"
+                                        >
+                                            <Database size={12} /> Template CSV
+                                        </a>
+                                    </div>
+                                </div>
+
+                                {/* File Upload */}
+                                <div className={`rounded-2xl border-2 border-dashed p-8 text-center ${theme === 'dark' ? 'border-slate-600 hover:border-emerald-500/50' : 'border-slate-300 hover:border-emerald-400'} transition cursor-pointer`}>
+                                    <input
+                                        type="file"
+                                        accept=".xlsx,.xls,.csv"
+                                        onChange={(e) => setImportFile(e.target.files?.[0] || null)}
+                                        className="hidden"
+                                        id="import-file-input"
+                                    />
+                                    <label htmlFor="import-file-input" className="cursor-pointer block">
+                                        <Database size={40} className={`mx-auto mb-4 ${importFile ? 'text-emerald-400' : muted}`} />
+                                        {importFile ? (
+                                            <div>
+                                                <p className="font-bold text-emerald-400">{importFile.name}</p>
+                                                <p className={`text-[10px] ${muted} mt-1`}>{(importFile.size / 1024).toFixed(1)} KB</p>
+                                            </div>
+                                        ) : (
+                                            <div>
+                                                <p className="font-bold text-sm">2. Déposez votre fichier ici</p>
+                                                <p className={`text-[10px] ${muted} mt-1`}>Formats acceptés: .xlsx, .xls, .csv</p>
+                                            </div>
+                                        )}
+                                    </label>
+                                </div>
+
+                                {/* Data Format Info */}
+                                <div className={`rounded-2xl border p-4 ${theme === 'dark' ? 'bg-slate-800/50 border-slate-700' : 'bg-slate-50 border-slate-200'}`}>
+                                    <p className="font-bold text-xs mb-2">Colonnes Attendues:</p>
+                                    <div className="flex flex-wrap gap-2">
+                                        {['Nom', 'Dép.', 'Cap. RH', 'Contact', 'Email', 'Sous-Dép 1', 'Resp. 1', 'Sous-Dép 2', 'Resp. 2', 'Équipe', 'Shift', 'Effectif'].map(col => (
+                                            <span key={col} className={`px-2 py-1 rounded-lg text-[9px] font-black ${theme === 'dark' ? 'bg-slate-700 text-slate-300' : 'bg-slate-200 text-slate-600'}`}>
+                                                {col}
+                                            </span>
+                                        ))}
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div className="px-6 py-4 bg-slate-800/30 flex justify-end gap-3 border-t border-slate-700/50">
+                                <button onClick={() => { setIsImportModalOpen(false); setImportFile(null); }} className={`px-6 py-2 rounded-2xl text-[10px] font-black ${muted}`}>Annuler</button>
+                                <button
+                                    onClick={() => {
+                                        if (importFile) {
+                                            showToast('Import en cours de développement - Fonctionnalité à venir!', 'success');
+                                            setIsImportModalOpen(false);
+                                            setImportFile(null);
+                                        }
+                                    }}
+                                    disabled={!importFile || isImporting}
+                                    className={`px-6 py-2 rounded-2xl text-[10px] font-black flex items-center gap-2 ${importFile ? 'bg-emerald-500 text-white hover:bg-emerald-600' : 'bg-slate-700 text-slate-500 cursor-not-allowed'}`}
+                                >
+                                    {isImporting ? <Loader2 size={12} className="animate-spin" /> : <Database size={12} />}
+                                    {isImporting ? 'Importation...' : 'Importer'}
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                )
+            }
+
             {/* ═══ TOAST NOTIFICATION ═══ */}
-            {toast && (
-                <Toast
-                    message={toast.message}
-                    type={toast.type}
-                    onClose={() => setToast(null)}
-                />
-            )}
+            {
+                toast && (
+                    <Toast
+                        message={toast.message}
+                        type={toast.type}
+                        onClose={() => setToast(null)}
+                    />
+                )
+            }
         </div >
     );
 }

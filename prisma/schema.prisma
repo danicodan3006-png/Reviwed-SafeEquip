@@ -20,6 +20,7 @@ model Department {
   icon      String    // Nom de l'icône Lucide (ex: "HardHat")
   color     String    // Couleur CSS (blue, amber, cyan, emerald)
   sections  Section[]
+  contractors Company[] // Entreprises contractantes rattachées
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
 }
@@ -112,6 +113,13 @@ model Company {
   contactPerson String?
   email         String?
   
+  // Contractor: rattachement à un département
+  parentDepartmentId String?
+  parentDepartment   Department?   @relation(fields: [parentDepartmentId], references: [id])
+  
+  // Capacité Ressources Humaines (important pour contractors)
+  hrCapacity    Int               @default(0)  // Nombre d'employés que le contractor peut fournir
+  
   // Onboarding Status
   setupCompletedAt DateTime?      // Null = wizard not completed
   
@@ -128,6 +136,8 @@ model Company {
   
   createdAt     DateTime          @default(now())
   updatedAt     DateTime          @updatedAt
+  
+  @@index([parentDepartmentId])
 }
 
 // ═══════════════════════════════════════════════════════════════
