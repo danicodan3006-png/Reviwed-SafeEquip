@@ -17,7 +17,8 @@ import {
     updateTrainingModule, deleteTrainingModule,
     updateTrainer, deleteTrainer, addTrainerQualification, removeTrainerQualification,
     createPolicyRule, updatePolicyRule, togglePolicyRule, deletePolicyRule,
-    updateAgentJobRole, updateAgentManager, logAuditEvent, getAuditLogs, getInactiveAgents
+    updateAgentJobRole, updateAgentManager, logAuditEvent, getAuditLogs, getInactiveAgents,
+    getAgentCapacity
 } from '@/lib/actions/resources';
 import { seedResourcesForCompany, checkIfNeedsSeeding } from '@/lib/seed/seed-resources';
 import { useTenant } from '@/lib/TenantProvider';
@@ -367,6 +368,7 @@ export default function MasterDataPage() {
     const [auditLogs, setAuditLogs] = useState<any[]>([]);
     const [inactiveAgents, setInactiveAgents] = useState<any[]>([]);
     const [stats, setStats] = useState<any>(null);
+    const [agentCapacity, setAgentCapacity] = useState<{ declared: number; current: number }>({ declared: 0, current: 0 });
     const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
     const [isSeeding, setIsSeeding] = useState(false);
 
@@ -398,7 +400,8 @@ export default function MasterDataPage() {
                 const companyId = currentTenant?.id;
                 const [
                     companiesData, agentsData, trainersData, modulesData, statsData,
-                    jobRolesData, policyRulesData, archiveStatsData, departmentsData
+                    jobRolesData, policyRulesData, archiveStatsData, departmentsData,
+                    capacityData
                 ] = await Promise.all([
                     getCompanies(),
                     getAgentsWithHierarchy(companyId),
@@ -408,7 +411,8 @@ export default function MasterDataPage() {
                     getJobRoles(companyId),
                     getPolicyRules(),
                     getArchiveStats(),
-                    getDepartments()
+                    getDepartments(),
+                    getAgentCapacity(companyId)
                 ]);
 
                 setCompanies(companiesData.map((c: any) => ({ ...c, budget: 50000, type: c.type })));
@@ -441,6 +445,7 @@ export default function MasterDataPage() {
                 setPolicyRules(policyRulesData);
                 setArchiveStats(archiveStatsData);
                 setStats(statsData);
+                setAgentCapacity(capacityData || { declared: 0, current: 0 });
                 setDepartments(departmentsData.map((d: any) => ({
                     id: d.id,
                     name: d.name,
@@ -749,7 +754,7 @@ export default function MasterDataPage() {
             <main className="p-4">
                 {/* KPI Bar */}
                 <div className="grid grid-cols-5 gap-3 mb-4">
-                    <KpiCard label={t.totalBudget} value={`$${(totalBudget / 1000).toFixed(0)}k`} icon={DollarSign} color="green" theme={theme} />
+                    <CapacityGauge declared={agentCapacity.declared} current={agentCapacity.current} theme={theme} />
                     <KpiCard label={t.entities} value={companies.length.toString()} icon={Building2} color="blue" theme={theme} />
                     <KpiCard label={t.employees} value={people.length.toString()} icon={Users} color="purple" theme={theme} />
                     <KpiCard label={t.modules} value={modules.length.toString()} icon={BookOpen} color="orange" theme={theme} />
@@ -1945,3 +1950,67 @@ function KpiCard({ label, value, icon: Icon, color, theme }: { label: string; va
         </div>
     );
 }
+
+// ═══════════════════════════════════════════════════════════════════════
+// CAPACITY GAUGE COMPONENT - Declared vs Current Agents
+// ═══════════════════════════════════════════════════════════════════════
+function CapacityGauge({ declared, current, theme }: { declared: number; current: number; theme: 'dark' | 'light' }) {
+    const percentage = declared > 0 ? Math.min((current / declared) * 100, 100) : 0;
+    const remaining = Math.max(declared - current, 0);
+    const isOverCapacity = current > declared;
+    const isNearLimit = percentage >= 80 && percentage < 100;
+
+    // Color based on capacity status
+    const getBarColor = () => {
+        if (isOverCapacity) return 'from-red-500 to-red-600';
+        if (isNearLimit) return 'from-orange-500 to-amber-500';
+        return 'from-green-500 to-emerald-500';
+    };
+
+    const getStatusText = () => {
+        if (isOverCapacity) return `+${current - declared} excédent`;
+        if (remaining === 0) return 'Capacité atteinte';
+        return `${remaining} disponibles`;
+    };
+
+    return (
+        <div className={`p-4 rounded-3xl border ${theme === 'dark' ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'}`}>
+            <div className="flex items-center gap-3">
+                <div className={`w-10 h-10 rounded-xl bg-gradient-to-br ${getBarColor()} flex items-center justify-center shadow-lg`}>
+                    <Users className="text-white" size={18} />
+                </div>
+                <div className="flex-1">
+                    <div className="flex items-center justify-between mb-1">
+                        <p className={`text-[9px] font-black uppercase ${theme === 'dark' ? 'text-slate-500' : 'text-slate-400'}`}>
+                            Capacité Agents
+                        </p>
+                        <span className={`text-[8px] font-bold px-1.5 py-0.5 rounded-lg ${isOverCapacity
+                                ? 'bg-red-500/20 text-red-400'
+                                : isNearLimit
+                                    ? 'bg-orange-500/20 text-orange-400'
+                                    : 'bg-green-500/20 text-green-400'
+                            }`}>
+                            {getStatusText()}
+                        </span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                        <span className={`text-lg font-black font-mono ${theme === 'dark' ? 'text-white' : 'text-slate-800'}`}>
+                            {current}
+                        </span>
+                        <span className={`text-xs ${theme === 'dark' ? 'text-slate-500' : 'text-slate-400'}`}>
+                            / {declared}
+                        </span>
+                    </div>
+                    {/* Progress Bar */}
+                    <div className={`mt-2 h-1.5 rounded-full overflow-hidden ${theme === 'dark' ? 'bg-slate-700' : 'bg-slate-200'}`}>
+                        <div
+                            className={`h-full rounded-full bg-gradient-to-r ${getBarColor()} transition-all duration-500`}
+                            style={{ width: `${Math.min(percentage, 100)}%` }}
+                        />
+                    </div>
+                </div>
+            </div>
+        </div>
+    );
+}
+

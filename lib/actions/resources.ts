@@ -416,3 +416,35 @@ export async function getArchiveStats() {
         completedSessions: trainingSessions
     };
 }
+
+// ─────────────────────────────────────────────────────────────
+// AGENT CAPACITY - Declared vs Current Comparison
+// ─────────────────────────────────────────────────────────────
+
+export async function getAgentCapacity(companyId?: string): Promise<{ declared: number; current: number }> {
+    if (!companyId) {
+        // Return default values if no company
+        const totalAgents = await prisma.agent.count();
+        return { declared: totalAgents || 1000, current: totalAgents };
+    }
+
+    // Get the Prospect linked to this company (via createdCompanyId)
+    const prospect = await prisma.prospect.findFirst({
+        where: { createdCompanyId: companyId },
+        select: { agents: true }
+    });
+
+    // Get current agent count for this company
+    const currentAgents = await prisma.agent.count({
+        where: { companyId }
+    });
+
+    // Declared capacity from prospect (or fallback to current count if no prospect found)
+    const declaredCapacity = prospect?.agents || currentAgents || 1000;
+
+    return {
+        declared: declaredCapacity,
+        current: currentAgents
+    };
+}
+
