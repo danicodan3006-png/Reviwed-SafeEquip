@@ -1283,82 +1283,191 @@ export default function MasterDataPage() {
                             <div className="flex items-center justify-between mb-6">
                                 <h2 className="font-black text-sm flex items-center gap-2">
                                     <Settings2 size={18} className="text-indigo-400" />
-                                    Policy Engine - Règles Métier
+                                    Politiques de Formation - Définissez vos règles
                                 </h2>
                                 <button onClick={() => openModal('POLICY')} className="px-3 py-1.5 bg-indigo-600 text-white rounded-3xl text-[9px] font-black flex items-center gap-1">
                                     <Plus size={12} /> Nouvelle Règle
                                 </button>
                             </div>
 
-                            {/* Dynamic Policy Rules from Database */}
-                            <div className="grid grid-cols-2 gap-4">
-                                {policyRules.length === 0 ? (
-                                    <div className={`col-span-2 text-center py-8 ${muted}`}>
-                                        <Settings2 size={32} className="mx-auto mb-2 opacity-50" />
-                                        <p className="text-sm font-bold">Aucune règle définie</p>
-                                        <p className="text-[10px]">Cliquez sur "Nouvelle Règle" pour commencer</p>
-                                    </div>
-                                ) : (
-                                    policyRules.map((rule: any) => {
-                                        const typeColors: Record<string, { bg: string; text: string; border: string }> = {
-                                            ROUTINE: { bg: 'from-green-500/10 to-emerald-500/5', text: 'text-green-400', border: 'border-green-500/30' },
-                                            VALIDITY: { bg: 'from-blue-500/10 to-indigo-500/5', text: 'text-blue-400', border: 'border-blue-500/30' },
-                                            NOTIFICATION: { bg: 'from-orange-500/10 to-amber-500/5', text: 'text-orange-400', border: 'border-orange-500/30' },
-                                            BUDGET: { bg: 'from-red-500/10 to-rose-500/5', text: 'text-red-400', border: 'border-red-500/30' },
-                                        };
-                                        const colors = typeColors[rule.type] || typeColors.ROUTINE;
-                                        return (
-                                            <div key={rule.id} className={`rounded-2xl border p-4 group ${theme === 'dark' ? `bg-gradient-to-br ${colors.bg} ${colors.border}` : 'bg-white border-slate-200'} transition-all`}>
-                                                <div className="flex items-center justify-between mb-3">
-                                                    <div className="flex items-center gap-2">
-                                                        <Settings2 size={14} className={colors.text} />
-                                                        <h3 className="font-bold text-sm">{rule.name}</h3>
-                                                    </div>
-                                                    <div className="flex items-center gap-2">
-                                                        {/* Toggle Switch */}
-                                                        <button
-                                                            title={rule.isActive ? 'Désactiver' : 'Activer'}
-                                                            onClick={() => {
-                                                                togglePolicyRule(rule.id, !rule.isActive);
-                                                                setPolicyRules(prev => prev.map(p => p.id === rule.id ? { ...p, isActive: !p.isActive } : p));
-                                                                showToast(`Règle ${rule.isActive ? 'désactivée' : 'activée'}`, 'success');
-                                                            }}
-                                                            className={`relative w-10 h-5 rounded-full transition-all ${rule.isActive ? 'bg-green-500' : 'bg-slate-600'}`}
-                                                        >
-                                                            <span className={`absolute top-0.5 w-4 h-4 rounded-full bg-white transition-all ${rule.isActive ? 'left-5' : 'left-0.5'}`} />
-                                                        </button>
-                                                        <span className={`text-[9px] px-2 py-1 rounded-lg font-black ${rule.isActive ? `${colors.bg} ${colors.text}` : 'bg-slate-500/20 text-slate-400'}`}>
-                                                            {rule.isActive ? 'ACTIF' : 'INACTIF'}
-                                                        </span>
-                                                    </div>
-                                                </div>
-                                                <p className={`text-[10px] ${muted} mb-3`}>
-                                                    {rule.description || `Règle de type ${rule.type}`}
-                                                </p>
-                                                <div className="flex items-center justify-between">
-                                                    <span className={`text-[8px] px-1.5 py-0.5 rounded bg-slate-500/20 text-slate-400 font-mono`}>
-                                                        {rule.code}
-                                                    </span>
-                                                    <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition">
-                                                        <button title="Modifier règle" onClick={() => openModal('POLICY', rule)} className={`p-1 rounded-lg ${input}`}><Edit size={10} /></button>
-                                                        <button title="Supprimer règle" onClick={() => handleDelete(rule.id, 'POLICY')} className="p-1 rounded-lg bg-red-500/10 text-red-500"><Trash2 size={10} /></button>
-                                                    </div>
-                                                </div>
-                                            </div>
-                                        );
-                                    })
-                                )}
-                            </div>
+                            {/* 3-Section Layout */}
+                            <div className="space-y-6">
 
-                            {/* Link to Full Policy Engine */}
-                            <div className={`mt-4 p-4 rounded-2xl border flex items-center justify-between ${theme === 'dark' ? 'bg-indigo-500/10 border-indigo-500/30' : 'bg-indigo-50 border-indigo-200'}`}>
-                                <div>
-                                    <p className="font-black text-sm">Configuration Avancée</p>
-                                    <p className={`text-[10px] ${muted}`}>Gérer les seuils de certification, triggers et notifications</p>
+                                {/* ═══ SECTION 1: RÈGLES DE RECYCLAGE ═══ */}
+                                <div className={`rounded-2xl border p-4 ${theme === 'dark' ? 'bg-gradient-to-br from-green-500/10 to-emerald-500/5 border-green-500/30' : 'bg-green-50 border-green-200'}`}>
+                                    <h3 className="font-black text-sm flex items-center gap-2 text-green-400 mb-3">
+                                        <RefreshCw size={14} />
+                                        Règles de Recyclage
+                                    </h3>
+                                    <p className={`text-[10px] ${muted} mb-4`}>Définissez la fréquence de renouvellement des formations</p>
+
+                                    <div className="grid grid-cols-3 gap-2">
+                                        {policyRules.filter((r: any) => r.type === 'ROUTINE' || r.type === 'VALIDITY').length === 0 ? (
+                                            <div className={`col-span-3 text-center py-4 ${muted}`}>
+                                                <RefreshCw size={20} className="mx-auto mb-2 opacity-50" />
+                                                <p className="text-[10px]">Aucune règle de recyclage</p>
+                                            </div>
+                                        ) : (
+                                            policyRules.filter((r: any) => r.type === 'ROUTINE' || r.type === 'VALIDITY').map((rule: any) => {
+                                                const config = typeof rule.config === 'string' ? JSON.parse(rule.config || '{}') : (rule.config || {});
+                                                return (
+                                                    <div key={rule.id} className={`rounded-xl p-3 group ${theme === 'dark' ? 'bg-slate-800/50' : 'bg-white'} border ${rule.isActive ? 'border-green-500/30' : 'border-slate-600/30'}`}>
+                                                        <div className="flex items-center justify-between mb-2">
+                                                            <span className="text-[9px] font-mono font-black px-1.5 py-0.5 rounded bg-green-500/20 text-green-400">{rule.code}</span>
+                                                            <button
+                                                                onClick={() => {
+                                                                    togglePolicyRule(rule.id, !rule.isActive);
+                                                                    setPolicyRules(prev => prev.map(p => p.id === rule.id ? { ...p, isActive: !p.isActive } : p));
+                                                                }}
+                                                                className={`w-8 h-4 rounded-full transition ${rule.isActive ? 'bg-green-500' : 'bg-slate-600'} relative`}
+                                                            >
+                                                                <span className={`absolute top-0.5 w-3 h-3 rounded-full bg-white transition ${rule.isActive ? 'left-4' : 'left-0.5'}`} />
+                                                            </button>
+                                                        </div>
+                                                        <p className="font-bold text-xs mb-1">{rule.name}</p>
+                                                        <p className={`text-[9px] ${muted}`}>
+                                                            {config.frequency === 'ANNUAL' ? 'Annuel' : config.frequency === 'BIANNUAL' ? 'Semestriel' : config.frequency || '12 mois'}
+                                                            {config.alertDays ? ` • Alerte ${config.alertDays}j avant` : ''}
+                                                        </p>
+                                                        <div className="flex gap-1 mt-2 opacity-0 group-hover:opacity-100 transition">
+                                                            <button onClick={() => openModal('POLICY', rule)} className={`p-1 rounded ${input}`}><Edit size={10} /></button>
+                                                            <button onClick={() => handleDelete(rule.id, 'POLICY')} className="p-1 rounded bg-red-500/10 text-red-500"><Trash2 size={10} /></button>
+                                                        </div>
+                                                    </div>
+                                                );
+                                            })
+                                        )}
+                                    </div>
                                 </div>
-                                <a href="/policy-engine" className="px-4 py-2 bg-indigo-600 text-white rounded-xl text-[10px] font-black flex items-center gap-2 hover:bg-indigo-700 transition shadow-lg">
-                                    <Settings2 size={14} /> Ouvrir Policy Engine
-                                </a>
+
+                                {/* ═══ SECTION 2: OBLIGATIONS PAR POSTE ═══ */}
+                                <div className={`rounded-2xl border p-4 ${theme === 'dark' ? 'bg-gradient-to-br from-blue-500/10 to-indigo-500/5 border-blue-500/30' : 'bg-blue-50 border-blue-200'}`}>
+                                    <h3 className="font-black text-sm flex items-center gap-2 text-blue-400 mb-3">
+                                        <Briefcase size={14} />
+                                        Obligations par Poste (JobRole)
+                                    </h3>
+                                    <p className={`text-[10px] ${muted} mb-4`}>Formations obligatoires selon le poste occupé</p>
+
+                                    <div className="space-y-2">
+                                        {jobRoles.slice(0, 8).map((role: any) => {
+                                            // Find policies linked to this role
+                                            const rolePolicy = policyRules.find((r: any) => {
+                                                const config = typeof r.config === 'string' ? JSON.parse(r.config || '{}') : (r.config || {});
+                                                return config.jobRoleId === role.id;
+                                            });
+                                            const linkedModules = rolePolicy ? (typeof rolePolicy.config === 'string' ? JSON.parse(rolePolicy.config || '{}') : (rolePolicy.config || {})).modules || [] : [];
+
+                                            return (
+                                                <div key={role.id} className={`flex items-center justify-between p-2 rounded-xl ${theme === 'dark' ? 'bg-slate-800/50' : 'bg-white'}`}>
+                                                    <div className="flex items-center gap-2">
+                                                        <span className="text-[9px] font-mono font-black px-1.5 py-0.5 rounded bg-blue-500/20 text-blue-400">{role.code}</span>
+                                                        <span className="font-bold text-xs">{role.name}</span>
+                                                    </div>
+                                                    <div className="flex items-center gap-2">
+                                                        {linkedModules.length > 0 ? (
+                                                            <span className={`text-[9px] px-2 py-0.5 rounded-lg bg-emerald-500/20 text-emerald-400 font-bold`}>
+                                                                {linkedModules.length} formations
+                                                            </span>
+                                                        ) : (
+                                                            <span className={`text-[9px] ${muted}`}>Non configuré</span>
+                                                        )}
+                                                        <button
+                                                            onClick={() => openModal('POLICY', { type: 'JOBROLE', targetId: role.id, targetName: role.name })}
+                                                            className={`p-1 rounded ${input}`}
+                                                            title="Configurer"
+                                                        >
+                                                            <Settings2 size={10} />
+                                                        </button>
+                                                    </div>
+                                                </div>
+                                            );
+                                        })}
+                                        {jobRoles.length > 8 && (
+                                            <p className={`text-center text-[10px] ${muted} mt-2`}>+ {jobRoles.length - 8} autres postes</p>
+                                        )}
+                                    </div>
+                                </div>
+
+                                {/* ═══ SECTION 3: FORMATIONS ONBOARDING OBLIGATOIRES ═══ */}
+                                <div className={`rounded-2xl border p-4 ${theme === 'dark' ? 'bg-gradient-to-br from-purple-500/10 to-pink-500/5 border-purple-500/30' : 'bg-purple-50 border-purple-200'}`}>
+                                    <h3 className="font-black text-sm flex items-center gap-2 text-purple-400 mb-3">
+                                        <UserCheck size={14} />
+                                        Formations Onboarding Obligatoires
+                                    </h3>
+                                    <p className={`text-[10px] ${muted} mb-4`}>Formations automatiquement assignées aux nouveaux employés</p>
+
+                                    <div className="grid grid-cols-4 gap-2">
+                                        {modules.filter(m => m.category === 'ONBOARDING').length === 0 ? (
+                                            <div className={`col-span-4 text-center py-4 ${muted}`}>
+                                                <BookOpen size={20} className="mx-auto mb-2 opacity-50" />
+                                                <p className="text-[10px]">Aucun module Onboarding dans le catalogue</p>
+                                            </div>
+                                        ) : (
+                                            modules.filter(m => m.category === 'ONBOARDING').map((mod: any) => {
+                                                const isObligatory = policyRules.some((r: any) => {
+                                                    const config = typeof r.config === 'string' ? JSON.parse(r.config || '{}') : (r.config || {});
+                                                    return r.type === 'ONBOARDING' && (config.modules || []).includes(mod.id);
+                                                });
+                                                return (
+                                                    <div
+                                                        key={mod.id}
+                                                        className={`rounded-xl p-3 cursor-pointer transition ${isObligatory
+                                                                ? 'bg-purple-500/20 border border-purple-500/50'
+                                                                : `${theme === 'dark' ? 'bg-slate-800/50 hover:bg-slate-700/50' : 'bg-white hover:bg-slate-50'} border border-transparent`
+                                                            }`}
+                                                    >
+                                                        <div className="flex items-center gap-2 mb-2">
+                                                            <span className="text-[9px] font-mono font-black px-1.5 py-0.5 rounded bg-purple-500/20 text-purple-400">{mod.code}</span>
+                                                            {isObligatory && <CheckCircle size={12} className="text-purple-400" />}
+                                                        </div>
+                                                        <p className="font-bold text-[10px] truncate">{mod.title}</p>
+                                                        <p className={`text-[9px] ${muted}`}>{mod.durationHours}h</p>
+                                                    </div>
+                                                );
+                                            })
+                                        )}
+                                    </div>
+
+                                    {/* Quick Action */}
+                                    <div className={`mt-4 flex items-center gap-3 p-3 rounded-xl ${theme === 'dark' ? 'bg-slate-800/50' : 'bg-slate-50'}`}>
+                                        <AlertCircle size={14} className="text-purple-400" />
+                                        <p className={`text-[10px] ${muted} flex-1`}>
+                                            Les formations onboarding sont automatiquement assignées lors de la création d'un nouvel employé
+                                        </p>
+                                        <button
+                                            onClick={() => openModal('POLICY', { type: 'ONBOARDING' })}
+                                            className="px-3 py-1.5 bg-purple-600 text-white rounded-xl text-[9px] font-black"
+                                        >
+                                            Configurer
+                                        </button>
+                                    </div>
+                                </div>
+
+                                {/* ═══ SECTION 4: PARAMÈTRES GLOBAUX ═══ */}
+                                <div className={`rounded-2xl border p-4 ${theme === 'dark' ? 'bg-gradient-to-br from-amber-500/10 to-orange-500/5 border-amber-500/30' : 'bg-amber-50 border-amber-200'}`}>
+                                    <h3 className="font-black text-sm flex items-center gap-2 text-amber-400 mb-3">
+                                        <AlertCircle size={14} />
+                                        Paramètres d'Alerte Globaux
+                                    </h3>
+                                    <div className="grid grid-cols-3 gap-4">
+                                        <div className={`rounded-xl p-3 ${theme === 'dark' ? 'bg-slate-800/50' : 'bg-white'}`}>
+                                            <p className={`text-[10px] uppercase font-black ${muted}`}>Alerte par défaut</p>
+                                            <p className="font-bold text-lg text-amber-400">30 <span className="text-xs">jours</span></p>
+                                            <p className={`text-[9px] ${muted}`}>avant expiration</p>
+                                        </div>
+                                        <div className={`rounded-xl p-3 ${theme === 'dark' ? 'bg-slate-800/50' : 'bg-white'}`}>
+                                            <p className={`text-[10px] uppercase font-black ${muted}`}>Action non-conformité</p>
+                                            <p className="font-bold text-sm text-amber-400">Dashboard Alert</p>
+                                            <p className={`text-[9px] ${muted}`}>Pas de blocage</p>
+                                        </div>
+                                        <div className={`rounded-xl p-3 ${theme === 'dark' ? 'bg-slate-800/50' : 'bg-white'}`}>
+                                            <p className={`text-[10px] uppercase font-black ${muted}`}>Notifications</p>
+                                            <p className="font-bold text-sm text-amber-400">Manager + RH</p>
+                                            <p className={`text-[9px] ${muted}`}>Email automatique</p>
+                                        </div>
+                                    </div>
+                                </div>
+
                             </div>
                         </div>
                     )
@@ -2054,8 +2163,8 @@ export default function MasterDataPage() {
                                             <div className="flex flex-wrap gap-2">
                                                 {['HSE', 'VME', 'TECHNICAL', 'COMPUTER', 'DEVELOPMENT', 'ONBOARDING'].map(cat => (
                                                     <label key={cat} className={`flex items-center gap-2 px-3 py-2 rounded-xl cursor-pointer transition ${(currentItem.specializations || []).includes(cat)
-                                                            ? 'bg-amber-500/30 border border-amber-500/50 text-amber-300'
-                                                            : `${theme === 'dark' ? 'bg-slate-800/50 hover:bg-slate-700/50' : 'bg-white hover:bg-slate-50'} border border-transparent`
+                                                        ? 'bg-amber-500/30 border border-amber-500/50 text-amber-300'
+                                                        : `${theme === 'dark' ? 'bg-slate-800/50 hover:bg-slate-700/50' : 'bg-white hover:bg-slate-50'} border border-transparent`
                                                         }`}>
                                                         <input
                                                             type="checkbox"
@@ -2103,8 +2212,8 @@ export default function MasterDataPage() {
                                                     'Explosives Handler Trainer', 'Emergency Response Instructor'
                                                 ].map(cert => (
                                                     <label key={cert} className={`flex items-center gap-2 p-2 rounded-xl cursor-pointer transition ${(currentItem.certifications || []).includes(cert)
-                                                            ? 'bg-emerald-500/30 border border-emerald-500/50 text-emerald-300'
-                                                            : `${theme === 'dark' ? 'bg-slate-800/50 hover:bg-slate-700/50' : 'bg-white hover:bg-slate-50'} border border-transparent`
+                                                        ? 'bg-emerald-500/30 border border-emerald-500/50 text-emerald-300'
+                                                        : `${theme === 'dark' ? 'bg-slate-800/50 hover:bg-slate-700/50' : 'bg-white hover:bg-slate-50'} border border-transparent`
                                                         }`}>
                                                         <input
                                                             type="checkbox"
@@ -2152,8 +2261,8 @@ export default function MasterDataPage() {
                                                             .filter(mod => (currentItem.specializations || []).includes(mod.category))
                                                             .map(mod => (
                                                                 <label key={mod.id} className={`flex items-center gap-2 p-2 rounded-xl cursor-pointer transition ${(currentItem.linkedModuleIds || []).includes(mod.id)
-                                                                        ? 'bg-cyan-500/20 border border-cyan-500/50'
-                                                                        : `${theme === 'dark' ? 'bg-slate-800/50 hover:bg-slate-700/50' : 'bg-white hover:bg-slate-50'} border border-transparent`
+                                                                    ? 'bg-cyan-500/20 border border-cyan-500/50'
+                                                                    : `${theme === 'dark' ? 'bg-slate-800/50 hover:bg-slate-700/50' : 'bg-white hover:bg-slate-50'} border border-transparent`
                                                                     }`}>
                                                                     <input
                                                                         type="checkbox"
@@ -2169,10 +2278,10 @@ export default function MasterDataPage() {
                                                                         className="w-4 h-4 rounded text-cyan-500"
                                                                     />
                                                                     <span className={`text-[8px] font-mono font-black px-1 py-0.5 rounded ${mod.category === 'HSE' ? 'bg-red-500/20 text-red-400' :
-                                                                            mod.category === 'VME' ? 'bg-orange-500/20 text-orange-400' :
-                                                                                mod.category === 'COMPUTER' ? 'bg-purple-500/20 text-purple-400' :
-                                                                                    mod.category === 'TECHNICAL' ? 'bg-blue-500/20 text-blue-400' :
-                                                                                        'bg-cyan-500/20 text-cyan-400'
+                                                                        mod.category === 'VME' ? 'bg-orange-500/20 text-orange-400' :
+                                                                            mod.category === 'COMPUTER' ? 'bg-purple-500/20 text-purple-400' :
+                                                                                mod.category === 'TECHNICAL' ? 'bg-blue-500/20 text-blue-400' :
+                                                                                    'bg-cyan-500/20 text-cyan-400'
                                                                         }`}>{mod.code}</span>
                                                                     <span className="text-[10px] truncate flex-1">{mod.title}</span>
                                                                 </label>
