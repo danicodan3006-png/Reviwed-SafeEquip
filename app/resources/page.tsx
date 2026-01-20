@@ -1412,8 +1412,8 @@ export default function MasterDataPage() {
                                                     <div
                                                         key={mod.id}
                                                         className={`rounded-xl p-3 cursor-pointer transition ${isObligatory
-                                                                ? 'bg-purple-500/20 border border-purple-500/50'
-                                                                : `${theme === 'dark' ? 'bg-slate-800/50 hover:bg-slate-700/50' : 'bg-white hover:bg-slate-50'} border border-transparent`
+                                                            ? 'bg-purple-500/20 border border-purple-500/50'
+                                                            : `${theme === 'dark' ? 'bg-slate-800/50 hover:bg-slate-700/50' : 'bg-white hover:bg-slate-50'} border border-transparent`
                                                             }`}
                                                     >
                                                         <div className="flex items-center gap-2 mb-2">
@@ -2294,6 +2294,141 @@ export default function MasterDataPage() {
                                                     )}
                                                 </>
                                             )}
+                                        </div>
+                                    </>
+                                )}
+
+                                {/* ═══ POLICY FORM ═══ */}
+                                {editingType === 'POLICY' && (
+                                    <>
+                                        <div className="grid grid-cols-2 gap-4">
+                                            <div>
+                                                <label className={`text-[10px] font-black uppercase ${muted}`}>Type de Règle</label>
+                                                <select
+                                                    className={`w-full mt-1 px-4 py-3 rounded-2xl border ${input}`}
+                                                    value={currentItem.type || 'ROUTINE'}
+                                                    onChange={e => setCurrentItem({ ...currentItem, type: e.target.value })}
+                                                >
+                                                    <option value="ROUTINE">🔄 Recyclage périodique</option>
+                                                    <option value="VALIDITY">📅 Validité certification</option>
+                                                    <option value="JOBROLE">👔 Obligation par poste</option>
+                                                    <option value="ONBOARDING">👤 Formation d'intégration</option>
+                                                    <option value="NOTIFICATION">🔔 Notification</option>
+                                                </select>
+                                            </div>
+                                            <div>
+                                                <label className={`text-[10px] font-black uppercase ${muted}`}>Code Unique</label>
+                                                <input
+                                                    className={`w-full mt-1 px-4 py-3 rounded-2xl border ${input}`}
+                                                    value={currentItem.code || ''}
+                                                    onChange={e => setCurrentItem({ ...currentItem, code: e.target.value.toUpperCase().replace(/[^A-Z0-9_-]/g, '') })}
+                                                    placeholder="RECYCLE_HSE_ANNUAL"
+                                                />
+                                            </div>
+                                        </div>
+                                        <div>
+                                            <label className={`text-[10px] font-black uppercase ${muted}`}>Nom de la Règle</label>
+                                            <input
+                                                className={`w-full mt-1 px-4 py-3 rounded-2xl border ${input}`}
+                                                value={currentItem.name || ''}
+                                                onChange={e => setCurrentItem({ ...currentItem, name: e.target.value })}
+                                                placeholder="Recyclage annuel HSE"
+                                            />
+                                        </div>
+                                        <div>
+                                            <label className={`text-[10px] font-black uppercase ${muted}`}>Description</label>
+                                            <textarea
+                                                className={`w-full mt-1 px-4 py-3 rounded-2xl border ${input} h-20 resize-none`}
+                                                value={currentItem.description || ''}
+                                                onChange={e => setCurrentItem({ ...currentItem, description: e.target.value })}
+                                                placeholder="Description de la règle..."
+                                            />
+                                        </div>
+
+                                        {/* Configuration selon le type */}
+                                        {(currentItem.type === 'ROUTINE' || currentItem.type === 'VALIDITY' || !currentItem.type) && (
+                                            <div className={`rounded-2xl border p-4 ${theme === 'dark' ? 'bg-green-500/10 border-green-500/30' : 'bg-green-50 border-green-200'}`}>
+                                                <label className={`text-[10px] font-black uppercase text-green-400 flex items-center gap-2 mb-3`}>
+                                                    <RefreshCw size={12} /> Configuration Recyclage
+                                                </label>
+                                                <div className="grid grid-cols-2 gap-4">
+                                                    <div>
+                                                        <label className={`text-[10px] font-black ${muted}`}>Fréquence</label>
+                                                        <select
+                                                            className={`w-full mt-1 px-4 py-2 rounded-xl border ${input}`}
+                                                            value={currentItem.frequency || 'ANNUAL'}
+                                                            onChange={e => setCurrentItem({ ...currentItem, frequency: e.target.value })}
+                                                        >
+                                                            <option value="QUARTERLY">Trimestriel (3 mois)</option>
+                                                            <option value="BIANNUAL">Semestriel (6 mois)</option>
+                                                            <option value="ANNUAL">Annuel (12 mois)</option>
+                                                            <option value="BIENNIAL">Bisannuel (24 mois)</option>
+                                                            <option value="TRIENNIAL">Triennal (36 mois)</option>
+                                                        </select>
+                                                    </div>
+                                                    <div>
+                                                        <label className={`text-[10px] font-black ${muted}`}>Alerte (jours avant)</label>
+                                                        <input
+                                                            type="number"
+                                                            className={`w-full mt-1 px-4 py-2 rounded-xl border ${input}`}
+                                                            value={currentItem.alertDays || 30}
+                                                            onChange={e => setCurrentItem({ ...currentItem, alertDays: Number(e.target.value) })}
+                                                        />
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        )}
+
+                                        {/* Sélection des modules liés */}
+                                        <div className={`rounded-2xl border p-4 ${theme === 'dark' ? 'bg-cyan-500/10 border-cyan-500/30' : 'bg-cyan-50 border-cyan-200'}`}>
+                                            <label className={`text-[10px] font-black uppercase text-cyan-400 flex items-center gap-2`}>
+                                                <BookOpen size={12} /> Modules Concernés
+                                            </label>
+                                            <p className={`text-[9px] ${muted} mt-1 mb-3`}>Sélectionnez les formations concernées par cette règle</p>
+                                            <div className="grid grid-cols-2 gap-2 max-h-40 overflow-y-auto">
+                                                {modules.slice(0, 30).map((mod: any) => (
+                                                    <label key={mod.id} className={`flex items-center gap-2 p-2 rounded-xl cursor-pointer transition ${(currentItem.linkedModules || []).includes(mod.id)
+                                                            ? 'bg-cyan-500/20 border border-cyan-500/50'
+                                                            : `${theme === 'dark' ? 'bg-slate-800/50 hover:bg-slate-700/50' : 'bg-white hover:bg-slate-50'} border border-transparent`
+                                                        }`}>
+                                                        <input
+                                                            type="checkbox"
+                                                            checked={(currentItem.linkedModules || []).includes(mod.id)}
+                                                            onChange={e => {
+                                                                const ids = currentItem.linkedModules || [];
+                                                                if (e.target.checked) {
+                                                                    setCurrentItem({ ...currentItem, linkedModules: [...ids, mod.id] });
+                                                                } else {
+                                                                    setCurrentItem({ ...currentItem, linkedModules: ids.filter((id: string) => id !== mod.id) });
+                                                                }
+                                                            }}
+                                                            className="w-4 h-4 rounded text-cyan-500"
+                                                        />
+                                                        <span className={`text-[8px] font-mono font-black px-1 py-0.5 rounded ${CATEGORY_COLORS[mod.category]?.bg || 'bg-slate-500/20'} ${CATEGORY_COLORS[mod.category]?.text || 'text-slate-400'}`}>{mod.code}</span>
+                                                        <span className="text-[10px] truncate flex-1">{mod.title}</span>
+                                                    </label>
+                                                ))}
+                                            </div>
+                                            {(currentItem.linkedModules || []).length > 0 && (
+                                                <p className={`text-[10px] mt-2 pt-2 border-t ${theme === 'dark' ? 'border-slate-700' : 'border-slate-200'} text-cyan-400 font-bold`}>
+                                                    {(currentItem.linkedModules || []).length} module(s) sélectionné(s)
+                                                </p>
+                                            )}
+                                        </div>
+
+                                        {/* Toggle Actif */}
+                                        <div className="flex items-center justify-between p-3 rounded-xl bg-slate-800/30">
+                                            <div>
+                                                <p className="font-bold text-sm">Règle Active</p>
+                                                <p className={`text-[10px] ${muted}`}>Activer cette règle immédiatement</p>
+                                            </div>
+                                            <button
+                                                type="button"
+                                                onClick={() => setCurrentItem({ ...currentItem, isActive: !currentItem.isActive })}
+                                                className={`relative w-12 h-6 rounded-full transition ${currentItem.isActive !== false ? 'bg-green-500' : 'bg-slate-600'}`}
+                                            >
+                                                <span className={`absolute top-1 w-4 h-4 rounded-full bg-white transition ${currentItem.isActive !== false ? 'left-7' : 'left-1'}`} />
+                                            </button>
                                         </div>
                                     </>
                                 )}
