@@ -2036,58 +2036,154 @@ export default function MasterDataPage() {
                                                 </select>
                                             </div>
                                             <div>
-                                                <label className={`text-[10px] font-black uppercase ${muted}`}>Spécialité</label>
-                                                <input className={`w-full mt-1 px-4 py-3 rounded-2xl border ${input}`} value={currentItem.specialty || ''} onChange={e => setCurrentItem({ ...currentItem, specialty: e.target.value })} placeholder="HSE, VME, etc." />
-                                            </div>
-                                        </div>
-                                        <div className="grid grid-cols-2 gap-4">
-                                            <div>
                                                 <label className={`text-[10px] font-black uppercase ${muted}`}>Heures Max/Semaine</label>
                                                 <input type="number" className={`w-full mt-1 px-4 py-3 rounded-2xl border ${input}`} value={currentItem.maxHoursPerWeek || 40} onChange={e => setCurrentItem({ ...currentItem, maxHoursPerWeek: Number(e.target.value) })} />
                                             </div>
-                                            <div>
-                                                <label className={`text-[10px] font-black uppercase ${muted}`}>Organisation</label>
-                                                <input className={`w-full mt-1 px-4 py-3 rounded-2xl border ${input}`} value={currentItem.organization || ''} onChange={e => setCurrentItem({ ...currentItem, organization: e.target.value })} placeholder="Nom de l'organisation" />
-                                            </div>
                                         </div>
                                         <div>
-                                            <label className={`text-[10px] font-black uppercase ${muted}`}>Certification</label>
-                                            <input className={`w-full mt-1 px-4 py-3 rounded-2xl border ${input}`} value={currentItem.certification || ''} onChange={e => setCurrentItem({ ...currentItem, certification: e.target.value })} placeholder="Certifié VME Level 2" />
+                                            <label className={`text-[10px] font-black uppercase ${muted}`}>Organisation</label>
+                                            <input className={`w-full mt-1 px-4 py-3 rounded-2xl border ${input}`} value={currentItem.organization || ''} onChange={e => setCurrentItem({ ...currentItem, organization: e.target.value })} placeholder="Nom de l'organisation" />
                                         </div>
-                                        {/* Cours Internes Liés */}
+
+                                        {/* Spécialités Multi-Select (basé sur catégories de cours) */}
+                                        <div className={`rounded-2xl border p-4 ${theme === 'dark' ? 'bg-amber-500/10 border-amber-500/30' : 'bg-amber-50 border-amber-200'}`}>
+                                            <label className={`text-[10px] font-black uppercase text-amber-400 flex items-center gap-2`}>
+                                                <Briefcase size={12} /> Spécialités (Catégories de cours)
+                                            </label>
+                                            <p className={`text-[9px] ${muted} mt-1 mb-3`}>Sélectionnez les domaines d'expertise du formateur</p>
+                                            <div className="flex flex-wrap gap-2">
+                                                {['HSE', 'VME', 'TECHNICAL', 'COMPUTER', 'DEVELOPMENT', 'ONBOARDING'].map(cat => (
+                                                    <label key={cat} className={`flex items-center gap-2 px-3 py-2 rounded-xl cursor-pointer transition ${(currentItem.specializations || []).includes(cat)
+                                                            ? 'bg-amber-500/30 border border-amber-500/50 text-amber-300'
+                                                            : `${theme === 'dark' ? 'bg-slate-800/50 hover:bg-slate-700/50' : 'bg-white hover:bg-slate-50'} border border-transparent`
+                                                        }`}>
+                                                        <input
+                                                            type="checkbox"
+                                                            checked={(currentItem.specializations || []).includes(cat)}
+                                                            onChange={e => {
+                                                                const specs = currentItem.specializations || [];
+                                                                if (e.target.checked) {
+                                                                    setCurrentItem({ ...currentItem, specializations: [...specs, cat] });
+                                                                } else {
+                                                                    setCurrentItem({
+                                                                        ...currentItem, specializations: specs.filter((s: string) => s !== cat), linkedModuleIds: (currentItem.linkedModuleIds || []).filter((id: string) => {
+                                                                            const mod = modules.find(m => m.id === id);
+                                                                            return mod && (currentItem.specializations || []).filter((sp: string) => sp !== cat).includes(mod.category);
+                                                                        })
+                                                                    });
+                                                                }
+                                                            }}
+                                                            className="w-4 h-4 rounded text-amber-500"
+                                                        />
+                                                        <span className="text-xs font-bold">{cat === 'COMPUTER' ? 'Informatique' : cat === 'TECHNICAL' ? 'Technique' : cat === 'DEVELOPMENT' ? 'Développement' : cat}</span>
+                                                    </label>
+                                                ))}
+                                            </div>
+                                            {(currentItem.specializations || []).length > 0 && (
+                                                <p className={`text-[10px] mt-2 pt-2 border-t ${theme === 'dark' ? 'border-slate-700' : 'border-slate-200'} text-amber-400 font-bold`}>
+                                                    {(currentItem.specializations || []).length} spécialité(s) sélectionnée(s)
+                                                </p>
+                                            )}
+                                        </div>
+
+                                        {/* Certifications Multi-Select */}
+                                        <div className={`rounded-2xl border p-4 ${theme === 'dark' ? 'bg-emerald-500/10 border-emerald-500/30' : 'bg-emerald-50 border-emerald-200'}`}>
+                                            <label className={`text-[10px] font-black uppercase text-emerald-400 flex items-center gap-2`}>
+                                                <Award size={12} /> Certifications
+                                            </label>
+                                            <p className={`text-[9px] ${muted} mt-1 mb-3`}>Sélectionnez les certifications du formateur</p>
+                                            <div className="grid grid-cols-2 gap-2 max-h-32 overflow-y-auto">
+                                                {[
+                                                    'VME Level 1', 'VME Level 2', 'VME Level 3',
+                                                    'NEBOSH IGC', 'IOSH Managing Safely', 'First Aid Instructor',
+                                                    'ISO 45001 Lead Auditor', 'ISO 14001 Lead Auditor',
+                                                    'Microsoft Certified Trainer', 'SAP Certified Trainer',
+                                                    'PMP Trainer', 'Agile/Scrum Master',
+                                                    'Heavy Equipment Instructor', 'Electrical Safety Trainer',
+                                                    'Explosives Handler Trainer', 'Emergency Response Instructor'
+                                                ].map(cert => (
+                                                    <label key={cert} className={`flex items-center gap-2 p-2 rounded-xl cursor-pointer transition ${(currentItem.certifications || []).includes(cert)
+                                                            ? 'bg-emerald-500/30 border border-emerald-500/50 text-emerald-300'
+                                                            : `${theme === 'dark' ? 'bg-slate-800/50 hover:bg-slate-700/50' : 'bg-white hover:bg-slate-50'} border border-transparent`
+                                                        }`}>
+                                                        <input
+                                                            type="checkbox"
+                                                            checked={(currentItem.certifications || []).includes(cert)}
+                                                            onChange={e => {
+                                                                const certs = currentItem.certifications || [];
+                                                                if (e.target.checked) {
+                                                                    setCurrentItem({ ...currentItem, certifications: [...certs, cert] });
+                                                                } else {
+                                                                    setCurrentItem({ ...currentItem, certifications: certs.filter((c: string) => c !== cert) });
+                                                                }
+                                                            }}
+                                                            className="w-4 h-4 rounded text-emerald-500"
+                                                        />
+                                                        <span className="text-[10px] font-bold truncate">{cert}</span>
+                                                    </label>
+                                                ))}
+                                            </div>
+                                            {(currentItem.certifications || []).length > 0 && (
+                                                <p className={`text-[10px] mt-2 pt-2 border-t ${theme === 'dark' ? 'border-slate-700' : 'border-slate-200'} text-emerald-400 font-bold`}>
+                                                    {(currentItem.certifications || []).length} certification(s) sélectionnée(s)
+                                                </p>
+                                            )}
+                                        </div>
+
+                                        {/* Cours Internes Liés - Filtré par Spécialités */}
                                         <div className={`rounded-2xl border p-4 ${theme === 'dark' ? 'bg-cyan-500/10 border-cyan-500/30' : 'bg-cyan-50 border-cyan-200'}`}>
                                             <label className={`text-[10px] font-black uppercase text-cyan-400 flex items-center gap-2`}>
                                                 <BookOpen size={12} /> Cours Internes Liés (définit la capacité)
                                             </label>
-                                            <p className={`text-[9px] ${muted} mt-1 mb-3`}>Sélectionnez les cours que ce formateur peut dispenser</p>
-                                            <div className="grid grid-cols-2 gap-2 max-h-40 overflow-y-auto">
-                                                {modules.slice(0, 20).map(mod => (
-                                                    <label key={mod.id} className={`flex items-center gap-2 p-2 rounded-xl cursor-pointer transition ${(currentItem.linkedModuleIds || []).includes(mod.id)
-                                                        ? 'bg-cyan-500/20 border border-cyan-500/50'
-                                                        : `${theme === 'dark' ? 'bg-slate-800/50 hover:bg-slate-700/50' : 'bg-white hover:bg-slate-50'} border border-transparent`
-                                                        }`}>
-                                                        <input
-                                                            type="checkbox"
-                                                            checked={(currentItem.linkedModuleIds || []).includes(mod.id)}
-                                                            onChange={e => {
-                                                                const ids = currentItem.linkedModuleIds || [];
-                                                                if (e.target.checked) {
-                                                                    setCurrentItem({ ...currentItem, linkedModuleIds: [...ids, mod.id] });
-                                                                } else {
-                                                                    setCurrentItem({ ...currentItem, linkedModuleIds: ids.filter((id: string) => id !== mod.id) });
-                                                                }
-                                                            }}
-                                                            className="w-4 h-4 rounded text-cyan-500"
-                                                        />
-                                                        <span className="text-[9px] font-mono font-black px-1 py-0.5 rounded bg-cyan-500/20 text-cyan-400">{mod.code}</span>
-                                                        <span className="text-xs truncate flex-1">{mod.title}</span>
-                                                    </label>
-                                                ))}
-                                            </div>
-                                            {(currentItem.linkedModuleIds || []).length > 0 && (
-                                                <p className={`text-[10px] mt-2 pt-2 border-t ${theme === 'dark' ? 'border-slate-700' : 'border-slate-200'} text-cyan-400 font-bold`}>
-                                                    {(currentItem.linkedModuleIds || []).length} cours sélectionnés
-                                                </p>
+                                            <p className={`text-[9px] ${muted} mt-1 mb-3`}>
+                                                {(currentItem.specializations || []).length === 0
+                                                    ? '⚠️ Sélectionnez d\'abord des spécialités pour voir les cours disponibles'
+                                                    : 'Cours disponibles selon vos spécialités sélectionnées'}
+                                            </p>
+                                            {(currentItem.specializations || []).length === 0 ? (
+                                                <div className={`text-center py-4 ${muted}`}>
+                                                    <AlertCircle size={24} className="mx-auto mb-2 opacity-50" />
+                                                    <p className="text-[10px]">Aucune spécialité sélectionnée</p>
+                                                </div>
+                                            ) : (
+                                                <>
+                                                    <div className="grid grid-cols-2 gap-2 max-h-40 overflow-y-auto">
+                                                        {modules
+                                                            .filter(mod => (currentItem.specializations || []).includes(mod.category))
+                                                            .map(mod => (
+                                                                <label key={mod.id} className={`flex items-center gap-2 p-2 rounded-xl cursor-pointer transition ${(currentItem.linkedModuleIds || []).includes(mod.id)
+                                                                        ? 'bg-cyan-500/20 border border-cyan-500/50'
+                                                                        : `${theme === 'dark' ? 'bg-slate-800/50 hover:bg-slate-700/50' : 'bg-white hover:bg-slate-50'} border border-transparent`
+                                                                    }`}>
+                                                                    <input
+                                                                        type="checkbox"
+                                                                        checked={(currentItem.linkedModuleIds || []).includes(mod.id)}
+                                                                        onChange={e => {
+                                                                            const ids = currentItem.linkedModuleIds || [];
+                                                                            if (e.target.checked) {
+                                                                                setCurrentItem({ ...currentItem, linkedModuleIds: [...ids, mod.id] });
+                                                                            } else {
+                                                                                setCurrentItem({ ...currentItem, linkedModuleIds: ids.filter((id: string) => id !== mod.id) });
+                                                                            }
+                                                                        }}
+                                                                        className="w-4 h-4 rounded text-cyan-500"
+                                                                    />
+                                                                    <span className={`text-[8px] font-mono font-black px-1 py-0.5 rounded ${mod.category === 'HSE' ? 'bg-red-500/20 text-red-400' :
+                                                                            mod.category === 'VME' ? 'bg-orange-500/20 text-orange-400' :
+                                                                                mod.category === 'COMPUTER' ? 'bg-purple-500/20 text-purple-400' :
+                                                                                    mod.category === 'TECHNICAL' ? 'bg-blue-500/20 text-blue-400' :
+                                                                                        'bg-cyan-500/20 text-cyan-400'
+                                                                        }`}>{mod.code}</span>
+                                                                    <span className="text-[10px] truncate flex-1">{mod.title}</span>
+                                                                </label>
+                                                            ))}
+                                                    </div>
+                                                    {(currentItem.linkedModuleIds || []).length > 0 && (
+                                                        <p className={`text-[10px] mt-2 pt-2 border-t ${theme === 'dark' ? 'border-slate-700' : 'border-slate-200'} text-cyan-400 font-bold`}>
+                                                            {(currentItem.linkedModuleIds || []).length} cours sélectionnés
+                                                        </p>
+                                                    )}
+                                                </>
                                             )}
                                         </div>
                                     </>
