@@ -1631,130 +1631,413 @@ export default function MasterDataPage() {
 
                 {/* ═══ TAB: ARCHIVES ═══ */}
                 {
-                    activeTab === 'ARCHIVES' && (
-                        <div className={`rounded-3xl border p-4 ${card}`}>
-                            <div className="flex items-center justify-between mb-4">
-                                <h2 className="font-black text-sm flex items-center gap-2">
-                                    <Database size={16} className="text-amber-400" />
-                                    {t.tabs.archives}
-                                </h2>
-                                <button
-                                    onClick={async () => {
-                                        const logs = await getAuditLogs({ limit: 100 });
-                                        setAuditLogs(logs);
-                                        const inactive = await getInactiveAgents();
-                                        setInactiveAgents(inactive);
-                                        showToast('Archives rafraîchies', 'success');
-                                    }}
-                                    className="px-3 py-1.5 bg-indigo-600 text-white rounded-3xl text-[9px] font-black flex items-center gap-1"
-                                >
-                                    <RefreshCw size={12} /> Rafraîchir
-                                </button>
-                            </div>
-                            {/* Stats Cards */}
-                            <div className="grid grid-cols-3 gap-4 mb-4">
-                                <div className={`rounded-2xl border p-4 ${theme === 'dark' ? 'bg-gradient-to-br from-amber-500/10 to-orange-500/5 border-amber-500/30' : 'bg-amber-50 border-amber-200'}`}>
-                                    <h3 className="font-bold text-sm">Historique Formations</h3>
-                                    <p className={`text-[10px] ${muted} mt-1`}>Sessions passées complétées</p>
-                                    <p className="text-2xl font-black text-amber-400 mt-2">
-                                        {archiveStats?.completedSessions?.toLocaleString() || '0'} <span className="text-xs font-normal">sessions</span>
-                                    </p>
-                                </div>
-                                <div className={`rounded-2xl border p-4 ${theme === 'dark' ? 'bg-gradient-to-br from-slate-500/10 to-slate-500/5 border-slate-500/30' : 'bg-slate-50 border-slate-200'}`}>
-                                    <h3 className="font-bold text-sm">Anciens Employés</h3>
-                                    <p className={`text-[10px] ${muted} mt-1`}>Départs, transferts, archives RH</p>
-                                    <p className="text-2xl font-black text-slate-400 mt-2">
-                                        {archiveStats?.inactiveAgents?.toLocaleString() || '0'} <span className="text-xs font-normal">profils</span>
-                                    </p>
-                                </div>
-                                <div className={`rounded-2xl border p-4 ${theme === 'dark' ? 'bg-gradient-to-br from-indigo-500/10 to-purple-500/5 border-indigo-500/30' : 'bg-indigo-50 border-indigo-200'}`}>
-                                    <h3 className="font-bold text-sm">Journal d'Audit</h3>
-                                    <p className={`text-[10px] ${muted} mt-1`}>Historique des modifications</p>
-                                    <p className="text-2xl font-black text-indigo-400 mt-2">
-                                        {archiveStats?.totalLogs?.toLocaleString() || '0'} <span className="text-xs font-normal">entrées</span>
-                                    </p>
-                                </div>
-                            </div>
+                    activeTab === 'ARCHIVES' && (() => {
+                        // Archive filters state (inline for simplicity)
+                        const [archiveFilter, setArchiveFilter] = useState({
+                            entityType: 'ALL',
+                            action: 'ALL',
+                            dateRange: '30', // days
+                            search: ''
+                        });
+                        const [showExportModal, setShowExportModal] = useState(false);
+                        const [exportConfig, setExportConfig] = useState({
+                            format: 'JSON',
+                            entityTypes: ['Agent', 'Company', 'TrainingModule', 'Trainer', 'PolicyRule'],
+                            actions: ['CREATE', 'UPDATE', 'DELETE'],
+                            dateFrom: '',
+                            dateTo: '',
+                            includeDetails: true
+                        });
 
-                            {/* Audit Log Table */}
-                            <div className={`rounded-2xl border p-4 ${theme === 'dark' ? 'bg-slate-800/50 border-slate-700' : 'bg-white border-slate-200'}`}>
-                                <h3 className="font-black text-sm mb-3 flex items-center gap-2">
-                                    <Archive size={14} className="text-indigo-400" />
-                                    Journal d'Audit - Dernières Modifications
-                                </h3>
-                                {auditLogs.length === 0 ? (
-                                    <div className={`text-center py-6 ${muted}`}>
-                                        <Archive size={24} className="mx-auto mb-2 opacity-50" />
-                                        <p className="text-[10px]">Cliquez sur "Rafraîchir" pour charger les logs</p>
+                        // Filter logs
+                        const filteredLogs = auditLogs.filter((log: any) => {
+                            if (archiveFilter.entityType !== 'ALL' && log.entityType !== archiveFilter.entityType) return false;
+                            if (archiveFilter.action !== 'ALL' && log.action !== archiveFilter.action) return false;
+                            if (archiveFilter.search && !JSON.stringify(log).toLowerCase().includes(archiveFilter.search.toLowerCase())) return false;
+                            return true;
+                        });
+
+                        // Group logs by month for archive cards
+                        const groupedByMonth = auditLogs.reduce((acc: any, log: any) => {
+                            const date = new Date(log.createdAt);
+                            const key = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
+                            if (!acc[key]) acc[key] = { count: 0, label: date.toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' }) };
+                            acc[key].count++;
+                            return acc;
+                        }, {});
+
+                        // Calculate yearly stats
+                        const thisYear = new Date().getFullYear();
+                        const yearlyStats = auditLogs.reduce((acc: any, log: any) => {
+                            const year = new Date(log.createdAt).getFullYear();
+                            if (!acc[year]) acc[year] = 0;
+                            acc[year]++;
+                            return acc;
+                        }, {});
+
+                        return (
+                            <div className={`rounded-3xl border p-6 ${card}`}>
+                                {/* Header with Actions */}
+                                <div className="flex items-center justify-between mb-6">
+                                    <h2 className="font-black text-sm flex items-center gap-2">
+                                        <Database size={18} className="text-amber-400" />
+                                        Journal d'Activités & Archives
+                                    </h2>
+                                    <div className="flex gap-2">
+                                        <button
+                                            onClick={async () => {
+                                                const logs = await getAuditLogs({ limit: 500 });
+                                                setAuditLogs(logs);
+                                                const inactive = await getInactiveAgents();
+                                                setInactiveAgents(inactive);
+                                                showToast('Archives rafraîchies', 'success');
+                                            }}
+                                            className={`px-3 py-1.5 rounded-3xl text-[9px] font-black flex items-center gap-1 ${theme === 'dark' ? 'bg-slate-700 text-slate-300' : 'bg-slate-100 text-slate-600'}`}
+                                        >
+                                            <RefreshCw size={12} /> Rafraîchir
+                                        </button>
+                                        <button
+                                            onClick={() => setShowExportModal(true)}
+                                            className="px-3 py-1.5 bg-emerald-600 text-white rounded-3xl text-[9px] font-black flex items-center gap-1"
+                                        >
+                                            <Save size={12} /> Export Intelligent
+                                        </button>
                                     </div>
-                                ) : (
-                                    <div className="overflow-x-auto max-h-64 overflow-y-auto">
-                                        <table className="w-full text-xs">
-                                            <thead className={`sticky top-0 ${theme === 'dark' ? 'bg-slate-700' : 'bg-slate-100'}`}>
-                                                <tr>
-                                                    <th className="px-2 py-1.5 text-left text-[9px] font-black uppercase">Date</th>
-                                                    <th className="px-2 py-1.5 text-left text-[9px] font-black uppercase">Type</th>
-                                                    <th className="px-2 py-1.5 text-left text-[9px] font-black uppercase">Action</th>
-                                                    <th className="px-2 py-1.5 text-left text-[9px] font-black uppercase">Utilisateur</th>
-                                                </tr>
-                                            </thead>
-                                            <tbody className={`divide-y ${theme === 'dark' ? 'divide-slate-700' : 'divide-slate-100'}`}>
-                                                {auditLogs.slice(0, 50).map((log: any) => (
-                                                    <tr key={log.id} className="hover:bg-slate-700/30 transition">
-                                                        <td className="px-2 py-1.5 font-mono text-[9px]">
-                                                            {new Date(log.createdAt).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}
-                                                        </td>
-                                                        <td className="px-2 py-1.5">
-                                                            <span className={`px-1.5 py-0.5 rounded text-[8px] font-black ${log.entityType === 'Agent' ? 'bg-purple-500/20 text-purple-400' :
-                                                                log.entityType === 'Company' ? 'bg-blue-500/20 text-blue-400' :
-                                                                    log.entityType === 'JobRole' ? 'bg-amber-500/20 text-amber-400' :
-                                                                        log.entityType === 'TrainingModule' ? 'bg-green-500/20 text-green-400' :
-                                                                            'bg-slate-500/20 text-slate-400'
-                                                                }`}>
-                                                                {log.entityType}
+                                </div>
+
+                                {/* Stats Dashboard */}
+                                <div className="grid grid-cols-5 gap-3 mb-6">
+                                    <div className={`rounded-2xl border p-4 ${theme === 'dark' ? 'bg-gradient-to-br from-indigo-500/10 to-purple-500/5 border-indigo-500/30' : 'bg-indigo-50 border-indigo-200'}`}>
+                                        <p className={`text-[10px] uppercase font-black ${muted}`}>Total Logs</p>
+                                        <p className="text-2xl font-black text-indigo-400">{archiveStats?.totalLogs?.toLocaleString() || auditLogs.length}</p>
+                                        <p className={`text-[9px] ${muted}`}>Toutes périodes</p>
+                                    </div>
+                                    <div className={`rounded-2xl border p-4 ${theme === 'dark' ? 'bg-gradient-to-br from-green-500/10 to-emerald-500/5 border-green-500/30' : 'bg-green-50 border-green-200'}`}>
+                                        <p className={`text-[10px] uppercase font-black ${muted}`}>Ce mois</p>
+                                        <p className="text-2xl font-black text-green-400">
+                                            {auditLogs.filter((l: any) => new Date(l.createdAt).getMonth() === new Date().getMonth()).length}
+                                        </p>
+                                        <p className={`text-[9px] ${muted}`}>{new Date().toLocaleDateString('fr-FR', { month: 'long' })}</p>
+                                    </div>
+                                    <div className={`rounded-2xl border p-4 ${theme === 'dark' ? 'bg-gradient-to-br from-amber-500/10 to-orange-500/5 border-amber-500/30' : 'bg-amber-50 border-amber-200'}`}>
+                                        <p className={`text-[10px] uppercase font-black ${muted}`}>Cette année</p>
+                                        <p className="text-2xl font-black text-amber-400">{yearlyStats[thisYear] || 0}</p>
+                                        <p className={`text-[9px] ${muted}`}>{thisYear}</p>
+                                    </div>
+                                    <div className={`rounded-2xl border p-4 ${theme === 'dark' ? 'bg-gradient-to-br from-cyan-500/10 to-blue-500/5 border-cyan-500/30' : 'bg-cyan-50 border-cyan-200'}`}>
+                                        <p className={`text-[10px] uppercase font-black ${muted}`}>Sessions</p>
+                                        <p className="text-2xl font-black text-cyan-400">{archiveStats?.completedSessions || 0}</p>
+                                        <p className={`text-[9px] ${muted}`}>Formations terminées</p>
+                                    </div>
+                                    <div className={`rounded-2xl border p-4 ${theme === 'dark' ? 'bg-gradient-to-br from-slate-500/10 to-slate-500/5 border-slate-500/30' : 'bg-slate-50 border-slate-200'}`}>
+                                        <p className={`text-[10px] uppercase font-black ${muted}`}>Inactifs</p>
+                                        <p className="text-2xl font-black text-slate-400">{archiveStats?.inactiveAgents || inactiveAgents.length}</p>
+                                        <p className={`text-[9px] ${muted}`}>Agents archivés</p>
+                                    </div>
+                                </div>
+
+                                {/* Filters Bar */}
+                                <div className={`flex items-center gap-3 p-3 rounded-2xl mb-4 ${theme === 'dark' ? 'bg-slate-800/50' : 'bg-slate-50'}`}>
+                                    <Search size={14} className={muted} />
+                                    <input
+                                        type="text"
+                                        placeholder="Rechercher dans les logs..."
+                                        className={`flex-1 bg-transparent border-none outline-none text-xs ${theme === 'dark' ? 'placeholder-slate-500' : 'placeholder-slate-400'}`}
+                                        value={archiveFilter.search}
+                                        onChange={e => setArchiveFilter({ ...archiveFilter, search: e.target.value })}
+                                    />
+                                    <select
+                                        className={`px-2 py-1 rounded-lg text-[10px] font-bold ${input}`}
+                                        value={archiveFilter.entityType}
+                                        onChange={e => setArchiveFilter({ ...archiveFilter, entityType: e.target.value })}
+                                    >
+                                        <option value="ALL">Tous les types</option>
+                                        <option value="Agent">👤 Agent</option>
+                                        <option value="Company">🏢 Company</option>
+                                        <option value="TrainingModule">📚 Module</option>
+                                        <option value="Trainer">🎓 Trainer</option>
+                                        <option value="PolicyRule">⚙️ Policy</option>
+                                        <option value="JobRole">💼 JobRole</option>
+                                    </select>
+                                    <select
+                                        className={`px-2 py-1 rounded-lg text-[10px] font-bold ${input}`}
+                                        value={archiveFilter.action}
+                                        onChange={e => setArchiveFilter({ ...archiveFilter, action: e.target.value })}
+                                    >
+                                        <option value="ALL">Toutes les actions</option>
+                                        <option value="CREATE">✅ CREATE</option>
+                                        <option value="UPDATE">📝 UPDATE</option>
+                                        <option value="DELETE">🗑️ DELETE</option>
+                                    </select>
+                                </div>
+
+                                {/* Two Column Layout: Journal + Monthly Archives */}
+                                <div className="grid grid-cols-3 gap-4">
+                                    {/* Main Journal */}
+                                    <div className={`col-span-2 rounded-2xl border p-4 ${theme === 'dark' ? 'bg-slate-800/50 border-slate-700' : 'bg-white border-slate-200'}`}>
+                                        <h3 className="font-black text-sm mb-3 flex items-center gap-2">
+                                            <Archive size={14} className="text-indigo-400" />
+                                            Journal en Temps Réel
+                                            <span className={`text-[9px] px-2 py-0.5 rounded-full ${theme === 'dark' ? 'bg-indigo-500/20 text-indigo-400' : 'bg-indigo-100 text-indigo-600'}`}>
+                                                {filteredLogs.length} entrées
+                                            </span>
+                                        </h3>
+                                        <div className="max-h-96 overflow-y-auto space-y-2">
+                                            {filteredLogs.length === 0 ? (
+                                                <div className={`text-center py-8 ${muted}`}>
+                                                    <Archive size={32} className="mx-auto mb-2 opacity-50" />
+                                                    <p className="text-sm font-bold">Aucun log trouvé</p>
+                                                    <p className="text-[10px]">Cliquez sur "Rafraîchir" pour charger</p>
+                                                </div>
+                                            ) : (
+                                                filteredLogs.slice(0, 100).map((log: any) => (
+                                                    <div key={log.id} className={`p-3 rounded-xl ${theme === 'dark' ? 'bg-slate-900/50 hover:bg-slate-900' : 'bg-slate-50 hover:bg-slate-100'} transition group`}>
+                                                        <div className="flex items-center justify-between mb-1">
+                                                            <div className="flex items-center gap-2">
+                                                                <span className={`text-[8px] font-mono px-1.5 py-0.5 rounded ${log.action === 'CREATE' ? 'bg-green-500/20 text-green-400' :
+                                                                        log.action === 'UPDATE' ? 'bg-blue-500/20 text-blue-400' :
+                                                                            log.action === 'DELETE' ? 'bg-red-500/20 text-red-400' :
+                                                                                'bg-slate-500/20 text-slate-400'
+                                                                    }`}>{log.action}</span>
+                                                                <span className={`text-[8px] font-mono px-1.5 py-0.5 rounded ${log.entityType === 'Agent' ? 'bg-purple-500/20 text-purple-400' :
+                                                                        log.entityType === 'Company' ? 'bg-blue-500/20 text-blue-400' :
+                                                                            log.entityType === 'TrainingModule' ? 'bg-emerald-500/20 text-emerald-400' :
+                                                                                'bg-amber-500/20 text-amber-400'
+                                                                    }`}>{log.entityType}</span>
+                                                                <span className="text-[10px] font-bold">{log.userName || 'Système'}</span>
+                                                            </div>
+                                                            <span className={`text-[9px] font-mono ${muted}`}>
+                                                                {new Date(log.createdAt).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' })}
                                                             </span>
-                                                        </td>
-                                                        <td className="px-2 py-1.5">
-                                                            <span className={`px-1.5 py-0.5 rounded text-[8px] font-black ${log.action === 'CREATE' ? 'bg-green-500/20 text-green-400' :
-                                                                log.action === 'UPDATE' ? 'bg-blue-500/20 text-blue-400' :
-                                                                    log.action === 'DELETE' ? 'bg-red-500/20 text-red-400' :
-                                                                        'bg-slate-500/20 text-slate-400'
-                                                                }`}>
-                                                                {log.action}
-                                                            </span>
-                                                        </td>
-                                                        <td className="px-2 py-1.5 text-[10px]">{log.userName || 'Système'}</td>
-                                                    </tr>
+                                                        </div>
+                                                        {/* Details if available */}
+                                                        {log.changes && (
+                                                            <div className={`mt-2 pt-2 border-t ${theme === 'dark' ? 'border-slate-700' : 'border-slate-200'} text-[9px] font-mono opacity-0 group-hover:opacity-100 transition`}>
+                                                                <pre className="whitespace-pre-wrap max-h-20 overflow-y-auto">{log.changes}</pre>
+                                                            </div>
+                                                        )}
+                                                    </div>
+                                                ))
+                                            )}
+                                        </div>
+                                    </div>
+
+                                    {/* Monthly Archives Sidebar */}
+                                    <div className="space-y-4">
+                                        {/* Archives by Month */}
+                                        <div className={`rounded-2xl border p-4 ${theme === 'dark' ? 'bg-amber-500/10 border-amber-500/30' : 'bg-amber-50 border-amber-200'}`}>
+                                            <h3 className="font-black text-sm text-amber-400 mb-3 flex items-center gap-2">
+                                                <Archive size={14} /> Archives Mensuelles
+                                            </h3>
+                                            <div className="space-y-2 max-h-48 overflow-y-auto">
+                                                {Object.entries(groupedByMonth).sort((a, b) => b[0].localeCompare(a[0])).slice(0, 12).map(([key, data]: [string, any]) => (
+                                                    <div key={key} className={`flex items-center justify-between p-2 rounded-lg ${theme === 'dark' ? 'bg-slate-800/50' : 'bg-white'}`}>
+                                                        <span className="text-[10px] font-bold capitalize">{data.label}</span>
+                                                        <div className="flex items-center gap-2">
+                                                            <span className={`text-[9px] px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-400`}>{data.count}</span>
+                                                            <button className={`p-1 rounded ${input}`} title="Télécharger">
+                                                                <Save size={10} />
+                                                            </button>
+                                                        </div>
+                                                    </div>
                                                 ))}
-                                            </tbody>
-                                        </table>
+                                            </div>
+                                        </div>
+
+                                        {/* Yearly Stats */}
+                                        <div className={`rounded-2xl border p-4 ${theme === 'dark' ? 'bg-indigo-500/10 border-indigo-500/30' : 'bg-indigo-50 border-indigo-200'}`}>
+                                            <h3 className="font-black text-sm text-indigo-400 mb-3 flex items-center gap-2">
+                                                <TrendingUp size={14} /> Statistiques Annuelles
+                                            </h3>
+                                            <div className="space-y-2">
+                                                {Object.entries(yearlyStats).sort((a, b) => Number(b[0]) - Number(a[0])).map(([year, count]: [string, any]) => (
+                                                    <div key={year} className={`flex items-center justify-between p-2 rounded-lg ${theme === 'dark' ? 'bg-slate-800/50' : 'bg-white'}`}>
+                                                        <span className="text-[10px] font-bold">{year}</span>
+                                                        <span className={`text-[10px] px-2 py-0.5 rounded font-black bg-indigo-500/20 text-indigo-400`}>{count} logs</span>
+                                                    </div>
+                                                ))}
+                                            </div>
+                                        </div>
+
+                                        {/* Inactive Agents Card */}
+                                        {inactiveAgents.length > 0 && (
+                                            <div className={`rounded-2xl border p-4 ${theme === 'dark' ? 'bg-slate-500/10 border-slate-500/30' : 'bg-slate-50 border-slate-200'}`}>
+                                                <h3 className="font-black text-sm text-slate-400 mb-3 flex items-center gap-2">
+                                                    <Users size={14} /> Agents Inactifs
+                                                    <span className="text-[9px] px-1.5 py-0.5 rounded bg-slate-500/20">{inactiveAgents.length}</span>
+                                                </h3>
+                                                <div className="space-y-1 max-h-32 overflow-y-auto">
+                                                    {inactiveAgents.slice(0, 5).map((agent: any) => (
+                                                        <div key={agent.id} className="flex items-center justify-between p-1.5 rounded-lg bg-slate-800/30">
+                                                            <span className="text-[10px] font-bold">{agent.firstName} {agent.lastName}</span>
+                                                            <span className={`text-[8px] px-1 py-0.5 rounded bg-orange-500/20 text-orange-400`}>{agent.status}</span>
+                                                        </div>
+                                                    ))}
+                                                </div>
+                                            </div>
+                                        )}
+                                    </div>
+                                </div>
+
+                                {/* Export Modal */}
+                                {showExportModal && (
+                                    <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+                                        <div className={`w-full max-w-lg rounded-3xl shadow-2xl overflow-hidden ${theme === 'dark' ? 'bg-slate-900 border border-slate-700' : 'bg-white border border-slate-200'}`}>
+                                            <div className={`px-6 py-4 flex items-center justify-between border-b ${theme === 'dark' ? 'border-slate-700' : 'border-slate-200'}`}>
+                                                <div className="flex items-center gap-3">
+                                                    <div className="w-10 h-10 rounded-xl bg-emerald-500/20 flex items-center justify-center">
+                                                        <Save size={20} className="text-emerald-400" />
+                                                    </div>
+                                                    <div>
+                                                        <h3 className="font-black">Export Intelligent</h3>
+                                                        <p className={`text-[10px] ${muted}`}>Personnalisez votre export</p>
+                                                    </div>
+                                                </div>
+                                                <button onClick={() => setShowExportModal(false)} className={`p-2 rounded-full ${input}`}><X size={16} /></button>
+                                            </div>
+                                            <div className="p-6 space-y-4">
+                                                {/* Format */}
+                                                <div>
+                                                    <label className={`text-[10px] font-black uppercase ${muted}`}>Format d'export</label>
+                                                    <div className="flex gap-2 mt-2">
+                                                        {['JSON', 'CSV', 'Excel'].map(fmt => (
+                                                            <button
+                                                                key={fmt}
+                                                                onClick={() => setExportConfig({ ...exportConfig, format: fmt })}
+                                                                className={`px-4 py-2 rounded-xl text-[10px] font-black transition ${exportConfig.format === fmt
+                                                                        ? 'bg-emerald-600 text-white'
+                                                                        : `${theme === 'dark' ? 'bg-slate-800 text-slate-400' : 'bg-slate-100 text-slate-600'}`
+                                                                    }`}
+                                                            >
+                                                                {fmt}
+                                                            </button>
+                                                        ))}
+                                                    </div>
+                                                </div>
+                                                {/* Entity Types */}
+                                                <div>
+                                                    <label className={`text-[10px] font-black uppercase ${muted}`}>Types d'entités à inclure</label>
+                                                    <div className="flex flex-wrap gap-2 mt-2">
+                                                        {['Agent', 'Company', 'TrainingModule', 'Trainer', 'PolicyRule', 'JobRole'].map(type => (
+                                                            <label key={type} className={`flex items-center gap-2 px-3 py-1.5 rounded-lg cursor-pointer text-[10px] font-bold ${exportConfig.entityTypes.includes(type)
+                                                                    ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/50'
+                                                                    : `${theme === 'dark' ? 'bg-slate-800' : 'bg-slate-100'} border border-transparent`
+                                                                }`}>
+                                                                <input
+                                                                    type="checkbox"
+                                                                    checked={exportConfig.entityTypes.includes(type)}
+                                                                    onChange={e => {
+                                                                        if (e.target.checked) {
+                                                                            setExportConfig({ ...exportConfig, entityTypes: [...exportConfig.entityTypes, type] });
+                                                                        } else {
+                                                                            setExportConfig({ ...exportConfig, entityTypes: exportConfig.entityTypes.filter(t => t !== type) });
+                                                                        }
+                                                                    }}
+                                                                    className="w-3 h-3"
+                                                                />
+                                                                {type}
+                                                            </label>
+                                                        ))}
+                                                    </div>
+                                                </div>
+                                                {/* Actions */}
+                                                <div>
+                                                    <label className={`text-[10px] font-black uppercase ${muted}`}>Types d'actions</label>
+                                                    <div className="flex gap-2 mt-2">
+                                                        {['CREATE', 'UPDATE', 'DELETE'].map(action => (
+                                                            <label key={action} className={`flex items-center gap-2 px-3 py-1.5 rounded-lg cursor-pointer text-[10px] font-bold ${exportConfig.actions.includes(action)
+                                                                    ? action === 'CREATE' ? 'bg-green-500/20 text-green-400 border border-green-500/50' :
+                                                                        action === 'UPDATE' ? 'bg-blue-500/20 text-blue-400 border border-blue-500/50' :
+                                                                            'bg-red-500/20 text-red-400 border border-red-500/50'
+                                                                    : `${theme === 'dark' ? 'bg-slate-800' : 'bg-slate-100'} border border-transparent`
+                                                                }`}>
+                                                                <input
+                                                                    type="checkbox"
+                                                                    checked={exportConfig.actions.includes(action)}
+                                                                    onChange={e => {
+                                                                        if (e.target.checked) {
+                                                                            setExportConfig({ ...exportConfig, actions: [...exportConfig.actions, action] });
+                                                                        } else {
+                                                                            setExportConfig({ ...exportConfig, actions: exportConfig.actions.filter(a => a !== action) });
+                                                                        }
+                                                                    }}
+                                                                    className="w-3 h-3"
+                                                                />
+                                                                {action}
+                                                            </label>
+                                                        ))}
+                                                    </div>
+                                                </div>
+                                                {/* Date Range */}
+                                                <div className="grid grid-cols-2 gap-4">
+                                                    <div>
+                                                        <label className={`text-[10px] font-black uppercase ${muted}`}>Date début</label>
+                                                        <input
+                                                            type="date"
+                                                            className={`w-full mt-1 px-3 py-2 rounded-xl border ${input}`}
+                                                            value={exportConfig.dateFrom}
+                                                            onChange={e => setExportConfig({ ...exportConfig, dateFrom: e.target.value })}
+                                                        />
+                                                    </div>
+                                                    <div>
+                                                        <label className={`text-[10px] font-black uppercase ${muted}`}>Date fin</label>
+                                                        <input
+                                                            type="date"
+                                                            className={`w-full mt-1 px-3 py-2 rounded-xl border ${input}`}
+                                                            value={exportConfig.dateTo}
+                                                            onChange={e => setExportConfig({ ...exportConfig, dateTo: e.target.value })}
+                                                        />
+                                                    </div>
+                                                </div>
+                                                {/* Include Details */}
+                                                <div className="flex items-center justify-between p-3 rounded-xl bg-slate-800/30">
+                                                    <div>
+                                                        <p className="font-bold text-sm">Inclure les détails</p>
+                                                        <p className={`text-[10px] ${muted}`}>Avant/Après pour UPDATE</p>
+                                                    </div>
+                                                    <button
+                                                        onClick={() => setExportConfig({ ...exportConfig, includeDetails: !exportConfig.includeDetails })}
+                                                        className={`relative w-12 h-6 rounded-full transition ${exportConfig.includeDetails ? 'bg-emerald-500' : 'bg-slate-600'}`}
+                                                    >
+                                                        <span className={`absolute top-1 w-4 h-4 rounded-full bg-white transition ${exportConfig.includeDetails ? 'left-7' : 'left-1'}`} />
+                                                    </button>
+                                                </div>
+                                            </div>
+                                            <div className={`px-6 py-4 flex justify-between items-center border-t ${theme === 'dark' ? 'border-slate-700' : 'border-slate-200'}`}>
+                                                <p className={`text-[10px] ${muted}`}>
+                                                    {filteredLogs.length} logs correspondants
+                                                </p>
+                                                <div className="flex gap-2">
+                                                    <button onClick={() => setShowExportModal(false)} className={`px-4 py-2 rounded-xl text-[10px] font-black ${muted}`}>Annuler</button>
+                                                    <button
+                                                        onClick={() => {
+                                                            // Generate export
+                                                            const data = filteredLogs.filter((log: any) => {
+                                                                if (!exportConfig.entityTypes.includes(log.entityType)) return false;
+                                                                if (!exportConfig.actions.includes(log.action)) return false;
+                                                                return true;
+                                                            });
+                                                            const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+                                                            const url = URL.createObjectURL(blob);
+                                                            const a = document.createElement('a');
+                                                            a.href = url;
+                                                            a.download = `safeequip_audit_${new Date().toISOString().split('T')[0]}.${exportConfig.format.toLowerCase()}`;
+                                                            a.click();
+                                                            setShowExportModal(false);
+                                                            showToast('Export téléchargé!', 'success');
+                                                        }}
+                                                        className="px-4 py-2 bg-emerald-600 text-white rounded-xl text-[10px] font-black flex items-center gap-2"
+                                                    >
+                                                        <Save size={12} /> Exporter
+                                                    </button>
+                                                </div>
+                                            </div>
+                                        </div>
                                     </div>
                                 )}
                             </div>
-
-                            {/* Inactive Agents Section */}
-                            {inactiveAgents.length > 0 && (
-                                <div className={`mt-4 rounded-2xl border p-4 ${theme === 'dark' ? 'bg-slate-800/50 border-slate-700' : 'bg-white border-slate-200'}`}>
-                                    <h3 className="font-black text-sm mb-3 flex items-center gap-2">
-                                        <Users size={14} className="text-slate-400" />
-                                        Agents Inactifs ({inactiveAgents.length})
-                                    </h3>
-                                    <div className="grid grid-cols-4 gap-2">
-                                        {inactiveAgents.slice(0, 8).map((agent: any) => (
-                                            <div key={agent.id} className={`p-2 rounded-xl ${theme === 'dark' ? 'bg-slate-700/50' : 'bg-slate-100'}`}>
-                                                <p className="font-bold text-[10px]">{agent.firstName} {agent.lastName}</p>
-                                                <p className={`text-[9px] ${muted}`}>{agent.matricule}</p>
-                                                <span className={`text-[8px] px-1 py-0.5 rounded mt-1 inline-block ${agent.status === 'INACTIVE' ? 'bg-orange-500/20 text-orange-400' : 'bg-red-500/20 text-red-400'
-                                                    }`}>
-                                                    {agent.status}
-                                                </span>
-                                            </div>
-                                        ))}
-                                    </div>
-                                </div>
-                            )}
-                        </div>
-                    )
+                        );
+                    })()
                 }
             </main >
 
@@ -2388,8 +2671,8 @@ export default function MasterDataPage() {
                                             <div className="grid grid-cols-2 gap-2 max-h-40 overflow-y-auto">
                                                 {modules.slice(0, 30).map((mod: any) => (
                                                     <label key={mod.id} className={`flex items-center gap-2 p-2 rounded-xl cursor-pointer transition ${(currentItem.linkedModules || []).includes(mod.id)
-                                                            ? 'bg-cyan-500/20 border border-cyan-500/50'
-                                                            : `${theme === 'dark' ? 'bg-slate-800/50 hover:bg-slate-700/50' : 'bg-white hover:bg-slate-50'} border border-transparent`
+                                                        ? 'bg-cyan-500/20 border border-cyan-500/50'
+                                                        : `${theme === 'dark' ? 'bg-slate-800/50 hover:bg-slate-700/50' : 'bg-white hover:bg-slate-50'} border border-transparent`
                                                         }`}>
                                                         <input
                                                             type="checkbox"
