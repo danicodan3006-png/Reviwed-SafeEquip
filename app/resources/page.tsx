@@ -2020,18 +2020,49 @@ export default function MasterDataPage() {
                                                 <input type="number" className={`w-full mt-1 px-4 py-3 rounded-2xl border ${input}`} value={currentItem.maxHoursPerWeek || 40} onChange={e => setCurrentItem({ ...currentItem, maxHoursPerWeek: Number(e.target.value) })} />
                                             </div>
                                             <div>
-                                                <label className={`text-[10px] font-black uppercase ${muted}`}>Agent Lié (si interne)</label>
-                                                <select className={`w-full mt-1 px-4 py-3 rounded-2xl border ${input}`} value={currentItem.agentId || ''} onChange={e => setCurrentItem({ ...currentItem, agentId: e.target.value || null })}>
-                                                    <option value="">-- Aucun --</option>
-                                                    {people.map(p => (
-                                                        <option key={p.id} value={p.id}>{p.firstName} {p.lastName} ({p.matricule})</option>
-                                                    ))}
-                                                </select>
+                                                <label className={`text-[10px] font-black uppercase ${muted}`}>Organisation</label>
+                                                <input className={`w-full mt-1 px-4 py-3 rounded-2xl border ${input}`} value={currentItem.organization || ''} onChange={e => setCurrentItem({ ...currentItem, organization: e.target.value })} placeholder="Nom de l'organisation" />
                                             </div>
                                         </div>
                                         <div>
                                             <label className={`text-[10px] font-black uppercase ${muted}`}>Certification</label>
                                             <input className={`w-full mt-1 px-4 py-3 rounded-2xl border ${input}`} value={currentItem.certification || ''} onChange={e => setCurrentItem({ ...currentItem, certification: e.target.value })} placeholder="Certifié VME Level 2" />
+                                        </div>
+                                        {/* Cours Internes Liés */}
+                                        <div className={`rounded-2xl border p-4 ${theme === 'dark' ? 'bg-cyan-500/10 border-cyan-500/30' : 'bg-cyan-50 border-cyan-200'}`}>
+                                            <label className={`text-[10px] font-black uppercase text-cyan-400 flex items-center gap-2`}>
+                                                <BookOpen size={12} /> Cours Internes Liés (définit la capacité)
+                                            </label>
+                                            <p className={`text-[9px] ${muted} mt-1 mb-3`}>Sélectionnez les cours que ce formateur peut dispenser</p>
+                                            <div className="grid grid-cols-2 gap-2 max-h-40 overflow-y-auto">
+                                                {modules.slice(0, 20).map(mod => (
+                                                    <label key={mod.id} className={`flex items-center gap-2 p-2 rounded-xl cursor-pointer transition ${(currentItem.linkedModuleIds || []).includes(mod.id)
+                                                        ? 'bg-cyan-500/20 border border-cyan-500/50'
+                                                        : `${theme === 'dark' ? 'bg-slate-800/50 hover:bg-slate-700/50' : 'bg-white hover:bg-slate-50'} border border-transparent`
+                                                        }`}>
+                                                        <input
+                                                            type="checkbox"
+                                                            checked={(currentItem.linkedModuleIds || []).includes(mod.id)}
+                                                            onChange={e => {
+                                                                const ids = currentItem.linkedModuleIds || [];
+                                                                if (e.target.checked) {
+                                                                    setCurrentItem({ ...currentItem, linkedModuleIds: [...ids, mod.id] });
+                                                                } else {
+                                                                    setCurrentItem({ ...currentItem, linkedModuleIds: ids.filter((id: string) => id !== mod.id) });
+                                                                }
+                                                            }}
+                                                            className="w-4 h-4 rounded text-cyan-500"
+                                                        />
+                                                        <span className="text-[9px] font-mono font-black px-1 py-0.5 rounded bg-cyan-500/20 text-cyan-400">{mod.code}</span>
+                                                        <span className="text-xs truncate flex-1">{mod.title}</span>
+                                                    </label>
+                                                ))}
+                                            </div>
+                                            {(currentItem.linkedModuleIds || []).length > 0 && (
+                                                <p className={`text-[10px] mt-2 pt-2 border-t ${theme === 'dark' ? 'border-slate-700' : 'border-slate-200'} text-cyan-400 font-bold`}>
+                                                    {(currentItem.linkedModuleIds || []).length} cours sélectionnés
+                                                </p>
+                                            )}
                                         </div>
                                     </>
                                 )}
@@ -2142,141 +2173,177 @@ export default function MasterDataPage() {
                 )
             }
             {/* ═══ TRAINER PROFILE MODAL ═══ */}
-            {selectedTrainer && (
-                <div className="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-                    <div className={`w-full max-w-2xl rounded-3xl overflow-hidden shadow-2xl ${theme === 'dark' ? 'bg-slate-900 border border-slate-700' : 'bg-white border border-slate-200'}`}>
-                        {/* Header */}
-                        <div className={`p-6 ${theme === 'dark' ? 'bg-gradient-to-r from-cyan-500/20 to-purple-500/20 border-b border-slate-700' : 'bg-gradient-to-r from-cyan-100 to-purple-100 border-b border-slate-200'}`}>
-                            <div className="flex items-start justify-between">
-                                <div className="flex items-center gap-4">
-                                    <div className={`w-16 h-16 rounded-2xl flex items-center justify-center text-2xl font-black ${selectedTrainer.type === 'INTERNAL' || selectedTrainer.type === 'INTERNE' ? 'bg-blue-500/30 text-blue-400' : 'bg-purple-500/30 text-purple-400'}`}>
-                                        {selectedTrainer.name?.charAt(0) || selectedTrainer.firstName?.charAt(0) || '?'}
-                                    </div>
-                                    <div>
-                                        <h2 className="text-xl font-black">{selectedTrainer.name || `${selectedTrainer.firstName} ${selectedTrainer.lastName}`}</h2>
-                                        <p className={`text-sm ${muted}`}>{selectedTrainer.certification || selectedTrainer.specialty}</p>
-                                        <div className="flex items-center gap-2 mt-2">
-                                            <span className={`text-[10px] px-3 py-1 rounded-lg font-black ${selectedTrainer.type === 'INTERNAL' || selectedTrainer.type === 'INTERNE' ? 'bg-blue-500/20 text-blue-400' : 'bg-purple-500/20 text-purple-400'}`}>
-                                                {selectedTrainer.type === 'INTERNAL' || selectedTrainer.type === 'INTERNE' ? '🏢 Interne' : '🌍 Externe'}
-                                            </span>
-                                            <span className={`text-[10px] px-3 py-1 rounded-lg font-black ${selectedTrainer.status === 'ACTIVE' ? 'bg-green-500/20 text-green-400' : 'bg-red-500/20 text-red-400'}`}>
-                                                {selectedTrainer.status === 'ACTIVE' ? '✅ Actif' : '⏸️ Inactif'}
-                                            </span>
+            {
+                selectedTrainer && (
+                    <div className="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+                        <div className={`w-full max-w-2xl rounded-3xl overflow-hidden shadow-2xl ${theme === 'dark' ? 'bg-slate-900 border border-slate-700' : 'bg-white border border-slate-200'}`}>
+                            {/* Header */}
+                            <div className={`p-6 ${theme === 'dark' ? 'bg-gradient-to-r from-cyan-500/20 to-purple-500/20 border-b border-slate-700' : 'bg-gradient-to-r from-cyan-100 to-purple-100 border-b border-slate-200'}`}>
+                                <div className="flex items-start justify-between">
+                                    <div className="flex items-center gap-4">
+                                        <div className={`w-16 h-16 rounded-2xl flex items-center justify-center text-2xl font-black ${selectedTrainer.type === 'INTERNAL' || selectedTrainer.type === 'INTERNE' ? 'bg-blue-500/30 text-blue-400' : 'bg-purple-500/30 text-purple-400'}`}>
+                                            {selectedTrainer.name?.charAt(0) || selectedTrainer.firstName?.charAt(0) || '?'}
+                                        </div>
+                                        <div>
+                                            <h2 className="text-xl font-black">{selectedTrainer.name || `${selectedTrainer.firstName} ${selectedTrainer.lastName}`}</h2>
+                                            <p className={`text-sm ${muted}`}>{selectedTrainer.certification || selectedTrainer.specialty}</p>
+                                            <div className="flex items-center gap-2 mt-2">
+                                                <span className={`text-[10px] px-3 py-1 rounded-lg font-black ${selectedTrainer.type === 'INTERNAL' || selectedTrainer.type === 'INTERNE' ? 'bg-blue-500/20 text-blue-400' : 'bg-purple-500/20 text-purple-400'}`}>
+                                                    {selectedTrainer.type === 'INTERNAL' || selectedTrainer.type === 'INTERNE' ? '🏢 Interne' : '🌍 Externe'}
+                                                </span>
+                                                <span className={`text-[10px] px-3 py-1 rounded-lg font-black ${selectedTrainer.status === 'ACTIVE' ? 'bg-green-500/20 text-green-400' : 'bg-red-500/20 text-red-400'}`}>
+                                                    {selectedTrainer.status === 'ACTIVE' ? '✅ Actif' : '⏸️ Inactif'}
+                                                </span>
+                                            </div>
                                         </div>
                                     </div>
+                                    <button
+                                        onClick={() => setSelectedTrainer(null)}
+                                        className={`p-2 rounded-xl hover:bg-slate-700/50 transition ${muted}`}
+                                    >
+                                        <X size={20} />
+                                    </button>
                                 </div>
+                            </div>
+
+                            {/* Body */}
+                            <div className="p-6 max-h-[60vh] overflow-y-auto space-y-6">
+                                {/* Info Grid */}
+                                <div className="grid grid-cols-2 gap-4">
+                                    <div className={`rounded-2xl p-4 ${theme === 'dark' ? 'bg-slate-800/50' : 'bg-slate-50'}`}>
+                                        <p className={`text-[10px] uppercase font-black ${muted}`}>Organisation</p>
+                                        <p className="font-bold text-sm mt-1">{selectedTrainer.organization || '-'}</p>
+                                    </div>
+                                    <div className={`rounded-2xl p-4 ${theme === 'dark' ? 'bg-slate-800/50' : 'bg-slate-50'}`}>
+                                        <p className={`text-[10px] uppercase font-black ${muted}`}>Heures Max/Semaine</p>
+                                        <p className="font-bold text-sm mt-1">{selectedTrainer.maxHoursPerWeek || 40}h</p>
+                                    </div>
+                                    <div className={`rounded-2xl p-4 ${theme === 'dark' ? 'bg-slate-800/50' : 'bg-slate-50'}`}>
+                                        <p className={`text-[10px] uppercase font-black ${muted}`}>Sessions Dispensées</p>
+                                        <p className="font-bold text-lg mt-1 text-cyan-400">{selectedTrainer._count?.sessions || 0}</p>
+                                    </div>
+                                    <div className={`rounded-2xl p-4 ${theme === 'dark' ? 'bg-slate-800/50' : 'bg-slate-50'}`}>
+                                        <p className={`text-[10px] uppercase font-black ${muted}`}>Matricule</p>
+                                        <p className="font-bold text-sm font-mono mt-1">{selectedTrainer.matricule || 'N/A'}</p>
+                                    </div>
+                                </div>
+
+                                {/* Specializations */}
+                                {selectedTrainer.specializations && selectedTrainer.specializations.length > 0 && (
+                                    <div>
+                                        <h3 className="font-black text-sm mb-3 flex items-center gap-2">
+                                            <Briefcase size={14} className="text-amber-400" />
+                                            Spécialisations
+                                        </h3>
+                                        <div className="flex flex-wrap gap-2">
+                                            {selectedTrainer.specializations.map((spec: string, idx: number) => (
+                                                <span key={idx} className={`px-3 py-1.5 rounded-xl text-[10px] font-black ${spec === 'VME' ? 'bg-orange-500/20 text-orange-400' :
+                                                    spec === 'HSE' ? 'bg-red-500/20 text-red-400' :
+                                                        spec === 'TECHNICAL' ? 'bg-blue-500/20 text-blue-400' :
+                                                            spec === 'COMPUTER' ? 'bg-purple-500/20 text-purple-400' :
+                                                                spec === 'DEVELOPMENT' ? 'bg-pink-500/20 text-pink-400' :
+                                                                    'bg-slate-500/20 text-slate-400'
+                                                    }`}>
+                                                    {spec}
+                                                </span>
+                                            ))}
+                                        </div>
+                                    </div>
+                                )}
+
+                                {/* Qualifications */}
+                                {selectedTrainer.qualifications && selectedTrainer.qualifications.length > 0 && (
+                                    <div>
+                                        <h3 className="font-black text-sm mb-3 flex items-center gap-2">
+                                            <GraduationCap size={14} className="text-emerald-400" />
+                                            Qualifications ({selectedTrainer.qualifications.length})
+                                        </h3>
+                                        <div className="grid grid-cols-2 gap-2">
+                                            {selectedTrainer.qualifications.map((q: any) => (
+                                                <div key={q.id} className={`rounded-xl p-3 border ${theme === 'dark' ? 'bg-slate-800/30 border-slate-700' : 'bg-white border-slate-200'}`}>
+                                                    <div className="flex items-center gap-2">
+                                                        <span className="text-[9px] font-mono font-black px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-400">
+                                                            {q.trainingModule?.code || 'MOD'}
+                                                        </span>
+                                                        <span className="font-bold text-xs flex-1 truncate">{q.trainingModule?.title || 'Module'}</span>
+                                                    </div>
+                                                    {q.certifiedAt && (
+                                                        <p className={`text-[9px] mt-1 ${muted}`}>
+                                                            Certifié: {new Date(q.certifiedAt).toLocaleDateString('fr-FR')}
+                                                        </p>
+                                                    )}
+                                                </div>
+                                            ))}
+                                        </div>
+                                    </div>
+                                )}
+
+                                {/* Cours Internes Liés (Capacité de formation) */}
+                                {selectedTrainer.qualifications && selectedTrainer.qualifications.length > 0 ? (
+                                    <div className={`rounded-2xl p-4 border ${theme === 'dark' ? 'bg-cyan-500/10 border-cyan-500/30' : 'bg-cyan-50 border-cyan-200'}`}>
+                                        <h3 className="font-black text-sm mb-3 flex items-center gap-2 text-cyan-400">
+                                            <BookOpen size={14} />
+                                            Cours Internes Liés ({selectedTrainer.qualifications.length})
+                                        </h3>
+                                        <p className={`text-[10px] mb-3 ${muted}`}>
+                                            Ce formateur peut dispenser les cours suivants:
+                                        </p>
+                                        <div className="grid grid-cols-1 gap-2 max-h-40 overflow-y-auto">
+                                            {selectedTrainer.qualifications.map((q: any) => (
+                                                <div key={q.id} className={`flex items-center justify-between p-2 rounded-xl ${theme === 'dark' ? 'bg-slate-800/50' : 'bg-white'}`}>
+                                                    <div className="flex items-center gap-2">
+                                                        <span className="text-[9px] font-mono font-black px-1.5 py-0.5 rounded bg-cyan-500/20 text-cyan-400">
+                                                            {q.trainingModule?.code || 'MOD'}
+                                                        </span>
+                                                        <span className="font-bold text-xs">{q.trainingModule?.title || 'Module'}</span>
+                                                    </div>
+                                                    <span className={`text-[9px] px-2 py-0.5 rounded-lg bg-green-500/20 text-green-400 font-bold`}>
+                                                        {q.trainingModule?.durationHours || '?'}h
+                                                    </span>
+                                                </div>
+                                            ))}
+                                        </div>
+                                        <div className={`mt-3 pt-3 border-t ${theme === 'dark' ? 'border-slate-700' : 'border-slate-200'}`}>
+                                            <div className="flex items-center justify-between">
+                                                <span className={`text-[10px] ${muted}`}>Capacité réelle:</span>
+                                                <span className="font-black text-cyan-400">
+                                                    {selectedTrainer.qualifications.length} cours • {selectedTrainer.maxHoursPerWeek || 40}h/semaine
+                                                </span>
+                                            </div>
+                                        </div>
+                                    </div>
+                                ) : (
+                                    <div className={`rounded-2xl p-4 border ${theme === 'dark' ? 'bg-orange-500/10 border-orange-500/30' : 'bg-orange-50 border-orange-200'}`}>
+                                        <h3 className="font-black text-sm mb-2 flex items-center gap-2 text-orange-400">
+                                            <AlertCircle size={14} />
+                                            Aucun cours lié
+                                        </h3>
+                                        <p className={`text-[10px] ${muted}`}>
+                                            Ce formateur n'a pas encore de qualifications assignées. Ajoutez des cours pour définir sa capacité de formation.
+                                        </p>
+                                    </div>
+                                )}
+                            </div>
+
+                            {/* Footer */}
+                            <div className={`px-6 py-4 flex justify-end gap-3 border-t ${theme === 'dark' ? 'border-slate-700 bg-slate-800/30' : 'border-slate-200 bg-slate-50'}`}>
+                                <button
+                                    onClick={() => { openModal('TRAINER', selectedTrainer); setSelectedTrainer(null); }}
+                                    className={`px-4 py-2 rounded-xl text-[10px] font-black flex items-center gap-2 ${input}`}
+                                >
+                                    <Edit size={12} /> Modifier
+                                </button>
                                 <button
                                     onClick={() => setSelectedTrainer(null)}
-                                    className={`p-2 rounded-xl hover:bg-slate-700/50 transition ${muted}`}
+                                    className="px-4 py-2 bg-indigo-600 text-white rounded-xl text-[10px] font-black"
                                 >
-                                    <X size={20} />
+                                    Fermer
                                 </button>
                             </div>
                         </div>
-
-                        {/* Body */}
-                        <div className="p-6 max-h-[60vh] overflow-y-auto space-y-6">
-                            {/* Info Grid */}
-                            <div className="grid grid-cols-2 gap-4">
-                                <div className={`rounded-2xl p-4 ${theme === 'dark' ? 'bg-slate-800/50' : 'bg-slate-50'}`}>
-                                    <p className={`text-[10px] uppercase font-black ${muted}`}>Organisation</p>
-                                    <p className="font-bold text-sm mt-1">{selectedTrainer.organization || '-'}</p>
-                                </div>
-                                <div className={`rounded-2xl p-4 ${theme === 'dark' ? 'bg-slate-800/50' : 'bg-slate-50'}`}>
-                                    <p className={`text-[10px] uppercase font-black ${muted}`}>Heures Max/Semaine</p>
-                                    <p className="font-bold text-sm mt-1">{selectedTrainer.maxHoursPerWeek || 40}h</p>
-                                </div>
-                                <div className={`rounded-2xl p-4 ${theme === 'dark' ? 'bg-slate-800/50' : 'bg-slate-50'}`}>
-                                    <p className={`text-[10px] uppercase font-black ${muted}`}>Sessions Dispensées</p>
-                                    <p className="font-bold text-lg mt-1 text-cyan-400">{selectedTrainer._count?.sessions || 0}</p>
-                                </div>
-                                <div className={`rounded-2xl p-4 ${theme === 'dark' ? 'bg-slate-800/50' : 'bg-slate-50'}`}>
-                                    <p className={`text-[10px] uppercase font-black ${muted}`}>Matricule</p>
-                                    <p className="font-bold text-sm font-mono mt-1">{selectedTrainer.matricule || 'N/A'}</p>
-                                </div>
-                            </div>
-
-                            {/* Specializations */}
-                            {selectedTrainer.specializations && selectedTrainer.specializations.length > 0 && (
-                                <div>
-                                    <h3 className="font-black text-sm mb-3 flex items-center gap-2">
-                                        <Briefcase size={14} className="text-amber-400" />
-                                        Spécialisations
-                                    </h3>
-                                    <div className="flex flex-wrap gap-2">
-                                        {selectedTrainer.specializations.map((spec: string, idx: number) => (
-                                            <span key={idx} className={`px-3 py-1.5 rounded-xl text-[10px] font-black ${spec === 'VME' ? 'bg-orange-500/20 text-orange-400' :
-                                                spec === 'HSE' ? 'bg-red-500/20 text-red-400' :
-                                                    spec === 'TECHNICAL' ? 'bg-blue-500/20 text-blue-400' :
-                                                        spec === 'COMPUTER' ? 'bg-purple-500/20 text-purple-400' :
-                                                            spec === 'DEVELOPMENT' ? 'bg-pink-500/20 text-pink-400' :
-                                                                'bg-slate-500/20 text-slate-400'
-                                                }`}>
-                                                {spec}
-                                            </span>
-                                        ))}
-                                    </div>
-                                </div>
-                            )}
-
-                            {/* Qualifications */}
-                            {selectedTrainer.qualifications && selectedTrainer.qualifications.length > 0 && (
-                                <div>
-                                    <h3 className="font-black text-sm mb-3 flex items-center gap-2">
-                                        <GraduationCap size={14} className="text-emerald-400" />
-                                        Qualifications ({selectedTrainer.qualifications.length})
-                                    </h3>
-                                    <div className="grid grid-cols-2 gap-2">
-                                        {selectedTrainer.qualifications.map((q: any) => (
-                                            <div key={q.id} className={`rounded-xl p-3 border ${theme === 'dark' ? 'bg-slate-800/30 border-slate-700' : 'bg-white border-slate-200'}`}>
-                                                <div className="flex items-center gap-2">
-                                                    <span className="text-[9px] font-mono font-black px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-400">
-                                                        {q.trainingModule?.code || 'MOD'}
-                                                    </span>
-                                                    <span className="font-bold text-xs flex-1 truncate">{q.trainingModule?.title || 'Module'}</span>
-                                                </div>
-                                                {q.certifiedAt && (
-                                                    <p className={`text-[9px] mt-1 ${muted}`}>
-                                                        Certifié: {new Date(q.certifiedAt).toLocaleDateString('fr-FR')}
-                                                    </p>
-                                                )}
-                                            </div>
-                                        ))}
-                                    </div>
-                                </div>
-                            )}
-
-                            {/* Agent Link (if internal trainer) */}
-                            {selectedTrainer.agent && (
-                                <div className={`rounded-2xl p-4 border ${theme === 'dark' ? 'bg-blue-500/10 border-blue-500/30' : 'bg-blue-50 border-blue-200'}`}>
-                                    <h3 className="font-black text-sm mb-2 flex items-center gap-2 text-blue-400">
-                                        <Users size={14} />
-                                        Profil Agent Lié
-                                    </h3>
-                                    <p className="text-sm">{selectedTrainer.agent.firstName} {selectedTrainer.agent.lastName}</p>
-                                    <p className={`text-[10px] ${muted}`}>{selectedTrainer.agent.jobRole?.name || 'Poste non défini'}</p>
-                                </div>
-                            )}
-                        </div>
-
-                        {/* Footer */}
-                        <div className={`px-6 py-4 flex justify-end gap-3 border-t ${theme === 'dark' ? 'border-slate-700 bg-slate-800/30' : 'border-slate-200 bg-slate-50'}`}>
-                            <button
-                                onClick={() => { openModal('TRAINER', selectedTrainer); setSelectedTrainer(null); }}
-                                className={`px-4 py-2 rounded-xl text-[10px] font-black flex items-center gap-2 ${input}`}
-                            >
-                                <Edit size={12} /> Modifier
-                            </button>
-                            <button
-                                onClick={() => setSelectedTrainer(null)}
-                                className="px-4 py-2 bg-indigo-600 text-white rounded-xl text-[10px] font-black"
-                            >
-                                Fermer
-                            </button>
-                        </div>
                     </div>
-                </div>
-            )}
+                )
+            }
 
             {/* ═══ TOAST NOTIFICATION ═══ */}
             {
