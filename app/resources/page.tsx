@@ -6,7 +6,7 @@ import {
     Plus, Search, Edit, Trash2, CheckCircle, X, Shield, Sun, Moon,
     Briefcase, Clock, DollarSign, TrendingUp, AlertCircle, ChevronDown,
     ChevronRight, Grip, Activity, Link2, RefreshCw, Zap, PieChart, Save, Loader2,
-    UserCheck, Award, Target, Archive, GitBranch, Mail, List, LayoutGrid
+    UserCheck, Award, Target, Archive, GitBranch, Mail, List, LayoutGrid, Power
 } from 'lucide-react';
 import { getCompanies, getAgents, getTrainers, getTrainingModules, getHRStats, createAgent, deleteAgent, updateAgent, createCompany, updateCompany, deleteCompany } from '@/lib/actions/hr';
 import {
@@ -1443,8 +1443,21 @@ export default function MasterDataPage() {
                                                     </div>
                                                 )}
                                                 <div className="flex justify-end gap-1 opacity-0 group-hover:opacity-100 transition">
-                                                    <button title="Modifier formateur" onClick={() => openModal('TRAINER', trainer)} className={`p-1.5 rounded-lg ${input}`}><Edit size={12} /></button>
-                                                    <button title="Supprimer formateur" onClick={() => handleDelete(trainer.id, 'TRAINER')} className="p-1.5 rounded-lg bg-red-500/10 text-red-500"><Trash2 size={12} /></button>
+                                                    <button
+                                                        title={trainer.status === 'ACTIVE' ? 'Désactiver' : 'Activer'}
+                                                        onClick={async (e) => {
+                                                            e.stopPropagation();
+                                                            const newStatus = trainer.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE';
+                                                            await updateTrainer(trainer.id, { status: newStatus });
+                                                            showToast(`Formateur ${newStatus === 'ACTIVE' ? 'activé' : 'désactivé'}`, 'success');
+                                                            refreshData();
+                                                        }}
+                                                        className={`p-1.5 rounded-lg ${trainer.status === 'ACTIVE' ? 'bg-green-500/10 text-green-400' : 'bg-orange-500/10 text-orange-400'}`}
+                                                    >
+                                                        <Power size={12} />
+                                                    </button>
+                                                    <button title="Modifier formateur" onClick={(e) => { e.stopPropagation(); openModal('TRAINER', trainer); }} className={`p-1.5 rounded-lg ${input}`}><Edit size={12} /></button>
+                                                    <button title="Supprimer formateur" onClick={(e) => { e.stopPropagation(); handleDelete(trainer.id, 'TRAINER'); }} className="p-1.5 rounded-lg bg-red-500/10 text-red-500"><Trash2 size={12} /></button>
                                                 </div>
                                             </div>
                                         ))}
@@ -1479,8 +1492,21 @@ export default function MasterDataPage() {
                                                         </td>
                                                         <td className="px-3 py-2 text-right">
                                                             <div className="flex justify-end gap-1 opacity-0 group-hover:opacity-100 transition">
-                                                                <button title="Edit" onClick={() => openModal('TRAINER', trainer)} className={`p-1 rounded-lg ${input}`}><Edit size={10} /></button>
-                                                                <button title="Delete" onClick={() => handleDelete(trainer.id, 'TRAINER')} className="p-1 rounded-lg bg-red-500/10 text-red-500"><Trash2 size={10} /></button>
+                                                                <button
+                                                                    title={trainer.status === 'ACTIVE' ? 'Désactiver' : 'Activer'}
+                                                                    onClick={async (e) => {
+                                                                        e.stopPropagation();
+                                                                        const newStatus = trainer.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE';
+                                                                        await updateTrainer(trainer.id, { status: newStatus });
+                                                                        showToast(`Formateur ${newStatus === 'ACTIVE' ? 'activé' : 'désactivé'}`, 'success');
+                                                                        refreshData();
+                                                                    }}
+                                                                    className={`p-1 rounded-lg ${trainer.status === 'ACTIVE' ? 'bg-green-500/10 text-green-400' : 'bg-orange-500/10 text-orange-400'}`}
+                                                                >
+                                                                    <Power size={10} />
+                                                                </button>
+                                                                <button title="Edit" onClick={(e) => { e.stopPropagation(); openModal('TRAINER', trainer); }} className={`p-1 rounded-lg ${input}`}><Edit size={10} /></button>
+                                                                <button title="Delete" onClick={(e) => { e.stopPropagation(); handleDelete(trainer.id, 'TRAINER'); }} className="p-1 rounded-lg bg-red-500/10 text-red-500"><Trash2 size={10} /></button>
                                                             </div>
                                                         </td>
                                                     </tr>
