@@ -398,6 +398,23 @@ export default function MasterDataPage() {
     const [jobRoleDeptFilter, setJobRoleDeptFilter] = useState<string>('ALL');
     const [catalogueCategoryFilter, setCatalogueCategoryFilter] = useState<string>('ALL');
 
+    // Archive filter states (moved from IIFE to fix hydration error)
+    const [archiveFilter, setArchiveFilter] = useState({
+        entityType: 'ALL',
+        action: 'ALL',
+        dateRange: '30',
+        search: ''
+    });
+    const [showExportModal, setShowExportModal] = useState(false);
+    const [exportConfig, setExportConfig] = useState({
+        format: 'JSON',
+        entityTypes: ['Agent', 'Company', 'TrainingModule', 'Trainer', 'PolicyRule'],
+        actions: ['CREATE', 'UPDATE', 'DELETE'],
+        dateFrom: '',
+        dateTo: '',
+        includeDetails: true
+    });
+
     // View mode and filter states for Trainers
     const [trainersViewMode, setTrainersViewMode] = useState<'cards' | 'list'>('cards');
     const [trainersTypeFilter, setTrainersTypeFilter] = useState<string>('ALL');
@@ -1632,24 +1649,8 @@ export default function MasterDataPage() {
                 {/* ═══ TAB: ARCHIVES ═══ */}
                 {
                     activeTab === 'ARCHIVES' && (() => {
-                        // Archive filters state (inline for simplicity)
-                        const [archiveFilter, setArchiveFilter] = useState({
-                            entityType: 'ALL',
-                            action: 'ALL',
-                            dateRange: '30', // days
-                            search: ''
-                        });
-                        const [showExportModal, setShowExportModal] = useState(false);
-                        const [exportConfig, setExportConfig] = useState({
-                            format: 'JSON',
-                            entityTypes: ['Agent', 'Company', 'TrainingModule', 'Trainer', 'PolicyRule'],
-                            actions: ['CREATE', 'UPDATE', 'DELETE'],
-                            dateFrom: '',
-                            dateTo: '',
-                            includeDetails: true
-                        });
+                        // Filter logs (using states from component level)
 
-                        // Filter logs
                         const filteredLogs = auditLogs.filter((log: any) => {
                             if (archiveFilter.entityType !== 'ALL' && log.entityType !== archiveFilter.entityType) return false;
                             if (archiveFilter.action !== 'ALL' && log.action !== archiveFilter.action) return false;
@@ -1795,14 +1796,14 @@ export default function MasterDataPage() {
                                                         <div className="flex items-center justify-between mb-1">
                                                             <div className="flex items-center gap-2">
                                                                 <span className={`text-[8px] font-mono px-1.5 py-0.5 rounded ${log.action === 'CREATE' ? 'bg-green-500/20 text-green-400' :
-                                                                        log.action === 'UPDATE' ? 'bg-blue-500/20 text-blue-400' :
-                                                                            log.action === 'DELETE' ? 'bg-red-500/20 text-red-400' :
-                                                                                'bg-slate-500/20 text-slate-400'
+                                                                    log.action === 'UPDATE' ? 'bg-blue-500/20 text-blue-400' :
+                                                                        log.action === 'DELETE' ? 'bg-red-500/20 text-red-400' :
+                                                                            'bg-slate-500/20 text-slate-400'
                                                                     }`}>{log.action}</span>
                                                                 <span className={`text-[8px] font-mono px-1.5 py-0.5 rounded ${log.entityType === 'Agent' ? 'bg-purple-500/20 text-purple-400' :
-                                                                        log.entityType === 'Company' ? 'bg-blue-500/20 text-blue-400' :
-                                                                            log.entityType === 'TrainingModule' ? 'bg-emerald-500/20 text-emerald-400' :
-                                                                                'bg-amber-500/20 text-amber-400'
+                                                                    log.entityType === 'Company' ? 'bg-blue-500/20 text-blue-400' :
+                                                                        log.entityType === 'TrainingModule' ? 'bg-emerald-500/20 text-emerald-400' :
+                                                                            'bg-amber-500/20 text-amber-400'
                                                                     }`}>{log.entityType}</span>
                                                                 <span className="text-[10px] font-bold">{log.userName || 'Système'}</span>
                                                             </div>
@@ -1905,8 +1906,8 @@ export default function MasterDataPage() {
                                                                 key={fmt}
                                                                 onClick={() => setExportConfig({ ...exportConfig, format: fmt })}
                                                                 className={`px-4 py-2 rounded-xl text-[10px] font-black transition ${exportConfig.format === fmt
-                                                                        ? 'bg-emerald-600 text-white'
-                                                                        : `${theme === 'dark' ? 'bg-slate-800 text-slate-400' : 'bg-slate-100 text-slate-600'}`
+                                                                    ? 'bg-emerald-600 text-white'
+                                                                    : `${theme === 'dark' ? 'bg-slate-800 text-slate-400' : 'bg-slate-100 text-slate-600'}`
                                                                     }`}
                                                             >
                                                                 {fmt}
@@ -1920,8 +1921,8 @@ export default function MasterDataPage() {
                                                     <div className="flex flex-wrap gap-2 mt-2">
                                                         {['Agent', 'Company', 'TrainingModule', 'Trainer', 'PolicyRule', 'JobRole'].map(type => (
                                                             <label key={type} className={`flex items-center gap-2 px-3 py-1.5 rounded-lg cursor-pointer text-[10px] font-bold ${exportConfig.entityTypes.includes(type)
-                                                                    ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/50'
-                                                                    : `${theme === 'dark' ? 'bg-slate-800' : 'bg-slate-100'} border border-transparent`
+                                                                ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/50'
+                                                                : `${theme === 'dark' ? 'bg-slate-800' : 'bg-slate-100'} border border-transparent`
                                                                 }`}>
                                                                 <input
                                                                     type="checkbox"
@@ -1946,10 +1947,10 @@ export default function MasterDataPage() {
                                                     <div className="flex gap-2 mt-2">
                                                         {['CREATE', 'UPDATE', 'DELETE'].map(action => (
                                                             <label key={action} className={`flex items-center gap-2 px-3 py-1.5 rounded-lg cursor-pointer text-[10px] font-bold ${exportConfig.actions.includes(action)
-                                                                    ? action === 'CREATE' ? 'bg-green-500/20 text-green-400 border border-green-500/50' :
-                                                                        action === 'UPDATE' ? 'bg-blue-500/20 text-blue-400 border border-blue-500/50' :
-                                                                            'bg-red-500/20 text-red-400 border border-red-500/50'
-                                                                    : `${theme === 'dark' ? 'bg-slate-800' : 'bg-slate-100'} border border-transparent`
+                                                                ? action === 'CREATE' ? 'bg-green-500/20 text-green-400 border border-green-500/50' :
+                                                                    action === 'UPDATE' ? 'bg-blue-500/20 text-blue-400 border border-blue-500/50' :
+                                                                        'bg-red-500/20 text-red-400 border border-red-500/50'
+                                                                : `${theme === 'dark' ? 'bg-slate-800' : 'bg-slate-100'} border border-transparent`
                                                                 }`}>
                                                                 <input
                                                                     type="checkbox"
