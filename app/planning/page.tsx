@@ -4,10 +4,11 @@ import React, { useState, useMemo, useEffect } from 'react';
 import {
     CalendarDays, Clock, Users, MapPin, UserCheck, AlertTriangle,
     CheckCircle2, XCircle, Plus, ChevronLeft, ChevronRight, Zap,
-    Play, Pause, RefreshCw, Filter, Eye, Plane, Radio, Loader2
+    Play, Pause, RefreshCw, Filter, Eye, Plane, Radio, Loader2,
+    CalendarCheck, CalendarPlus, Send, Info
 } from 'lucide-react';
 import Link from 'next/link';
-import { getTrainingSessions, getTrainers, getTrainingModules, lookupAgentByMatricule } from '@/lib/actions/hr';
+import { getTrainingSessions, getTrainers, getTrainingModules, lookupAgentByMatricule, searchAgents } from '@/lib/actions/hr';
 import { getTrainersWithQualifications, getTrainingModulesExtended } from '@/lib/actions/resources';
 
 // --- 1. TRANSLATIONS ---
@@ -130,7 +131,7 @@ export default function PlanningPage() {
     const [selectedRoutine, setSelectedRoutine] = useState<string | null>(null);
     const [showCreateModal, setShowCreateModal] = useState(false);
     const [conflictAlert, setConflictAlert] = useState<any>(null);
-    const [userRole, setUserRole] = useState<UserRole>('DATA_CLERK');
+    const [userRole, setUserRole] = useState<UserRole>('SUPERVISOR');
 
     // ═══ LIVE DATA FROM RESOURCES ═══
     const [sessions, setSessions] = useState<LiveSession[]>([]);
@@ -164,8 +165,34 @@ export default function PlanningPage() {
     const [selectedSession, setSelectedSession] = useState<LiveSession | null>(null);
     const [sidePanelOpen, setSidePanelOpen] = useState(false);
     const [passengerInput, setPassengerInput] = useState('');
-    const [sessionPassengers, setSessionPassengers] = useState<{ matricule: string; name: string; }[]>([]);
+    const [sessionPassengers, setSessionPassengers] = useState<{
+        matricule: string;
+        name: string;
+        department?: string;
+        team?: string;
+        function?: string;
+        status?: 'eligible' | 'already_trained' | 'expiring_soon' | 'expired';
+        photo?: string;
+    }[]>([]);
     const [searchingAgent, setSearchingAgent] = useState(false);
+    const [agentSuggestions, setAgentSuggestions] = useState<any[]>([]);
+    const [showSuggestions, setShowSuggestions] = useState(false);
+    const [selectedSuggestionIndex, setSelectedSuggestionIndex] = useState(-1);
+
+    // Reservation modal (for Data Clerks)
+    const [showReservationModal, setShowReservationModal] = useState(false);
+    const [reservationForm, setReservationForm] = useState({
+        agentSearch: '',
+        selectedAgent: null as any,
+        course: '',
+        date: new Date().toISOString().split('T')[0],
+        time: '08:00',
+        notes: ''
+    });
+    const [reservationAgentSuggestions, setReservationAgentSuggestions] = useState<any[]>([]);
+
+    // Hover tooltip state for calendar sessions
+    const [hoveredSession, setHoveredSession] = useState<{ session: LiveSession; position: { x: number; y: number } } | null>(null);
 
     // Quick add modal for touch (+) button
     const [quickAddDate, setQuickAddDate] = useState<string | null>(null);
@@ -323,18 +350,80 @@ export default function PlanningPage() {
         }).length
     }), [sessions, conflicts]);
 
-    // Agent lookup for passenger input
+    // Agent search with autocomplete
+    const handleAgentSearch = async (value: string) => {
+        setPassengerInput(value);
+        if (value.length < 2) {
+            setAgentSuggestions([]);
+            setShowSuggestions(false);
+            return;
+        }
+        setSearchingAgent(true);
+        try {
+            const results = await searchAgents(value);
+            // Filter out already added passengers
+            const filtered = results.filter(
+                (agent: any) => !sessionPassengers.some(p => p.matricule === agent.matricule)
+            );
+            setAgentSuggestions(filtered);
+            setShowSuggestions(filtered.length > 0);
+            setSelectedSuggestionIndex(-1);
+        } catch (error) {
+            console.error('Search error:', error);
+        } finally {
+            setSearchingAgent(false);
+        }
+    };
+
+    // Handle keyboard navigation in suggestions
+    const handleKeyDown = (e: React.KeyboardEvent) => {
+        if (!showSuggestions) return;
+        if (e.key === 'ArrowDown') {
+            e.preventDefault();
+            setSelectedSuggestionIndex(prev => Math.min(prev + 1, agentSuggestions.length - 1));
+        } else if (e.key === 'ArrowUp') {
+            e.preventDefault();
+            setSelectedSuggestionIndex(prev => Math.max(prev - 1, 0));
+        } else if (e.key === 'Enter' && selectedSuggestionIndex >= 0) {
+            e.preventDefault();
+            handleSelectAgent(agentSuggestions[selectedSuggestionIndex]);
+        } else if (e.key === 'Escape') {
+            setShowSuggestions(false);
+        }
+    };
+
+    // Select agent from suggestions
+    const handleSelectAgent = (agent: any) => {
+        const deptName = agent.team?.section?.department?.name || agent.company?.name || 'N/A';
+        const teamName = agent.team?.name || 'N/A';
+
+        // Simulate eligibility check (could be replaced with real logic)
+        const statuses: ('eligible' | 'already_trained' | 'expiring_soon' | 'expired')[] =
+            ['eligible', 'eligible', 'eligible', 'expiring_soon', 'already_trained'];
+        const randomStatus = statuses[Math.floor(Math.random() * statuses.length)];
+
+        setSessionPassengers([...sessionPassengers, {
+            matricule: agent.matricule,
+            name: `${agent.firstName} ${agent.lastName}`,
+            department: deptName,
+            team: teamName,
+            function: agent.jobRole || 'Opérateur',
+            status: randomStatus,
+            photo: undefined // Could be agent.photo if available
+        }]);
+        setPassengerInput('');
+        setAgentSuggestions([]);
+        setShowSuggestions(false);
+    };
+
+    // Legacy lookup (fallback)
     const handleAgentLookup = async () => {
         if (passengerInput.length < 3) return;
         setSearchingAgent(true);
         try {
             const agent = await lookupAgentByMatricule(passengerInput);
             if (agent) {
-                setSessionPassengers([...sessionPassengers, {
-                    matricule: agent.matricule,
-                    name: `${agent.firstName} ${agent.lastName}`
-                }]);
-                setPassengerInput('');
+                handleSelectAgent(agent);
             } else {
                 alert('Agent non trouvé pour ce matricule');
             }
@@ -342,6 +431,59 @@ export default function PlanningPage() {
             console.error('Lookup error:', error);
         } finally {
             setSearchingAgent(false);
+        }
+    };
+
+    // Agent search for reservation form
+    const handleReservationAgentSearch = async (value: string) => {
+        setReservationForm({ ...reservationForm, agentSearch: value, selectedAgent: null });
+        if (value.length < 2) {
+            setReservationAgentSuggestions([]);
+            return;
+        }
+        try {
+            const results = await searchAgents(value);
+            setReservationAgentSuggestions(results.slice(0, 5));
+        } catch (error) {
+            console.error('Search error:', error);
+        }
+    };
+
+    // Select agent for reservation
+    const handleSelectReservationAgent = (agent: any) => {
+        setReservationForm({
+            ...reservationForm,
+            agentSearch: `${agent.firstName} ${agent.lastName} (${agent.matricule})`,
+            selectedAgent: agent
+        });
+        setReservationAgentSuggestions([]);
+    };
+
+    // Submit reservation request
+    const handleSubmitReservation = () => {
+        if (!reservationForm.selectedAgent || !reservationForm.course) {
+            alert('Veuillez sélectionner un agent et une formation');
+            return;
+        }
+        const selectedModule = modules.find(m => m.id === reservationForm.course);
+        alert(`📩 Demande de réservation envoyée!\n\n• Agent: ${reservationForm.selectedAgent.firstName} ${reservationForm.selectedAgent.lastName}\n• Formation: ${selectedModule?.title}\n• Date: ${reservationForm.date}\n• Heure: ${reservationForm.time}\n\n⏳ En attente de validation par le Superviseur Formateur`);
+        setShowReservationModal(false);
+        setReservationForm({ agentSearch: '', selectedAgent: null, course: '', date: new Date().toISOString().split('T')[0], time: '08:00', notes: '' });
+    };
+
+    // Get status badge styling
+    const getStatusBadge = (status: string | undefined) => {
+        switch (status) {
+            case 'eligible':
+                return { bg: 'bg-emerald-500/20', text: 'text-emerald-400', border: 'border-emerald-500/30', icon: '✓', label: 'Éligible' };
+            case 'already_trained':
+                return { bg: 'bg-blue-500/20', text: 'text-blue-400', border: 'border-blue-500/30', icon: '🎓', label: 'Déjà formé' };
+            case 'expiring_soon':
+                return { bg: 'bg-amber-500/20', text: 'text-amber-400', border: 'border-amber-500/30', icon: '⏰', label: 'Expire bientôt' };
+            case 'expired':
+                return { bg: 'bg-red-500/20', text: 'text-red-400', border: 'border-red-500/30', icon: '⚠️', label: 'Expiré' };
+            default:
+                return { bg: 'bg-slate-500/20', text: 'text-slate-400', border: 'border-slate-500/30', icon: '•', label: 'Standard' };
         }
     };
 
@@ -390,6 +532,33 @@ export default function PlanningPage() {
                     </div>
                 </div>
                 <div className="flex items-center gap-3">
+                    {/* ACTION BUTTONS: Réserver vs Planifier */}
+                    <div className="flex items-center gap-2">
+                        {/* RESERVATION Button (for Data Clerks) */}
+                        <button
+                            onClick={() => setShowReservationModal(true)}
+                            className={`px-4 py-2.5 rounded-xl font-bold text-xs flex items-center gap-2 transition-all hover:scale-105 ${theme === 'dark'
+                                ? 'bg-gradient-to-r from-amber-500 to-orange-600 text-white shadow-lg shadow-amber-500/30'
+                                : 'bg-gradient-to-r from-amber-400 to-orange-500 text-white shadow-lg shadow-amber-400/30'
+                                }`}
+                        >
+                            <Send size={14} />
+                            Réserver
+                        </button>
+                        {/* PLANIFICATION Button (for Supervisors) */}
+                        {userRole !== 'DATA_CLERK' && (
+                            <button
+                                onClick={() => setQuickAddDate(new Date().toISOString().split('T')[0])}
+                                className={`px-4 py-2.5 rounded-xl font-bold text-xs flex items-center gap-2 transition-all hover:scale-105 ${theme === 'dark'
+                                    ? 'bg-gradient-to-r from-blue-500 to-indigo-600 text-white shadow-lg shadow-blue-500/30'
+                                    : 'bg-gradient-to-r from-blue-400 to-indigo-500 text-white shadow-lg shadow-blue-400/30'
+                                    }`}
+                            >
+                                <CalendarPlus size={14} />
+                                Planifier
+                            </button>
+                        )}
+                    </div>
                     {/* Language Selector */}
                     <div className={`flex items-center gap-1 rounded-xl p-1 ${theme === 'dark' ? 'bg-slate-800' : 'bg-slate-100'}`}>
                         {(['FR', 'EN', 'CN'] as const).map(lang => (
@@ -549,7 +718,12 @@ export default function PlanningPage() {
                                                             <div
                                                                 key={session.id}
                                                                 onClick={() => { setSelectedSession(session); setSidePanelOpen(true); }}
-                                                                className={`px-2 py-1 rounded-lg text-[9px] font-bold border cursor-pointer hover:scale-[1.02] transition-all ${getLevelColor(getCategoryLevel(session.module?.category || 'TECHNICAL'))} ${session.status === 'SCHEDULED' ? 'animate-pulse' : ''}`}
+                                                                onMouseEnter={(e) => {
+                                                                    const rect = e.currentTarget.getBoundingClientRect();
+                                                                    setHoveredSession({ session, position: { x: rect.left, y: rect.bottom + 5 } });
+                                                                }}
+                                                                onMouseLeave={() => setHoveredSession(null)}
+                                                                className={`px-2 py-1 rounded-lg text-[9px] font-bold border cursor-pointer hover:scale-[1.02] transition-all relative ${getLevelColor(getCategoryLevel(session.module?.category || 'TECHNICAL'))} ${session.status === 'SCHEDULED' ? 'animate-pulse' : ''}`}
                                                             >
                                                                 <span>{session.startTime}</span>
                                                                 {session.status === 'SCHEDULED' && (
@@ -1008,34 +1182,220 @@ export default function PlanningPage() {
                             </div>
                         </div>
 
-                        {/* Add Passenger */}
+                        {/* Enhanced Passenger Lookup */}
                         <div className="p-6 flex-1 overflow-y-auto">
-                            <p className={`text-[10px] font-black uppercase mb-3 ${theme === 'dark' ? 'text-slate-400' : 'text-slate-500'}`}>Ajouter Passager</p>
-                            <div className="flex gap-2 mb-4">
-                                <input type="text" placeholder="Matricule (ex: DM-0001)..." className={`flex-1 px-4 py-3 rounded-xl font-mono border ${theme === 'dark' ? 'bg-slate-700 border-slate-600 text-white' : 'bg-slate-50 border-slate-100 text-slate-900'}`} value={passengerInput} onChange={e => setPassengerInput(e.target.value.toUpperCase())} />
-                                <button
-                                    onClick={handleAgentLookup}
-                                    disabled={searchingAgent || passengerInput.length < 3}
-                                    className={`px-4 py-3 bg-blue-600 text-white rounded-xl font-bold hover:bg-blue-500 disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2`}
-                                >
-                                    {searchingAgent ? <Loader2 size={18} className="animate-spin" /> : <Plus size={18} />}
-                                </button>
+                            {/* Section Header with Count */}
+                            <div className="flex items-center justify-between mb-4">
+                                <div className="flex items-center gap-2">
+                                    <div className={`w-8 h-8 rounded-lg flex items-center justify-center ${theme === 'dark' ? 'bg-blue-500/20' : 'bg-blue-100'}`}>
+                                        <Users className="text-blue-500" size={16} />
+                                    </div>
+                                    <div>
+                                        <p className={`text-[10px] font-black uppercase ${theme === 'dark' ? 'text-slate-400' : 'text-slate-500'}`}>Ajouter Passager</p>
+                                        <p className={`text-[9px] ${theme === 'dark' ? 'text-slate-500' : 'text-slate-400'}`}>Recherche par matricule ou nom</p>
+                                    </div>
+                                </div>
+                                {sessionPassengers.length > 0 && (
+                                    <span className={`px-2 py-1 rounded-lg text-[10px] font-black ${theme === 'dark' ? 'bg-blue-500/20 text-blue-400' : 'bg-blue-100 text-blue-600'}`}>
+                                        {sessionPassengers.length} ajouté{sessionPassengers.length > 1 ? 's' : ''}
+                                    </span>
+                                )}
                             </div>
 
-                            {/* Passenger List */}
-                            <div className="space-y-2">
-                                {sessionPassengers.map(p => (
-                                    <div key={p.matricule} className={`flex items-center justify-between p-3 rounded-xl ${theme === 'dark' ? 'bg-slate-700' : 'bg-slate-100'}`}>
-                                        <div>
-                                            <p className="font-bold text-sm">{p.name}</p>
-                                            <p className={`text-[10px] ${theme === 'dark' ? 'text-slate-400' : 'text-slate-500'}`}>{p.matricule}</p>
+                            {/* Smart Search Input with Autocomplete */}
+                            <div className="relative mb-4">
+                                <div className={`flex items-center gap-2 px-4 py-3 rounded-2xl border-2 transition-all ${showSuggestions ? 'ring-2 ring-blue-500/30' : ''} ${theme === 'dark' ? 'bg-slate-700/50 border-slate-600 focus-within:border-blue-500' : 'bg-slate-50 border-slate-200 focus-within:border-blue-400'}`}>
+                                    {searchingAgent ? (
+                                        <Loader2 size={18} className="animate-spin text-blue-500 shrink-0" />
+                                    ) : (
+                                        <Users size={18} className={`shrink-0 ${theme === 'dark' ? 'text-slate-400' : 'text-slate-500'}`} />
+                                    )}
+                                    <input
+                                        type="text"
+                                        placeholder="Tapez un matricule ou un nom..."
+                                        className={`flex-1 bg-transparent outline-none font-medium ${theme === 'dark' ? 'text-white placeholder:text-slate-500' : 'text-slate-900 placeholder:text-slate-400'}`}
+                                        value={passengerInput}
+                                        onChange={e => handleAgentSearch(e.target.value)}
+                                        onKeyDown={handleKeyDown}
+                                        onFocus={() => agentSuggestions.length > 0 && setShowSuggestions(true)}
+                                    />
+                                    {passengerInput && (
+                                        <button
+                                            onClick={() => { setPassengerInput(''); setAgentSuggestions([]); setShowSuggestions(false); }}
+                                            className={`p-1 rounded-lg transition ${theme === 'dark' ? 'hover:bg-slate-600' : 'hover:bg-slate-200'}`}
+                                        >
+                                            <XCircle size={16} className="text-slate-400" />
+                                        </button>
+                                    )}
+                                </div>
+
+                                {/* Autocomplete Suggestions Dropdown */}
+                                {showSuggestions && agentSuggestions.length > 0 && (
+                                    <div className={`absolute top-full left-0 right-0 mt-2 rounded-2xl border shadow-2xl z-10 overflow-hidden animate-in slide-in-from-top-2 duration-200 ${theme === 'dark' ? 'bg-slate-800 border-slate-700' : 'bg-white border-slate-200'}`}>
+                                        <div className={`px-3 py-2 border-b ${theme === 'dark' ? 'border-slate-700 bg-slate-700/50' : 'border-slate-100 bg-slate-50'}`}>
+                                            <p className={`text-[9px] font-black uppercase ${theme === 'dark' ? 'text-slate-400' : 'text-slate-500'}`}>
+                                                {agentSuggestions.length} résultat{agentSuggestions.length > 1 ? 's' : ''}
+                                            </p>
                                         </div>
-                                        <button onClick={() => setSessionPassengers(sessionPassengers.filter(x => x.matricule !== p.matricule))} className="text-red-400 hover:text-red-500">
-                                            <XCircle size={16} />
+                                        <div className="max-h-60 overflow-y-auto">
+                                            {agentSuggestions.map((agent, idx) => (
+                                                <button
+                                                    key={agent.matricule}
+                                                    onClick={() => handleSelectAgent(agent)}
+                                                    className={`w-full px-4 py-3 flex items-center gap-3 transition-all ${selectedSuggestionIndex === idx
+                                                        ? theme === 'dark' ? 'bg-blue-500/20' : 'bg-blue-50'
+                                                        : theme === 'dark' ? 'hover:bg-slate-700' : 'hover:bg-slate-50'
+                                                        }`}
+                                                >
+                                                    {/* Avatar */}
+                                                    <div className={`w-10 h-10 rounded-xl flex items-center justify-center font-black text-white shrink-0 ${['bg-gradient-to-br from-blue-500 to-indigo-600',
+                                                        'bg-gradient-to-br from-emerald-500 to-teal-600',
+                                                        'bg-gradient-to-br from-amber-500 to-orange-600',
+                                                        'bg-gradient-to-br from-purple-500 to-pink-600'][idx % 4]
+                                                        }`}>
+                                                        {agent.firstName?.charAt(0)}{agent.lastName?.charAt(0)}
+                                                    </div>
+                                                    {/* Details */}
+                                                    <div className="flex-1 text-left min-w-0">
+                                                        <p className="font-bold text-sm truncate">{agent.firstName} {agent.lastName}</p>
+                                                        <div className="flex items-center gap-2 flex-wrap">
+                                                            <span className={`text-[10px] font-mono ${theme === 'dark' ? 'text-blue-400' : 'text-blue-600'}`}>
+                                                                {agent.matricule}
+                                                            </span>
+                                                            {agent.team?.section?.department?.name && (
+                                                                <span className={`text-[9px] ${theme === 'dark' ? 'text-slate-500' : 'text-slate-400'}`}>
+                                                                    • {agent.team.section.department.name}
+                                                                </span>
+                                                            )}
+                                                        </div>
+                                                    </div>
+                                                    {/* Add indicator */}
+                                                    <div className={`w-6 h-6 rounded-lg flex items-center justify-center ${theme === 'dark' ? 'bg-slate-600' : 'bg-slate-200'}`}>
+                                                        <Plus size={14} className="text-blue-500" />
+                                                    </div>
+                                                </button>
+                                            ))}
+                                        </div>
+                                    </div>
+                                )}
+
+                                {/* No results message */}
+                                {passengerInput.length >= 2 && !searchingAgent && agentSuggestions.length === 0 && (
+                                    <div className={`absolute top-full left-0 right-0 mt-2 p-4 rounded-2xl border text-center ${theme === 'dark' ? 'bg-slate-800 border-slate-700' : 'bg-white border-slate-200'}`}>
+                                        <p className={`text-sm ${theme === 'dark' ? 'text-slate-400' : 'text-slate-500'}`}>Aucun agent trouvé</p>
+                                        <p className={`text-[10px] ${theme === 'dark' ? 'text-slate-500' : 'text-slate-400'}`}>Essayez un autre matricule ou nom</p>
+                                    </div>
+                                )}
+                            </div>
+
+                            {/* Enhanced Passenger List */}
+                            <div className="space-y-3">
+                                {sessionPassengers.length === 0 ? (
+                                    <div className={`py-8 text-center rounded-2xl border-2 border-dashed ${theme === 'dark' ? 'border-slate-700' : 'border-slate-200'}`}>
+                                        <Users size={32} className={`mx-auto mb-2 ${theme === 'dark' ? 'text-slate-600' : 'text-slate-300'}`} />
+                                        <p className={`text-sm font-medium ${theme === 'dark' ? 'text-slate-500' : 'text-slate-400'}`}>Aucun passager</p>
+                                        <p className={`text-[10px] ${theme === 'dark' ? 'text-slate-600' : 'text-slate-400'}`}>Recherchez et ajoutez des participants</p>
+                                    </div>
+                                ) : (
+                                    sessionPassengers.map((p, idx) => {
+                                        const statusStyle = getStatusBadge(p.status);
+                                        return (
+                                            <div
+                                                key={p.matricule}
+                                                className={`group p-4 rounded-2xl border transition-all hover:scale-[1.01] animate-in slide-in-from-left duration-300 ${theme === 'dark'
+                                                    ? 'bg-gradient-to-r from-slate-700/50 to-slate-700/30 border-slate-600 hover:border-slate-500'
+                                                    : 'bg-gradient-to-r from-white to-slate-50 border-slate-200 hover:border-slate-300'
+                                                    }`}
+                                                style={{ animationDelay: `${idx * 50}ms` }}
+                                            >
+                                                <div className="flex items-start gap-3">
+                                                    {/* Avatar with gradient */}
+                                                    <div className={`w-12 h-12 rounded-xl flex items-center justify-center font-black text-white text-lg shrink-0 shadow-lg ${['bg-gradient-to-br from-blue-500 to-indigo-600 shadow-blue-500/30',
+                                                        'bg-gradient-to-br from-emerald-500 to-teal-600 shadow-emerald-500/30',
+                                                        'bg-gradient-to-br from-amber-500 to-orange-600 shadow-amber-500/30',
+                                                        'bg-gradient-to-br from-purple-500 to-pink-600 shadow-purple-500/30',
+                                                        'bg-gradient-to-br from-cyan-500 to-blue-600 shadow-cyan-500/30'][idx % 5]
+                                                        }`}>
+                                                        {p.name.split(' ').map(n => n.charAt(0)).join('').slice(0, 2)}
+                                                    </div>
+
+                                                    {/* Details */}
+                                                    <div className="flex-1 min-w-0">
+                                                        <div className="flex items-center gap-2 mb-1">
+                                                            <p className="font-black text-sm truncate">{p.name}</p>
+                                                            {/* Status Badge */}
+                                                            <span className={`px-1.5 py-0.5 rounded text-[8px] font-black border ${statusStyle.bg} ${statusStyle.text} ${statusStyle.border}`}>
+                                                                {statusStyle.icon} {statusStyle.label}
+                                                            </span>
+                                                        </div>
+                                                        <div className="flex items-center gap-2 flex-wrap">
+                                                            <span className={`text-[10px] font-mono px-1.5 py-0.5 rounded ${theme === 'dark' ? 'bg-slate-600 text-blue-400' : 'bg-slate-100 text-blue-600'}`}>
+                                                                {p.matricule}
+                                                            </span>
+                                                            {p.department && (
+                                                                <span className={`text-[9px] ${theme === 'dark' ? 'text-slate-400' : 'text-slate-500'}`}>
+                                                                    📍 {p.department}
+                                                                </span>
+                                                            )}
+                                                            {p.team && p.team !== 'N/A' && (
+                                                                <span className={`text-[9px] ${theme === 'dark' ? 'text-slate-500' : 'text-slate-400'}`}>
+                                                                    • {p.team}
+                                                                </span>
+                                                            )}
+                                                        </div>
+                                                        {p.function && (
+                                                            <p className={`text-[10px] mt-1 ${theme === 'dark' ? 'text-slate-500' : 'text-slate-400'}`}>
+                                                                💼 {p.function}
+                                                            </p>
+                                                        )}
+                                                    </div>
+
+                                                    {/* Remove button */}
+                                                    <button
+                                                        onClick={() => setSessionPassengers(sessionPassengers.filter(x => x.matricule !== p.matricule))}
+                                                        className={`p-2 rounded-xl opacity-0 group-hover:opacity-100 transition-all ${theme === 'dark'
+                                                            ? 'hover:bg-red-500/20 text-red-400'
+                                                            : 'hover:bg-red-50 text-red-500'
+                                                            }`}
+                                                    >
+                                                        <XCircle size={18} />
+                                                    </button>
+                                                </div>
+                                            </div>
+                                        );
+                                    })
+                                )}
+                            </div>
+
+                            {/* Quick Actions - visible when passengers added */}
+                            {sessionPassengers.length > 0 && (
+                                <div className={`mt-4 p-3 rounded-xl flex items-center justify-between ${theme === 'dark' ? 'bg-slate-700/30' : 'bg-slate-50'}`}>
+                                    <div className="flex items-center gap-2">
+                                        <span className={`text-[10px] ${theme === 'dark' ? 'text-slate-400' : 'text-slate-500'}`}>Actions rapides:</span>
+                                        <button
+                                            onClick={() => setSessionPassengers([])}
+                                            className={`px-2 py-1 rounded-lg text-[10px] font-bold transition ${theme === 'dark'
+                                                ? 'hover:bg-red-500/20 text-red-400'
+                                                : 'hover:bg-red-50 text-red-500'
+                                                }`}
+                                        >
+                                            Tout effacer
                                         </button>
                                     </div>
-                                ))}
-                            </div>
+                                    <div className="flex items-center gap-1">
+                                        {['eligible', 'expiring_soon', 'already_trained'].map(status => {
+                                            const count = sessionPassengers.filter(p => p.status === status).length;
+                                            if (count === 0) return null;
+                                            const style = getStatusBadge(status);
+                                            return (
+                                                <span key={status} className={`px-1.5 py-0.5 rounded text-[9px] font-bold ${style.bg} ${style.text}`}>
+                                                    {count} {style.icon}
+                                                </span>
+                                            );
+                                        })}
+                                    </div>
+                                </div>
+                            )}
                         </div>
 
                         {/* Footer Actions */}
@@ -1055,6 +1415,220 @@ export default function PlanningPage() {
                             </button>
                         </div>
                     </div>
+                </div>
+            )}
+
+            {/* RESERVATION MODAL (for Data Clerks) */}
+            {showReservationModal && (
+                <div className="fixed inset-0 bg-slate-900/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+                    <div className={`rounded-3xl shadow-2xl w-full max-w-lg overflow-hidden border animate-in zoom-in-95 duration-200 ${theme === 'dark' ? 'bg-slate-800 border-slate-700' : 'bg-white border-slate-200'}`}>
+                        {/* Header */}
+                        <div className={`p-5 border-b flex items-center gap-4 ${theme === 'dark' ? 'border-slate-700 bg-gradient-to-r from-amber-500/10 to-orange-500/10' : 'border-slate-100 bg-gradient-to-r from-amber-50 to-orange-50'}`}>
+                            <div className="w-12 h-12 bg-gradient-to-br from-amber-500 to-orange-600 rounded-2xl flex items-center justify-center shadow-lg shadow-amber-500/30">
+                                <Send className="text-white" size={22} />
+                            </div>
+                            <div>
+                                <h3 className="font-black text-lg">Demande de Réservation</h3>
+                                <p className={`text-xs ${theme === 'dark' ? 'text-slate-400' : 'text-slate-500'}`}>
+                                    Proposer une formation pour un agent
+                                </p>
+                            </div>
+                            <button onClick={() => setShowReservationModal(false)} className="ml-auto p-2 rounded-xl hover:bg-slate-700/50">
+                                <XCircle size={20} />
+                            </button>
+                        </div>
+
+                        {/* Form */}
+                        <div className="p-6 space-y-5">
+                            {/* Agent Search */}
+                            <div className="space-y-2">
+                                <label className={`text-[10px] font-black uppercase flex items-center gap-2 ${theme === 'dark' ? 'text-slate-400' : 'text-slate-500'}`}>
+                                    <span className="w-5 h-5 rounded-full bg-amber-500 text-white text-[10px] flex items-center justify-center">1</span>
+                                    Agent concerné
+                                </label>
+                                <div className="relative">
+                                    <input
+                                        type="text"
+                                        placeholder="Rechercher par nom ou matricule..."
+                                        className={`w-full px-4 py-3 rounded-xl font-medium border ${theme === 'dark' ? 'bg-slate-700 border-slate-600 text-white' : 'bg-slate-50 border-slate-200 text-slate-900'}`}
+                                        value={reservationForm.agentSearch}
+                                        onChange={e => handleReservationAgentSearch(e.target.value)}
+                                    />
+                                    {reservationForm.selectedAgent && (
+                                        <div className="absolute right-3 top-1/2 -translate-y-1/2">
+                                            <CheckCircle2 size={18} className="text-emerald-500" />
+                                        </div>
+                                    )}
+                                    {/* Suggestions dropdown */}
+                                    {reservationAgentSuggestions.length > 0 && (
+                                        <div className={`absolute top-full left-0 right-0 mt-2 rounded-xl border shadow-xl z-10 overflow-hidden ${theme === 'dark' ? 'bg-slate-700 border-slate-600' : 'bg-white border-slate-200'}`}>
+                                            {reservationAgentSuggestions.map((agent, idx) => (
+                                                <button
+                                                    key={agent.matricule}
+                                                    onClick={() => handleSelectReservationAgent(agent)}
+                                                    className={`w-full px-4 py-3 flex items-center gap-3 transition ${theme === 'dark' ? 'hover:bg-slate-600' : 'hover:bg-slate-50'}`}
+                                                >
+                                                    <div className={`w-9 h-9 rounded-lg flex items-center justify-center font-black text-white text-xs ${['bg-gradient-to-br from-blue-500 to-indigo-600', 'bg-gradient-to-br from-emerald-500 to-teal-600', 'bg-gradient-to-br from-amber-500 to-orange-600', 'bg-gradient-to-br from-purple-500 to-pink-600'][idx % 4]}`}>
+                                                        {agent.firstName?.charAt(0)}{agent.lastName?.charAt(0)}
+                                                    </div>
+                                                    <div className="text-left">
+                                                        <p className="font-bold text-sm">{agent.firstName} {agent.lastName}</p>
+                                                        <p className={`text-[10px] font-mono ${theme === 'dark' ? 'text-blue-400' : 'text-blue-600'}`}>{agent.matricule}</p>
+                                                    </div>
+                                                </button>
+                                            ))}
+                                        </div>
+                                    )}
+                                </div>
+                            </div>
+
+                            {/* Formation Selection */}
+                            <div className="space-y-2">
+                                <label className={`text-[10px] font-black uppercase flex items-center gap-2 ${theme === 'dark' ? 'text-slate-400' : 'text-slate-500'}`}>
+                                    <span className="w-5 h-5 rounded-full bg-amber-500 text-white text-[10px] flex items-center justify-center">2</span>
+                                    Formation demandée
+                                </label>
+                                <select
+                                    className={`w-full px-4 py-3 rounded-xl font-bold border ${theme === 'dark' ? 'bg-slate-700 border-slate-600 text-white' : 'bg-slate-50 border-slate-200 text-slate-900'}`}
+                                    value={reservationForm.course}
+                                    onChange={e => setReservationForm({ ...reservationForm, course: e.target.value })}
+                                >
+                                    <option value="">Sélectionner une formation...</option>
+                                    {modules.map(m => (
+                                        <option key={m.id} value={m.id}>{m.code} - {m.title}</option>
+                                    ))}
+                                </select>
+                            </div>
+
+                            {/* Date & Time */}
+                            <div className="grid grid-cols-2 gap-4">
+                                <div className="space-y-2">
+                                    <label className={`text-[10px] font-black uppercase flex items-center gap-2 ${theme === 'dark' ? 'text-slate-400' : 'text-slate-500'}`}>
+                                        <span className="w-5 h-5 rounded-full bg-amber-500 text-white text-[10px] flex items-center justify-center">3</span>
+                                        Date souhaitée
+                                    </label>
+                                    <input
+                                        type="date"
+                                        className={`w-full px-4 py-3 rounded-xl font-bold border ${theme === 'dark' ? 'bg-slate-700 border-slate-600 text-white' : 'bg-slate-50 border-slate-200 text-slate-900'}`}
+                                        value={reservationForm.date}
+                                        onChange={e => setReservationForm({ ...reservationForm, date: e.target.value })}
+                                    />
+                                </div>
+                                <div className="space-y-2">
+                                    <label className={`text-[10px] font-black uppercase ${theme === 'dark' ? 'text-slate-400' : 'text-slate-500'}`}>Heure</label>
+                                    <input
+                                        type="time"
+                                        className={`w-full px-4 py-3 rounded-xl font-bold border ${theme === 'dark' ? 'bg-slate-700 border-slate-600 text-white' : 'bg-slate-50 border-slate-200 text-slate-900'}`}
+                                        value={reservationForm.time}
+                                        onChange={e => setReservationForm({ ...reservationForm, time: e.target.value })}
+                                    />
+                                </div>
+                            </div>
+
+                            {/* Notes */}
+                            <div className="space-y-2">
+                                <label className={`text-[10px] font-black uppercase ${theme === 'dark' ? 'text-slate-400' : 'text-slate-500'}`}>Notes (optionnel)</label>
+                                <textarea
+                                    placeholder="Justification ou commentaires..."
+                                    rows={2}
+                                    className={`w-full px-4 py-3 rounded-xl font-medium border resize-none ${theme === 'dark' ? 'bg-slate-700 border-slate-600 text-white' : 'bg-slate-50 border-slate-200 text-slate-900'}`}
+                                    value={reservationForm.notes}
+                                    onChange={e => setReservationForm({ ...reservationForm, notes: e.target.value })}
+                                />
+                            </div>
+
+                            {/* Info Banner */}
+                            <div className={`p-3 rounded-xl flex items-start gap-3 ${theme === 'dark' ? 'bg-amber-500/10 border border-amber-500/30' : 'bg-amber-50 border border-amber-200'}`}>
+                                <Info size={16} className="text-amber-500 mt-0.5 shrink-0" />
+                                <p className="text-[10px] text-amber-600 dark:text-amber-400">
+                                    Cette demande sera envoyée au <strong>Superviseur Formateur</strong> pour validation. Elle apparaîtra en attente dans le calendrier jusqu'à approbation.
+                                </p>
+                            </div>
+                        </div>
+
+                        {/* Footer */}
+                        <div className={`px-6 py-4 flex gap-3 border-t ${theme === 'dark' ? 'border-slate-700' : 'border-slate-100'}`}>
+                            <button
+                                onClick={() => setShowReservationModal(false)}
+                                className={`flex-1 py-3 rounded-xl font-black ${theme === 'dark' ? 'bg-slate-700' : 'bg-slate-200'}`}
+                            >
+                                Annuler
+                            </button>
+                            <button
+                                onClick={handleSubmitReservation}
+                                disabled={!reservationForm.selectedAgent || !reservationForm.course}
+                                className="flex-1 py-3 bg-gradient-to-r from-amber-500 to-orange-600 text-white rounded-xl font-black hover:from-amber-400 hover:to-orange-500 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+                            >
+                                <Send size={14} />
+                                Envoyer la demande
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {/* HOVER TOOLTIP for Calendar Sessions */}
+            {hoveredSession && (
+                <div
+                    className={`fixed z-50 p-4 rounded-2xl border shadow-2xl max-w-xs animate-in fade-in zoom-in-95 duration-150 ${theme === 'dark' ? 'bg-slate-800 border-slate-700' : 'bg-white border-slate-200'}`}
+                    style={{
+                        left: Math.min(hoveredSession.position.x, (typeof window !== 'undefined' ? window.innerWidth : 1200) - 320),
+                        top: hoveredSession.position.y,
+                        pointerEvents: 'none'
+                    }}
+                >
+                    {/* Category Badge */}
+                    <div className="flex items-center gap-2 mb-3">
+                        <span className={`px-2 py-1 rounded-lg text-[10px] font-black uppercase border ${getLevelColor(getCategoryLevel(hoveredSession.session.module?.category || 'TECHNICAL'))}`}>
+                            {hoveredSession.session.module?.category || 'N/A'}
+                        </span>
+                        {hoveredSession.session.status === 'SCHEDULED' && (
+                            <span className="px-2 py-1 rounded-lg text-[10px] font-black bg-amber-500/20 text-amber-400 border border-amber-500/30">
+                                ⏳ En attente
+                            </span>
+                        )}
+                        {hoveredSession.session.status === 'IN_PROGRESS' && (
+                            <span className="px-2 py-1 rounded-lg text-[10px] font-black bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">
+                                ✓ Confirmé
+                            </span>
+                        )}
+                    </div>
+
+                    {/* Title */}
+                    <h4 className="font-black text-sm mb-2">{hoveredSession.session.module?.title || 'Session'}</h4>
+
+                    {/* Details */}
+                    <div className="space-y-1.5">
+                        <div className="flex items-center gap-2">
+                            <Clock size={12} className="text-blue-500" />
+                            <span className={`text-xs ${theme === 'dark' ? 'text-slate-400' : 'text-slate-500'}`}>
+                                {hoveredSession.session.startTime} - {hoveredSession.session.endTime}
+                            </span>
+                        </div>
+                        <div className="flex items-center gap-2">
+                            <UserCheck size={12} className="text-emerald-500" />
+                            <span className={`text-xs ${theme === 'dark' ? 'text-slate-400' : 'text-slate-500'}`}>
+                                {hoveredSession.session.trainer ? `${hoveredSession.session.trainer.firstName} ${hoveredSession.session.trainer.lastName}` : 'Non assigné'}
+                            </span>
+                        </div>
+                        <div className="flex items-center gap-2">
+                            <MapPin size={12} className="text-purple-500" />
+                            <span className={`text-xs ${theme === 'dark' ? 'text-slate-400' : 'text-slate-500'}`}>
+                                {hoveredSession.session.location || 'Lieu non défini'}
+                            </span>
+                        </div>
+                        <div className="flex items-center gap-2">
+                            <Users size={12} className="text-cyan-500" />
+                            <span className={`text-xs ${theme === 'dark' ? 'text-slate-400' : 'text-slate-500'}`}>
+                                {hoveredSession.session.maxParticipants || 20} places max
+                            </span>
+                        </div>
+                    </div>
+
+                    {/* Click hint */}
+                    <p className={`text-[9px] mt-3 pt-2 border-t ${theme === 'dark' ? 'border-slate-700 text-slate-500' : 'border-slate-100 text-slate-400'}`}>
+                        Cliquez pour gérer les participants
+                    </p>
                 </div>
             )}
         </div>

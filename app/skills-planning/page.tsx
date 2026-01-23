@@ -46,130 +46,19 @@ import { useTenant } from "@/lib/TenantProvider";
 type TabType = "matrix" | "annual" | "history" | "gap";
 
 // ═══════════════════════════════════════════════════════════════════════
-// MOCK COMPANY ID (Replace with actual tenant context)
-// ═══════════════════════════════════════════════════════════════════════
-
-const DEMO_COMPANY_ID = "demo-company-epsylon";
-
-// ═══════════════════════════════════════════════════════════════════════
-// MOCK DATA MODE - Enable this for demonstration without database
-// ═══════════════════════════════════════════════════════════════════════
-
-const USE_MOCK_DATA = false; // Set to true for demo with mock data
-
-const MOCK_METRICS: CapacityMetrics = {
-    totalInternalCapacity: 3520, // 2 trainers × 8h × 22d × 10m
-    mandatoryHours: 1840,
-    plannedHours: 2100,
-    totalDemand: 3940,
-    overflow: 420,
-    externalCost: 5250, // 420 × $12.5
-    utilizationPercent: 112,
-};
-
-// ═══════════════════════════════════════════════════════════════════════
-// TRAINING CATEGORIES CONFIG
+// TRAINING CATEGORIES CONFIG (Aligned with seed-catalogue.ts)
 // ═══════════════════════════════════════════════════════════════════════
 
 type TrainingCategory = "ONBOARDING" | "HSE" | "VME" | "TECHNICAL" | "COMPUTER" | "DEVELOPMENT";
 
 const CATEGORY_CONFIG: Record<TrainingCategory, { label: string; color: string; bgColor: string; description: string }> = {
-    ONBOARDING: { label: "Onboarding", color: "text-purple-400", bgColor: "bg-purple-500/20", description: "Obligatoire pour chaque agent" },
+    ONBOARDING: { label: "Onboarding", color: "text-purple-400", bgColor: "bg-purple-500/20", description: "Intégration obligatoire" },
     HSE: { label: "HSE", color: "text-emerald-400", bgColor: "bg-emerald-500/20", description: "Sécurité & Environnement" },
-    VME: { label: "Véhicules & Équipements", color: "text-amber-400", bgColor: "bg-amber-500/20", description: "Mobile Equipment" },
-    TECHNICAL: { label: "Technique", color: "text-blue-400", bgColor: "bg-blue-500/20", description: "Compétences techniques" },
-    COMPUTER: { label: "Informatique & Admin", color: "text-cyan-400", bgColor: "bg-cyan-500/20", description: "Bureautique & Systèmes" },
-    DEVELOPMENT: { label: "Développement", color: "text-pink-400", bgColor: "bg-pink-500/20", description: "Soft skills & Leadership" },
+    VME: { label: "Véhicules & Équipements", color: "text-amber-400", bgColor: "bg-amber-500/20", description: "Engins & Transport" },
+    TECHNICAL: { label: "Technique", color: "text-blue-400", bgColor: "bg-blue-500/20", description: "Process & Maintenance" },
+    COMPUTER: { label: "Informatique", color: "text-cyan-400", bgColor: "bg-cyan-500/20", description: "Bureautique & Systèmes" },
+    DEVELOPMENT: { label: "Développement", color: "text-pink-400", bgColor: "bg-pink-500/20", description: "Leadership & Soft Skills" },
 };
-
-const MOCK_TRAININGS: MatrixData["trainings"] = [
-    // ONBOARDING - Mandatory for ALL agents
-    { id: "t1", code: "ONB-001", title: "Plant Overview", category: "ONBOARDING", durationHours: 4, isUniversal: true, isMandatoryForRole: true },
-    { id: "t2", code: "ONB-002", title: "Safety Induction", category: "ONBOARDING", durationHours: 8, isUniversal: true, isMandatoryForRole: true },
-    { id: "t3", code: "ONB-003", title: "PPE Requirements", category: "ONBOARDING", durationHours: 2, isUniversal: true, isMandatoryForRole: true },
-    { id: "t4", code: "ONB-004", title: "Emergency Procedures", category: "ONBOARDING", durationHours: 4, isUniversal: true, isMandatoryForRole: true },
-
-    // HSE - Health, Safety & Environment (optional by role)
-    { id: "t5", code: "HSE-001", title: "LOTO Lockout/Tagout", category: "HSE", durationHours: 4, isUniversal: false, isMandatoryForRole: true },
-    { id: "t6", code: "HSE-002", title: "Chemical Handling", category: "HSE", durationHours: 6, isUniversal: false, isMandatoryForRole: false },
-    { id: "t7", code: "HSE-003", title: "Confined Space Entry", category: "HSE", durationHours: 8, isUniversal: false, isMandatoryForRole: false },
-    { id: "t8", code: "HSE-004", title: "Work at Height", category: "HSE", durationHours: 8, isUniversal: false, isMandatoryForRole: false },
-    { id: "t9", code: "HSE-005", title: "Hot Work Permit", category: "HSE", durationHours: 4, isUniversal: false, isMandatoryForRole: false },
-    { id: "t10", code: "HSE-006", title: "First Aid & CPR", category: "HSE", durationHours: 8, isUniversal: false, isMandatoryForRole: false },
-
-    // VME - Vehicles & Mobile Equipment (optional by role)
-    { id: "t11", code: "VME-001", title: "Forklift Operation", category: "VME", durationHours: 16, isUniversal: false, isMandatoryForRole: false },
-    { id: "t12", code: "VME-002", title: "Crane Operation", category: "VME", durationHours: 24, isUniversal: false, isMandatoryForRole: false },
-    { id: "t13", code: "VME-003", title: "Heavy Equipment", category: "VME", durationHours: 16, isUniversal: false, isMandatoryForRole: false },
-    { id: "t14", code: "VME-004", title: "Light Vehicle", category: "VME", durationHours: 8, isUniversal: false, isMandatoryForRole: false },
-
-    // TECHNICAL - Process & Equipment specific (optional by role)
-    { id: "t15", code: "TEC-001", title: "Pan Filter Operation", category: "TECHNICAL", durationHours: 16, isUniversal: false, isMandatoryForRole: true },
-    { id: "t16", code: "TEC-002", title: "Copper Removal", category: "TECHNICAL", durationHours: 12, isUniversal: false, isMandatoryForRole: false },
-    { id: "t17", code: "TEC-003", title: "Cobalt Recovery", category: "TECHNICAL", durationHours: 16, isUniversal: false, isMandatoryForRole: false },
-    { id: "t18", code: "TEC-004", title: "Control Room Systems", category: "TECHNICAL", durationHours: 24, isUniversal: false, isMandatoryForRole: false },
-    { id: "t19", code: "TEC-005", title: "Electrical Systems", category: "TECHNICAL", durationHours: 16, isUniversal: false, isMandatoryForRole: false },
-
-    // COMPUTER - IT & Administration
-    { id: "t20", code: "CMP-001", title: "MS Office Suite", category: "COMPUTER", durationHours: 8, isUniversal: false, isMandatoryForRole: false },
-    { id: "t21", code: "CMP-002", title: "SAP Basics", category: "COMPUTER", durationHours: 16, isUniversal: false, isMandatoryForRole: false },
-    { id: "t22", code: "CMP-003", title: "Reporting Systems", category: "COMPUTER", durationHours: 8, isUniversal: false, isMandatoryForRole: false },
-
-    // DEVELOPMENT - Leadership & Soft Skills
-    { id: "t23", code: "DEV-001", title: "Shift Supervision", category: "DEVELOPMENT", durationHours: 16, isUniversal: false, isMandatoryForRole: false },
-    { id: "t24", code: "DEV-002", title: "Team Leadership", category: "DEVELOPMENT", durationHours: 8, isUniversal: false, isMandatoryForRole: false },
-    { id: "t25", code: "DEV-003", title: "Communication Skills", category: "DEVELOPMENT", durationHours: 8, isUniversal: false, isMandatoryForRole: false },
-];
-
-const MOCK_AGENTS: MatrixData["agents"] = [
-    { id: "a1", matricule: "COB-001", firstName: "Jean-Pierre", lastName: "Kabongo", fullName: "Jean-Pierre Kabongo", function: "Supervisor", department: "COBALT PROCESS PLANT" },
-    { id: "a2", matricule: "COB-002", firstName: "Marie", lastName: "Lukusa", fullName: "Marie Lukusa", function: "Pan Filter Operator", department: "COBALT PROCESS PLANT" },
-    { id: "a3", matricule: "COB-003", firstName: "Patrick", lastName: "Mutombo", fullName: "Patrick Mutombo", function: "Pan Filter Operator", department: "COBALT PROCESS PLANT" },
-    { id: "a4", matricule: "COB-004", firstName: "François", lastName: "Kasongo", fullName: "François Kasongo", function: "Copper Removal Operator", department: "COBALT PROCESS PLANT" },
-    { id: "a5", matricule: "COB-005", firstName: "Emmanuel", lastName: "Mbuyi", fullName: "Emmanuel Mbuyi", function: "Coordinator", department: "COBALT PROCESS PLANT" },
-    { id: "a6", matricule: "MAI-001", firstName: "Joseph", lastName: "Kalala", fullName: "Joseph Kalala", function: "Maintenance Technician", department: "MAINTENANCE" },
-    { id: "a7", matricule: "MAI-002", firstName: "Claude", lastName: "Mukendi", fullName: "Claude Mukendi", function: "Electrical Technician", department: "MAINTENANCE" },
-    { id: "a8", matricule: "COB-006", firstName: "Blaise", lastName: "Nkongolo", fullName: "Blaise Nkongolo", function: "Control Room Operator", department: "COBALT PROCESS PLANT" },
-];
-
-function generateMockCells(): MatrixData["cells"] {
-    const statuses: CellStatus[] = ["ACQUIRED", "PLANNED", "GAP", "OPTIONAL"];
-    const cells: MatrixData["cells"] = [];
-
-    for (const agent of MOCK_AGENTS) {
-        for (const training of MOCK_TRAININGS) {
-            const rand = Math.random();
-            let status: CellStatus;
-
-            if (rand < 0.35) status = "ACQUIRED";
-            else if (rand < 0.6) status = "PLANNED";
-            else if (rand < 0.8) status = "GAP";
-            else status = "OPTIONAL";
-
-            cells.push({ agentId: agent.id, moduleId: training.id, status });
-        }
-    }
-    return cells;
-}
-
-const MOCK_DEPT_SUMMARIES: DepartmentSummary[] = [
-    { department: "COBALT PROCESS PLANT", agentCount: 42, plannedHours: 2400, completedHours: 1200, gapCount: 28, coveragePercent: 68, budgetStatus: "OVERFLOW", overflowCost: 3200 },
-    { department: "MAINTENANCE", agentCount: 12, plannedHours: 540, completedHours: 380, gapCount: 8, coveragePercent: 82, budgetStatus: "OK", overflowCost: 0 },
-    { department: "RGA PROCESS PLANT", agentCount: 28, plannedHours: 1100, completedHours: 720, gapCount: 15, coveragePercent: 75, budgetStatus: "OK", overflowCost: 0 },
-];
-
-const MOCK_HISTORICAL: YearlyStats[] = [
-    { year: 2024, totalAgents: 65, plannedHours: 2800, completedHours: 2520, gapCount: 45, completionRate: 78 },
-    { year: 2025, totalAgents: 72, plannedHours: 3200, completedHours: 2880, gapCount: 32, completionRate: 85 },
-    { year: 2026, totalAgents: 82, plannedHours: 3940, completedHours: 1800, gapCount: 48, completionRate: 46 },
-];
-
-const MOCK_GAP_ANALYSIS: GapAnalysisItem[] = [
-    { trainingId: "t3", trainingTitle: "Pan Filter Operation", category: "EQUIPMENT", durationHours: 16, totalAgents: 42, acquiredCount: 18, plannedCount: 14, gapCount: 10, averageLevel: 52, recommendation: "Formation prioritaire requise - 10 agents en gap" },
-    { trainingId: "t6", trainingTitle: "Chemical Handling", category: "HSE", durationHours: 6, totalAgents: 82, acquiredCount: 45, plannedCount: 20, gapCount: 17, averageLevel: 67, recommendation: null },
-    { trainingId: "t2", trainingTitle: "Safety Induction", category: "HSE", durationHours: 8, totalAgents: 82, acquiredCount: 72, plannedCount: 8, gapCount: 2, averageLevel: 93, recommendation: null },
-    { trainingId: "t5", trainingTitle: "LOTO Lockout", category: "HIGH_RISK", durationHours: 4, totalAgents: 82, acquiredCount: 35, plannedCount: 25, gapCount: 22, averageLevel: 58, recommendation: "Planification recommandée - 22 agents non couverts" },
-];
 
 
 // ═══════════════════════════════════════════════════════════════════════
@@ -202,7 +91,7 @@ export default function SkillsPlanningPage() {
 
     // Tenant context
     const { currentTenant } = useTenant?.() || { currentTenant: null };
-    const activeCompanyId = currentTenant?.id || DEMO_COMPANY_ID;
+    const activeCompanyId = currentTenant?.id || "";
 
     // ═══════════════════════════════════════════════════════════════════════
     // DATA LOADING
@@ -211,60 +100,42 @@ export default function SkillsPlanningPage() {
     const loadData = useCallback(async () => {
         setLoading(true);
         try {
-            if (USE_MOCK_DATA) {
-                // Use mock data for demonstration
-                await new Promise(resolve => setTimeout(resolve, 500)); // Simulate loading
-                setMetrics(MOCK_METRICS);
-                setDepartments(["COBALT PROCESS PLANT", "MAINTENANCE", "RGA PROCESS PLANT"]);
+            // Check if company is set
+            if (!activeCompanyId) {
+                console.warn("No company ID set - waiting for tenant context");
+                setLoading(false);
+                return;
+            }
 
-                if (activeTab === "matrix") {
-                    const cells = generateMockCells();
-                    setMatrixData({
-                        agents: MOCK_AGENTS,
-                        trainings: MOCK_TRAININGS,
-                        cells,
-                        totalCount: MOCK_AGENTS.length,
-                    });
-                    setLocalCells(cells);
-                    setJobFunctions(["Supervisor", "Pan Filter Operator", "Copper Removal Operator", "Coordinator", "Maintenance Technician", "Electrical Technician", "Control Room Operator"]);
-                } else if (activeTab === "annual") {
-                    setDepartmentSummaries(MOCK_DEPT_SUMMARIES);
-                } else if (activeTab === "history") {
-                    setHistoricalData(MOCK_HISTORICAL);
-                } else if (activeTab === "gap") {
-                    setGapAnalysis(MOCK_GAP_ANALYSIS);
-                }
-            } else {
-                // Load from database
-                const capacityMetrics = await calculateCapacityMetrics(activeCompanyId, selectedYear);
-                setMetrics(capacityMetrics);
+            // Load from database (Resources Hub - Source of Truth)
+            const capacityMetrics = await calculateCapacityMetrics(activeCompanyId, selectedYear);
+            setMetrics(capacityMetrics);
 
-                const depts = await getUniqueDepartments(activeCompanyId);
-                setDepartments(depts);
+            const depts = await getUniqueDepartments(activeCompanyId);
+            setDepartments(depts);
 
-                if (activeTab === "matrix") {
-                    const matrix = await getMatrixData(activeCompanyId, selectedYear, {
-                        department: selectedDepartment,
-                        jobRole: selectedJobRole,
-                        search: searchTerm,
-                        page,
-                        pageSize,
-                    });
-                    setMatrixData(matrix);
-                    setLocalCells(matrix.cells);
+            if (activeTab === "matrix") {
+                const matrix = await getMatrixData(activeCompanyId, selectedYear, {
+                    department: selectedDepartment,
+                    jobRole: selectedJobRole,
+                    search: searchTerm,
+                    page,
+                    pageSize,
+                });
+                setMatrixData(matrix);
+                setLocalCells(matrix.cells);
 
-                    const functions = await getUniqueJobFunctions(activeCompanyId, selectedDepartment);
-                    setJobFunctions(functions);
-                } else if (activeTab === "annual") {
-                    const summaries = await getDepartmentSummaries(activeCompanyId, selectedYear);
-                    setDepartmentSummaries(summaries);
-                } else if (activeTab === "history") {
-                    const history = await getHistoricalComparison(activeCompanyId, [2024, 2025, 2026]);
-                    setHistoricalData(history);
-                } else if (activeTab === "gap") {
-                    const gaps = await getGapAnalysis(activeCompanyId, selectedYear, selectedDepartment);
-                    setGapAnalysis(gaps);
-                }
+                const functions = await getUniqueJobFunctions(activeCompanyId, selectedDepartment);
+                setJobFunctions(functions);
+            } else if (activeTab === "annual") {
+                const summaries = await getDepartmentSummaries(activeCompanyId, selectedYear);
+                setDepartmentSummaries(summaries);
+            } else if (activeTab === "history") {
+                const history = await getHistoricalComparison(activeCompanyId, [2024, 2025, 2026]);
+                setHistoricalData(history);
+            } else if (activeTab === "gap") {
+                const gaps = await getGapAnalysis(activeCompanyId, selectedYear, selectedDepartment);
+                setGapAnalysis(gaps);
             }
         } catch (error) {
             console.error("Error loading data:", error);

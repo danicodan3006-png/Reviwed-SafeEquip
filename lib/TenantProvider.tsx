@@ -86,7 +86,7 @@ export function TenantProvider({ children }: { children: React.ReactNode }) {
     const [userLicense, setUserLicenseState] = useState<LicenseType | null>(null);
 
     // Load tenant on mount
-    const loadTenant = useCallback(() => {
+    const loadTenant = useCallback(async () => {
         if (typeof window === 'undefined') return;
 
         const session = localStorage.getItem(SESSION_KEY);
@@ -105,7 +105,22 @@ export function TenantProvider({ children }: { children: React.ReactNode }) {
             if (isAdmin) {
                 const override = localStorage.getItem(OVERRIDE_KEY);
                 if (override) activeCompanyId = override;
-                setAllTenants(getAllTenants());
+
+                // Fetch companies from database for super admin
+                try {
+                    const response = await fetch('/api/companies');
+                    const data = await response.json();
+                    if (data.success && data.tenants) {
+                        setAllTenants(data.tenants);
+                    } else {
+                        // Fallback to static config
+                        setAllTenants(getAllTenants());
+                    }
+                } catch (fetchError) {
+                    console.error('Error fetching companies from API:', fetchError);
+                    setAllTenants(getAllTenants());
+                }
+
                 // Super Admin has ADMIN license by default
                 setUserLicenseState('ADMIN');
             } else {
@@ -114,8 +129,32 @@ export function TenantProvider({ children }: { children: React.ReactNode }) {
                 setUserLicenseState(storedLicense || 'INSTRUCTEUR');
             }
 
-            // Load tenant config
-            const tenant = getTenantConfig(activeCompanyId);
+            // Load tenant config - try from fetched tenants first, then static
+            let tenant: TenantConfig | null = null;
+
+            // For super admin, look in the fetched tenants
+            if (isAdmin && allTenants.length > 0) {
+                tenant = allTenants.find(t => t.id === activeCompanyId) || null;
+            }
+
+            // Fallback to static config
+            if (!tenant) {
+                tenant = getTenantConfig(activeCompanyId);
+            }
+
+            // If still no tenant but we have a companyId, create a minimal config
+            if (!tenant && activeCompanyId) {
+                try {
+                    const response = await fetch('/api/companies');
+                    const data = await response.json();
+                    if (data.success && data.tenants) {
+                        tenant = data.tenants.find((t: TenantConfig) => t.id === activeCompanyId) || null;
+                    }
+                } catch (e) {
+                    console.error('Error fetching tenant:', e);
+                }
+            }
+
             setCurrentTenant(tenant);
 
             // Load contractors if INTERNAL tenant
@@ -128,7 +167,7 @@ export function TenantProvider({ children }: { children: React.ReactNode }) {
         }
 
         setIsLoading(false);
-    }, []);
+    }, [allTenants]);
 
     useEffect(() => {
         loadTenant();
