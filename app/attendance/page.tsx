@@ -7,8 +7,13 @@ import {
     Target, HardHat, Calendar as CalendarIcon, ArrowUpDown,
     AlertTriangle, Settings2, Check, Loader2, FileSpreadsheet,
     Link2, ArrowRight, UserPlus, AlertCircle, RefreshCw,
-    Plug2, Clock, Users, Zap
+    Plug2, Clock, Users, Zap, Award, Shield, IdCard, GraduationCap,
+    Flame, FileCheck
 } from 'lucide-react';
+
+// Import permit creation functions
+import { createPermit, WORK_TYPE_TO_RISKS, type WorkType } from '@/lib/permits';
+import { getTrainedEmployees, getEmployeeTrainingStatus, type TrainedEmployee } from '@/lib/seed/training-data';
 // Local settings (useAppSettings was not exported from layout)
 const useAppSettings = () => {
     return {
@@ -154,12 +159,17 @@ export default function AttendancePage() {
     const isDark = theme === 'dark';
 
     // --- STATE ---
+    const [activeTab, setActiveTab] = useState<'registre' | 'certifications'>('registre');
     const [entries, setEntries] = useState<AttendanceEntry[]>([
         { id: '1', date: '2026-01-02', name: 'SARAH NGOY', matricule: 'MAT-202600', site: 'Ivanhoe', training: 'Travail en Hauteur', type: 'Refresher', equipment: 'LV', scoreTh: 65, scorePr: 73, result: 'NYC' },
         { id: '2', date: '2026-01-02', name: 'MOISE LUNDA', matricule: 'MAT-202601', site: 'Kamoa', training: 'Conduite Défensive', type: 'Initial', equipment: 'Bus', scoreTh: 85, scorePr: 92, result: 'COMP' },
     ]);
     const [search, setSearch] = useState('');
     const [toasts, setToasts] = useState<Toast[]>([]);
+
+    // Certifications Tab State
+    const [certSearch, setCertSearch] = useState('');
+    const [certFilter, setCertFilter] = useState<'all' | 'hse' | 'vme' | 'high_risk'>('all');
 
     // Form Modal State
     const [isModalOpen, setIsModalOpen] = useState(false);
@@ -221,6 +231,45 @@ export default function AttendancePage() {
         setToasts(prev => [...prev, { id, type, message }]);
         setTimeout(() => setToasts(prev => prev.filter(t => t.id !== id)), 4000);
     }, []);
+
+    // --- DERIVE CERTIFIED AGENTS FROM REGISTRE ENTRIES ---
+    // Only show agents who have entries in the attendance register
+    const certifiedAgents = useMemo(() => {
+        // Get all trained employees data
+        const allTrainedEmployees = getTrainedEmployees();
+
+        // Extract unique matricules from attendance entries
+        const registeredMatricules = new Set(entries.map(e => e.matricule));
+
+        // Filter to only include agents who have attendance records
+        return allTrainedEmployees.filter(agent =>
+            registeredMatricules.has(agent.employeeId)
+        );
+    }, [entries]);
+
+    // --- FILTERED CERTIFIED AGENTS ---
+    const filteredCertifiedAgents = useMemo(() => {
+        return certifiedAgents.filter(agent => {
+            // Search filter
+            const matchesSearch = !certSearch ||
+                agent.name.toLowerCase().includes(certSearch.toLowerCase()) ||
+                agent.employeeId.toLowerCase().includes(certSearch.toLowerCase()) ||
+                agent.department.toLowerCase().includes(certSearch.toLowerCase());
+
+            // Category filter - map course types to categories
+            const matchesFilter = certFilter === 'all' ||
+                agent.trainings.some(t => {
+                    if (!t.isValid) return false; // Only count valid certifications
+                    const courseType = t.courseType.toUpperCase();
+                    if (certFilter === 'hse') return courseType.includes('HSE') || courseType.includes('INDUCTION') || courseType.includes('SAFETY');
+                    if (certFilter === 'vme') return courseType.includes('VME') || courseType.includes('EQUIPMENT') || courseType.includes('VEHICLE');
+                    if (certFilter === 'high_risk') return courseType.includes('HEIGHT') || courseType.includes('CONFINED') || courseType.includes('HOT') || courseType.includes('RIGGING');
+                    return false;
+                });
+
+            return matchesSearch && matchesFilter;
+        });
+    }, [certifiedAgents, certSearch, certFilter]);
 
     // --- SMART LOOKUP (Instant <200ms) ---
     const handleMatriculeChange = useCallback((value: string) => {
@@ -519,10 +568,37 @@ export default function AttendancePage() {
             {/* HEADER */}
             <div className={`border-b px-10 py-6 flex justify-between items-center sticky top-0 z-30 backdrop-blur-md ${isDark ? 'bg-slate-900/95 border-slate-800' : 'bg-white/95 border-slate-100'}`}>
                 <div>
-                    <h1 className="text-2xl font-black tracking-tight">Registre d'Appel</h1>
+                    <h1 className="text-2xl font-black tracking-tight">Registre & Certifications</h1>
                     <p className={`text-xs font-bold mt-1 uppercase tracking-widest ${isDark ? 'text-slate-500' : 'text-slate-400'}`}>
-                        {filteredEntries.length} agents • Hub Central d'Alimentation
+                        {activeTab === 'registre'
+                            ? `${filteredEntries.length} agents • Hub Central d'Alimentation`
+                            : `${filteredCertifiedAgents.length} agents certifiés sur ${certifiedAgents.length} du registre`
+                        }
                     </p>
+
+                    {/* Tab Navigation */}
+                    <div className="flex gap-2 mt-4">
+                        <button
+                            onClick={() => setActiveTab('registre')}
+                            className={`flex items-center gap-2 px-4 py-2 rounded-xl font-bold text-xs uppercase transition-all ${activeTab === 'registre'
+                                ? 'bg-blue-600 text-white shadow-lg'
+                                : isDark ? 'bg-slate-800 text-slate-400 hover:bg-slate-700' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                                }`}
+                        >
+                            <Users size={14} />
+                            Registre d'Appel
+                        </button>
+                        <button
+                            onClick={() => setActiveTab('certifications')}
+                            className={`flex items-center gap-2 px-4 py-2 rounded-xl font-bold text-xs uppercase transition-all ${activeTab === 'certifications'
+                                ? 'bg-emerald-600 text-white shadow-lg'
+                                : isDark ? 'bg-slate-800 text-slate-400 hover:bg-slate-700' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                                }`}
+                        >
+                            <Award size={14} />
+                            Permis & Certification
+                        </button>
+                    </div>
                 </div>
 
                 {/* Real-time Counter Widget */}
@@ -567,80 +643,259 @@ export default function AttendancePage() {
 
             {/* MAIN CONTENT */}
             <div className="p-8 max-w-[1600px] mx-auto space-y-6">
-                {/* SEARCH */}
-                <div className="relative max-w-3xl">
-                    <Search className={`absolute left-5 top-1/2 -translate-y-1/2 ${isDark ? 'text-slate-500' : 'text-slate-400'}`} size={20} />
-                    <input
-                        type="text"
-                        placeholder="Rechercher par nom, matricule ou formation..."
-                        className={`w-full pl-14 pr-6 py-5 rounded-2xl font-bold outline-none transition-all focus:ring-4 ${isDark ? 'bg-slate-800 border border-slate-700 text-white focus:ring-blue-500/20' : 'bg-white border-none shadow-sm focus:ring-blue-500/10'
-                            }`}
-                        value={search}
-                        onChange={(e) => setSearch(e.target.value)}
-                    />
-                </div>
-
-                {/* TABLE */}
-                <div className="space-y-3">
-                    {/* Header */}
-                    <div className={`px-6 py-3 flex items-center text-[10px] font-black uppercase tracking-widest ${isDark ? 'text-slate-500' : 'text-slate-400'}`}>
-                        <div className="w-10" />
-                        <div className="flex-1 grid grid-cols-6 gap-4">
-                            <div className="flex items-center gap-1">Date <ArrowUpDown size={10} /></div>
-                            <div>Agent</div>
-                            <div>Formation</div>
-                            <div>Type</div>
-                            <div className="text-center">Scores</div>
-                            <div className="text-center">Résultat</div>
+                {/* ============ TAB: REGISTRE D'APPEL ============ */}
+                {activeTab === 'registre' && (
+                    <>
+                        {/* SEARCH */}
+                        <div className="relative max-w-3xl">
+                            <Search className={`absolute left-5 top-1/2 -translate-y-1/2 ${isDark ? 'text-slate-500' : 'text-slate-400'}`} size={20} />
+                            <input
+                                type="text"
+                                placeholder="Rechercher par nom, matricule ou formation..."
+                                className={`w-full pl-14 pr-6 py-5 rounded-2xl font-bold outline-none transition-all focus:ring-4 ${isDark ? 'bg-slate-800 border border-slate-700 text-white focus:ring-blue-500/20' : 'bg-white border-none shadow-sm focus:ring-blue-500/10'
+                                    }`}
+                                value={search}
+                                onChange={(e) => setSearch(e.target.value)}
+                            />
                         </div>
-                        <div className="w-20 text-right">Actions</div>
-                    </div>
 
-                    {/* Rows */}
-                    {filteredEntries.map((row) => (
-                        <div key={row.id} className={`px-6 py-5 rounded-3xl flex items-center group transition-all ${isDark ? 'bg-slate-800 border border-slate-700 hover:border-blue-500/50' : 'bg-white border border-transparent shadow-sm hover:border-blue-200'
-                            }`}>
-                            <div className="w-10">
-                                <input type="checkbox" className="w-4 h-4 rounded" />
+                        {/* TABLE */}
+                        <div className="space-y-3">
+                            {/* Header */}
+                            <div className={`px-6 py-3 flex items-center text-[10px] font-black uppercase tracking-widest ${isDark ? 'text-slate-500' : 'text-slate-400'}`}>
+                                <div className="w-10" />
+                                <div className="flex-1 grid grid-cols-6 gap-4">
+                                    <div className="flex items-center gap-1">Date <ArrowUpDown size={10} /></div>
+                                    <div>Agent</div>
+                                    <div>Formation</div>
+                                    <div>Type</div>
+                                    <div className="text-center">Scores</div>
+                                    <div className="text-center">Résultat</div>
+                                </div>
+                                <div className="w-20 text-right">Actions</div>
                             </div>
-                            <div className="flex-1 grid grid-cols-6 gap-4 items-center">
-                                <div className="flex items-center gap-2">
-                                    <span className={`text-sm font-bold font-mono ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>{row.date}</span>
-                                    {row.sessionId && (
-                                        <span className="px-1.5 py-0.5 bg-purple-100 text-purple-600 text-[8px] font-black rounded">GROUPE</span>
-                                    )}
+
+                            {/* Rows */}
+                            {filteredEntries.map((row) => (
+                                <div key={row.id} className={`px-6 py-5 rounded-3xl flex items-center group transition-all ${isDark ? 'bg-slate-800 border border-slate-700 hover:border-blue-500/50' : 'bg-white border border-transparent shadow-sm hover:border-blue-200'
+                                    }`}>
+                                    <div className="w-10">
+                                        <input type="checkbox" className="w-4 h-4 rounded" aria-label="Select entry" />
+                                    </div>
+                                    <div className="flex-1 grid grid-cols-6 gap-4 items-center">
+                                        <div className="flex items-center gap-2">
+                                            <span className={`text-sm font-bold font-mono ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>{row.date}</span>
+                                            {row.sessionId && (
+                                                <span className="px-1.5 py-0.5 bg-purple-100 text-purple-600 text-[8px] font-black rounded">GROUPE</span>
+                                            )}
+                                        </div>
+                                        <div>
+                                            <p className="font-black text-sm">{row.name}</p>
+                                            <p className={`text-[10px] font-bold uppercase tracking-tight ${isDark ? 'text-slate-500' : 'text-slate-400'}`}>{row.matricule} • {row.site}</p>
+                                        </div>
+                                        <div>
+                                            <p className="font-bold text-sm text-blue-500">{row.training}</p>
+                                            {row.trainerName && <p className={`text-[9px] ${isDark ? 'text-slate-500' : 'text-slate-400'}`}>par {row.trainerName}</p>}
+                                        </div>
+                                        <div className={`text-xs font-bold ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>{row.type}</div>
+                                        <div className="flex justify-center gap-2">
+                                            <span className={`px-2 py-0.5 rounded text-[10px] font-black ${row.scoreTh < 80 ? 'bg-red-100 text-red-600' : isDark ? 'bg-slate-700 text-slate-300' : 'bg-slate-100 text-slate-700'}`}>{row.scoreTh}%</span>
+                                            <span className={`px-2 py-0.5 rounded text-[10px] font-black ${row.scorePr < 80 ? 'bg-red-100 text-red-600' : isDark ? 'bg-slate-700 text-slate-300' : 'bg-slate-100 text-slate-700'}`}>{row.scorePr}%</span>
+                                        </div>
+                                        <div className="flex justify-center">
+                                            <span className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[10px] font-black uppercase ${row.result === 'COMP' ? 'bg-emerald-100 text-emerald-600 border border-emerald-200' : 'bg-red-100 text-red-600 border border-red-200'
+                                                }`}>
+                                                {row.result === 'COMP' ? <CheckCircle2 size={12} /> : <XCircle size={12} />} {row.result}
+                                            </span>
+                                        </div>
+                                    </div>
+                                    <div className="w-20 flex justify-end gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                                        <button onClick={() => { setFormData(row); setIsEditing(true); setIsModalOpen(true); }} className={`p-2 rounded-xl transition-all ${isDark ? 'hover:bg-slate-700' : 'hover:bg-slate-100'}`} title="Edit">
+                                            <Edit2 size={16} className="text-blue-500" />
+                                        </button>
+                                        <button onClick={() => { setEntries(entries.filter(e => e.id !== row.id)); showToast('info', 'Entrée supprimée'); }} className={`p-2 rounded-xl transition-all ${isDark ? 'hover:bg-slate-700' : 'hover:bg-slate-100'}`} title="Delete">
+                                            <Trash2 size={16} className="text-red-500" />
+                                        </button>
+                                    </div>
                                 </div>
-                                <div>
-                                    <p className="font-black text-sm">{row.name}</p>
-                                    <p className={`text-[10px] font-bold uppercase tracking-tight ${isDark ? 'text-slate-500' : 'text-slate-400'}`}>{row.matricule} • {row.site}</p>
-                                </div>
-                                <div>
-                                    <p className="font-bold text-sm text-blue-500">{row.training}</p>
-                                    {row.trainerName && <p className={`text-[9px] ${isDark ? 'text-slate-500' : 'text-slate-400'}`}>par {row.trainerName}</p>}
-                                </div>
-                                <div className={`text-xs font-bold ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>{row.type}</div>
-                                <div className="flex justify-center gap-2">
-                                    <span className={`px-2 py-0.5 rounded text-[10px] font-black ${row.scoreTh < 80 ? 'bg-red-100 text-red-600' : isDark ? 'bg-slate-700 text-slate-300' : 'bg-slate-100 text-slate-700'}`}>{row.scoreTh}%</span>
-                                    <span className={`px-2 py-0.5 rounded text-[10px] font-black ${row.scorePr < 80 ? 'bg-red-100 text-red-600' : isDark ? 'bg-slate-700 text-slate-300' : 'bg-slate-100 text-slate-700'}`}>{row.scorePr}%</span>
-                                </div>
-                                <div className="flex justify-center">
-                                    <span className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[10px] font-black uppercase ${row.result === 'COMP' ? 'bg-emerald-100 text-emerald-600 border border-emerald-200' : 'bg-red-100 text-red-600 border border-red-200'
-                                        }`}>
-                                        {row.result === 'COMP' ? <CheckCircle2 size={12} /> : <XCircle size={12} />} {row.result}
-                                    </span>
-                                </div>
+                            ))}
+                        </div>
+                    </>
+                )}
+
+                {/* ============ TAB: PERMIS & CERTIFICATION ============ */}
+                {activeTab === 'certifications' && (
+                    <>
+                        {/* FILTERS ROW */}
+                        <div className="flex items-center gap-4">
+                            {/* Search */}
+                            <div className="relative flex-1 max-w-2xl">
+                                <Search className={`absolute left-5 top-1/2 -translate-y-1/2 ${isDark ? 'text-slate-500' : 'text-slate-400'}`} size={20} />
+                                <input
+                                    type="text"
+                                    placeholder="Rechercher agent, matricule, département..."
+                                    className={`w-full pl-14 pr-6 py-5 rounded-2xl font-bold outline-none transition-all focus:ring-4 ${isDark ? 'bg-slate-800 border border-slate-700 text-white focus:ring-emerald-500/20' : 'bg-white border-none shadow-sm focus:ring-emerald-500/10'
+                                        }`}
+                                    value={certSearch}
+                                    onChange={(e) => setCertSearch(e.target.value)}
+                                />
                             </div>
-                            <div className="w-20 flex justify-end gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                                <button onClick={() => { setFormData(row); setIsEditing(true); setIsModalOpen(true); }} className={`p-2 rounded-xl transition-all ${isDark ? 'hover:bg-slate-700' : 'hover:bg-slate-100'}`}>
-                                    <Edit2 size={16} className="text-blue-500" />
+
+                            {/* Category Filters */}
+                            <div className="flex gap-2">
+                                <button
+                                    onClick={() => setCertFilter('all')}
+                                    className={`px-4 py-3 rounded-xl font-bold text-xs uppercase transition-all ${certFilter === 'all' ? 'bg-emerald-600 text-white shadow-lg' : isDark ? 'bg-slate-800 text-slate-400 hover:bg-slate-700' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}
+                                >
+                                    <GraduationCap size={14} className="inline mr-1" />
+                                    Tous
                                 </button>
-                                <button onClick={() => { setEntries(entries.filter(e => e.id !== row.id)); showToast('info', 'Entrée supprimée'); }} className={`p-2 rounded-xl transition-all ${isDark ? 'hover:bg-slate-700' : 'hover:bg-slate-100'}`}>
-                                    <Trash2 size={16} className="text-red-500" />
+                                <button
+                                    onClick={() => setCertFilter('hse')}
+                                    className={`px-4 py-3 rounded-xl font-bold text-xs uppercase transition-all ${certFilter === 'hse' ? 'bg-red-600 text-white shadow-lg' : isDark ? 'bg-slate-800 text-slate-400 hover:bg-slate-700' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}
+                                >
+                                    <Shield size={14} className="inline mr-1" />
+                                    HSE
+                                </button>
+                                <button
+                                    onClick={() => setCertFilter('vme')}
+                                    className={`px-4 py-3 rounded-xl font-bold text-xs uppercase transition-all ${certFilter === 'vme' ? 'bg-yellow-600 text-white shadow-lg' : isDark ? 'bg-slate-800 text-slate-400 hover:bg-slate-700' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}
+                                >
+                                    <HardHat size={14} className="inline mr-1" />
+                                    VME
+                                </button>
+                                <button
+                                    onClick={() => setCertFilter('high_risk')}
+                                    className={`px-4 py-3 rounded-xl font-bold text-xs uppercase transition-all ${certFilter === 'high_risk' ? 'bg-orange-600 text-white shadow-lg' : isDark ? 'bg-slate-800 text-slate-400 hover:bg-slate-700' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}
+                                >
+                                    <Flame size={14} className="inline mr-1" />
+                                    Haut Risque
                                 </button>
                             </div>
                         </div>
-                    ))}
-                </div>
+
+                        {/* AGENTS GRID */}
+                        <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-4">
+                            {filteredCertifiedAgents.map((agent) => {
+                                const validTrainings = agent.trainings.filter(t => t.isValid);
+
+                                // Categorize trainings by type keywords
+                                const getCourseCategory = (courseType: string) => {
+                                    const type = courseType.toUpperCase();
+                                    if (type.includes('HSE') || type.includes('INDUCTION') || type.includes('SAFETY')) return 'HSE';
+                                    if (type.includes('VME') || type.includes('EQUIPMENT') || type.includes('VEHICLE')) return 'VME';
+                                    if (type.includes('HEIGHT') || type.includes('CONFINED') || type.includes('HOT') || type.includes('RIGGING')) return 'HIGH_RISK';
+                                    return 'OTHER';
+                                };
+
+                                const hseCount = validTrainings.filter(t => getCourseCategory(t.courseType) === 'HSE').length;
+                                const vmeCount = validTrainings.filter(t => getCourseCategory(t.courseType) === 'VME').length;
+                                const highRiskCount = validTrainings.filter(t => getCourseCategory(t.courseType) === 'HIGH_RISK').length;
+
+                                return (
+                                    <div
+                                        key={agent.id}
+                                        className={`rounded-2xl p-6 border transition-all hover:shadow-2xl ${isDark ? 'bg-slate-800 border-slate-700 hover:border-emerald-500/50' : 'bg-white border-slate-200 hover:border-emerald-300'
+                                            }`}
+                                    >
+                                        {/* Agent Header */}
+                                        <div className="flex items-start justify-between mb-4">
+                                            <div className="flex items-center gap-3">
+                                                <div className={`w-12 h-12 rounded-xl flex items-center justify-center ${isDark ? 'bg-emerald-500/20' : 'bg-emerald-100'}`}>
+                                                    <IdCard className="text-emerald-600" size={24} />
+                                                </div>
+                                                <div>
+                                                    <h3 className="font-black text-sm">{agent.name}</h3>
+                                                    <p className={`text-[10px] font-bold ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                                                        {agent.employeeId} • {agent.department}
+                                                    </p>
+                                                </div>
+                                            </div>
+                                            <div className="flex items-center gap-1">
+                                                <Award size={16} className="text-yellow-500" />
+                                                <span className="font-black text-lg text-yellow-500">{validTrainings.length}</span>
+                                            </div>
+                                        </div>
+
+                                        {/* Training Categories */}
+                                        <div className="grid grid-cols-3 gap-2 mb-4">
+                                            <div className={`p-2 rounded-lg text-center ${isDark ? 'bg-red-500/20' : 'bg-red-50'}`}>
+                                                <Shield size={14} className="text-red-500 mx-auto mb-1" />
+                                                <p className="text-[9px] font-black text-red-600 uppercase">HSE</p>
+                                                <p className="text-sm font-black text-red-600">{hseCount}</p>
+                                            </div>
+                                            <div className={`p-2 rounded-lg text-center ${isDark ? 'bg-yellow-500/20' : 'bg-yellow-50'}`}>
+                                                <HardHat size={14} className="text-yellow-600 mx-auto mb-1" />
+                                                <p className="text-[9px] font-black text-yellow-700 uppercase">VME</p>
+                                                <p className="text-sm font-black text-yellow-700">{vmeCount}</p>
+                                            </div>
+                                            <div className={`p-2 rounded-lg text-center ${isDark ? 'bg-orange-500/20' : 'bg-orange-50'}`}>
+                                                <Flame size={14} className="text-orange-600 mx-auto mb-1" />
+                                                <p className="text-[9px] font-black text-orange-700 uppercase">Risque</p>
+                                                <p className="text-sm font-black text-orange-700">{highRiskCount}</p>
+                                            </div>
+                                        </div>
+
+                                        {/* Certifications List (Top 4) */}
+                                        <div className="space-y-1.5 mb-4">
+                                            {validTrainings.slice(0, 4).map((training, idx) => {
+                                                const category = getCourseCategory(training.courseType);
+                                                return (
+                                                    <div
+                                                        key={`${agent.id}-${idx}`}
+                                                        className={`flex items-center gap-2 px-2 py-1.5 rounded-lg ${isDark ? 'bg-slate-700/50' : 'bg-slate-50'
+                                                            }`}
+                                                    >
+                                                        <CheckCircle2 size={12} className="text-emerald-500 flex-shrink-0" />
+                                                        <span className="text-[10px] font-bold flex-1 truncate">{training.courseName}</span>
+                                                        <span
+                                                            className={`text-[8px] font-black px-1.5 py-0.5 rounded ${category === 'HSE' ? 'bg-red-100 text-red-600' :
+                                                                category === 'VME' ? 'bg-yellow-100 text-yellow-700' :
+                                                                    category === 'HIGH_RISK' ? 'bg-orange-100 text-orange-600' :
+                                                                        'bg-gray-100 text-gray-600'
+                                                                }`}
+                                                        >
+                                                            {category}
+                                                        </span>
+                                                    </div>
+                                                );
+                                            })}
+                                            {validTrainings.length > 4 && (
+                                                <p className={`text-[9px] font-bold text-center ${isDark ? 'text-slate-500' : 'text-slate-400'}`}>
+                                                    +{validTrainings.length - 4} autres certifications
+                                                </p>
+                                            )}
+                                        </div>
+
+                                        {/* Action Button */}
+                                        <button
+                                            onClick={() => {
+                                                // Navigate to permit creation with agent pre-filled
+                                                showToast('info', `Création de permis pour ${agent.name}`);
+                                                // TODO: Implement navigation to /permits with pre-filled agent data
+                                            }}
+                                            className="w-full flex items-center justify-center gap-2 px-4 py-3 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl font-black text-xs uppercase shadow-lg transition-all active:scale-95"
+                                        >
+                                            <FileCheck size={16} />
+                                            Créer Permis
+                                        </button>
+                                    </div>
+                                );
+                            })}
+                        </div>
+
+                        {/* Empty State */}
+                        {filteredCertifiedAgents.length === 0 && (
+                            <div className={`text-center py-16 rounded-2xl ${isDark ? 'bg-slate-800/50' : 'bg-slate-50'}`}>
+                                <Award size={48} className={`mx-auto mb-4 ${isDark ? 'text-slate-700' : 'text-slate-300'}`} />
+                                <h3 className={`font-black text-lg mb-2 ${isDark ? 'text-slate-600' : 'text-slate-400'}`}>Aucun agent trouvé</h3>
+                                <p className={`text-sm ${isDark ? 'text-slate-700' : 'text-slate-500'}`}>
+                                    Essayez de modifier vos filtres ou votre recherche
+                                </p>
+                            </div>
+                        )}
+                    </>
+                )}
             </div>
 
             {/* ENTRY FORM MODAL */}
