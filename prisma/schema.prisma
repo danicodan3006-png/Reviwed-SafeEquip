@@ -15,14 +15,14 @@ datasource db {
 // ═══════════════════════════════════════════════════════════════
 
 model Department {
-  id        String    @id @default(cuid())
-  name      String
-  icon      String    // Nom de l'icône Lucide (ex: "HardHat")
-  color     String    // Couleur CSS (blue, amber, cyan, emerald)
-  sections  Section[]
+  id          String    @id @default(cuid())
+  name        String
+  icon        String // Nom de l'icône Lucide (ex: "HardHat")
+  color       String // Couleur CSS (blue, amber, cyan, emerald)
+  sections    Section[]
   contractors Company[] // Entreprises contractantes rattachées
-  createdAt DateTime  @default(now())
-  updatedAt DateTime  @updatedAt
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
 }
 
 model Section {
@@ -36,17 +36,17 @@ model Section {
 }
 
 model Team {
-  id           String       @id @default(cuid())
-  name         String
-  members      Int          @default(0)
-  section      Section      @relation(fields: [sectionId], references: [id], onDelete: Cascade)
-  sectionId    String
-  kpis         TeamKPI[]
-  handovers    Handover[]
-  attendances  Attendance[]
-  agents       Agent[]      // Agents assignés à cette équipe
-  createdAt    DateTime     @default(now())
-  updatedAt    DateTime     @updatedAt
+  id          String       @id @default(cuid())
+  name        String
+  members     Int          @default(0)
+  section     Section      @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+  sectionId   String
+  kpis        TeamKPI[]
+  handovers   Handover[]
+  attendances Attendance[]
+  agents      Agent[] // Agents assignés à cette équipe
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
 }
 
 // ═══════════════════════════════════════════════════════════════
@@ -56,10 +56,10 @@ model Team {
 model TeamKPI {
   id          String   @id @default(cuid())
   name        String
-  category    String   // PRODUCTION, CONSUMABLES, TASKS, SAFETY
-  unit        String   // tonnes, litres, heures, unités, mètres, m³, kg, %
+  category    String // PRODUCTION, CONSUMABLES, TASKS, SAFETY
+  unit        String // tonnes, litres, heures, unités, mètres, m³, kg, %
   targetValue Float
-  weight      Int      // Poids en % pour le score (somme = 100%)
+  weight      Int // Poids en % pour le score (somme = 100%)
   description String?
   isActive    Boolean  @default(true)
   team        Team     @relation(fields: [teamId], references: [id], onDelete: Cascade)
@@ -76,9 +76,9 @@ model Handover {
   id              String            @id @default(cuid())
   team            Team              @relation(fields: [teamId], references: [id], onDelete: Cascade)
   teamId          String
-  shiftFrom       String            // "Shift A", "Shift B", "Shift C"
+  shiftFrom       String // "Shift A", "Shift B", "Shift C"
   shiftTo         String
-  submittedBy     String            // Nom de l'utilisateur
+  submittedBy     String // Nom de l'utilisateur
   status          String            @default("PENDING") // PENDING, VALIDATED, REJECTED, DISPUTED
   financialImpact Float             @default(0)
   notes           String?
@@ -106,42 +106,139 @@ model HandoverEntry {
 // ═══════════════════════════════════════════════════════════════
 
 model Company {
-  id            String            @id @default(cuid())
+  id            String  @id @default(cuid())
   name          String
-  type          String            // INTERNAL, CONTRACTOR
-  domain        String?           // Email domain for matching
+  type          String // INTERNAL, CONTRACTOR
+  domain        String? // Email domain for matching
   contactPerson String?
   email         String?
-  
+
   // Contractor: rattachement à un département
   parentDepartmentId String?
-  parentDepartment   Department?   @relation(fields: [parentDepartmentId], references: [id])
-  
+  parentDepartment   Department? @relation(fields: [parentDepartmentId], references: [id])
+
   // Capacité Ressources Humaines (important pour contractors)
-  hrCapacity    Int               @default(0)  // Nombre d'employés que le contractor peut fournir
-  
+  hrCapacity Int @default(0) // Nombre d'employés que le contractor peut fournir
+
   // Structure organisationnelle du contractor (JSON arrays)
-  subDepartments Json?            // [{name: "Admin", responsable: "Jean K."}, ...]
-  teamsList      Json?            // [{name: "Team Alpha", shift: "JOUR", effectif: 10}, ...]
-  
+  subDepartments Json? // [{name: "Admin", responsable: "Jean K."}, ...]
+  teamsList      Json? // [{name: "Team Alpha", shift: "JOUR", effectif: 10}, ...]
+
   // Onboarding Status
-  setupCompletedAt DateTime?      // Null = wizard not completed
-  
-  agents        Agent[]
-  trainers      Trainer[]
-  sessions      TrainingSession[]
-  incidents     Incident[]
+  setupCompletedAt DateTime? // Null = wizard not completed
+
+  agents               Agent[]
+  trainers             Trainer[]
+  sessions             TrainingSession[]
+  incidents            Incident[]
   checklistSubmissions ChecklistSubmission[]
-  vmeEquipment  VMEEquipment[]
-  
+  vmeEquipment         VMEEquipment[]
+
   // Capacity Planner & Skills Matrix
   capacityConfig TenantCapacityConfig?
   jobRoles       JobRole[]
-  
-  createdAt     DateTime          @default(now())
-  updatedAt     DateTime          @updatedAt
-  
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Authentication System
+  users User[]
+
   @@index([parentDepartmentId])
+}
+
+// ═══════════════════════════════════════════════════════════════
+// SYSTÈME D'AUTHENTIFICATION & RÔLES
+// ═══════════════════════════════════════════════════════════════
+
+enum SystemRole {
+  SUPER_ADMIN
+  DEPARTMENT_MANAGER
+  HSE_OFFICER
+  TECHNICAL_ENDORSER
+  COORDINATOR
+  SUPERVISOR
+  TRAINER
+  AREA_CONTROLLER
+  HR_MANAGER
+  DATA_CLERK
+  OPERATOR
+}
+
+model User {
+  id           String @id @default(cuid())
+  email        String @unique
+  passwordHash String
+
+  // Profile
+  firstName String
+  lastName  String
+  phone     String?
+  avatar    String?
+
+  // Multi-Role System
+  roles UserRole[]
+
+  // Link to Agent (si utilisateur opérationnel)
+  agentId String? @unique
+  agent   Agent?  @relation(fields: [agentId], references: [id])
+
+  // Company
+  company   Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  companyId String
+
+  // Security
+  emailVerified DateTime?
+  lastLogin     DateTime?
+  isActive      Boolean   @default(true)
+
+  // Audit
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  createdBy String?
+
+  @@index([companyId])
+  @@index([email])
+  @@index([agentId])
+}
+
+// Junction: Multi-Role Support
+model UserRole {
+  id     String     @id @default(cuid())
+  user   User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId String
+  role   SystemRole
+
+  // Périmètre (scope)
+  departments String[] @default([]) // Empty = all departments
+  zones       String[] @default([]) // Pour AREA_CONTROLLER
+
+  // Metadata
+  assignedBy String?
+  assignedAt DateTime  @default(now())
+  expiresAt  DateTime? // Pour rôles temporaires
+  isActive   Boolean   @default(true)
+
+  @@unique([userId, role])
+  @@index([userId])
+  @@index([role])
+}
+
+// Password Reset Token Management
+model PasswordResetToken {
+  id        String    @id @default(cuid())
+  email     String
+  token     String    @unique
+  expiresAt DateTime
+  used      Boolean   @default(false)
+  usedAt    DateTime?
+  ipAddress String?
+
+  createdAt DateTime @default(now())
+
+  @@index([email])
+  @@index([token])
+  @@index([expiresAt])
 }
 
 // ═══════════════════════════════════════════════════════════════
@@ -149,142 +246,145 @@ model Company {
 // ═══════════════════════════════════════════════════════════════
 
 model Prospect {
-  id              String    @id @default(cuid())
-  reference       String    @unique // COT-2026-XXXXX
-  
+  id        String @id @default(cuid())
+  reference String @unique // COT-2026-XXXXX
+
   // Contact Info
-  fullName        String
-  companyName     String
-  email           String
-  phone           String?
-  position        String?
-  message         String?
-  
+  fullName    String
+  companyName String
+  email       String
+  phone       String?
+  position    String?
+  message     String?
+
   // Configuration demandée
-  admins          Int       @default(1)
-  managers        Int       @default(0)
-  instructors     Int       @default(0)
-  dataclercs      Int       @default(0)
-  agents          Int       @default(0)
-  
+  admins      Int @default(1)
+  managers    Int @default(0)
+  instructors Int @default(0)
+  dataclercs  Int @default(0)
+  agents      Int @default(0)
+
   // Calculs
-  estimatedMonthly  Float?
-  estimatedAnnual   Float?
-  trainingFees      Float?
-  deploymentFee     Float     @default(10000)
-  totalFirstYear    Float?
-  
+  estimatedMonthly Float?
+  estimatedAnnual  Float?
+  trainingFees     Float?
+  deploymentFee    Float  @default(10000)
+  totalFirstYear   Float?
+
   // Statut workflow
-  status          String    @default("PENDING_APPROVAL")
+  status String @default("PENDING_APPROVAL")
   // PENDING_APPROVAL, QUOTATION_APPROVED, INVOICE_SENT, 
   // PAYMENT_SUBMITTED, PAYMENT_CONFIRMED, ACTIVE, REJECTED
-  
+
   // IDs temporaires
-  tempEmail       String?
+  tempEmail        String?
   tempPasswordHash String?
-  
+
   // Documents
-  quotationPdfUrl   String?
-  invoicePdfUrl     String?
-  paymentProofUrl   String?
-  
+  quotationPdfUrl String?
+  invoicePdfUrl   String?
+  paymentProofUrl String?
+
   // Timestamps
-  approvedAt          DateTime?
-  invoiceSentAt       DateTime?
-  paymentSubmittedAt  DateTime?
-  paymentConfirmedAt  DateTime?
-  activatedAt         DateTime?
-  
+  approvedAt         DateTime?
+  invoiceSentAt      DateTime?
+  paymentSubmittedAt DateTime?
+  paymentConfirmedAt DateTime?
+  activatedAt        DateTime?
+
   // Admin qui a traité
-  approvedBy      String?
-  confirmedBy     String?
-  
+  approvedBy  String?
+  confirmedBy String?
+
   // Tenant créé
   createdCompanyId String?
-  
-  createdAt       DateTime  @default(now())
-  updatedAt       DateTime  @updatedAt
-  
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
   @@index([status])
   @@index([reference])
   @@index([email])
 }
 
 model EmailTemplate {
-  id            String    @id @default(cuid())
-  triggerEvent  String    @unique
+  id              String   @id @default(cuid())
+  triggerEvent    String   @unique
   // NEW_REQUEST, QUOTATION_SENT, INVOICE_SENT, PAYMENT_CONFIRMED, ACCOUNT_ACTIVATED
   subjectTemplate String
-  bodyTemplate    String   // HTML template with {{variables}}
+  bodyTemplate    String // HTML template with {{variables}}
   isActive        Boolean  @default(true)
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
 }
 
 model QuotationConfig {
-  id              String    @id @default(cuid())
+  id              String  @id @default(cuid())
   logoUrl         String?
-  companyName     String    @default("SafeEquip Mining Solutions")
+  companyName     String  @default("SafeEquip Mining Solutions")
   headerText      String?
   footerText      String?
   termsConditions String?
-  validityDays    Int       @default(30)
-  
+  validityDays    Int     @default(30)
+
   // Pricing Grid
-  priceAdmin      Float     @default(840)
-  priceManager    Float     @default(600)
-  priceInstructor Float     @default(240)
-  priceDataclerc  Float     @default(120)
-  priceAgentMonth Float     @default(0.20)
-  priceTraining   Float     @default(250)
-  priceDeployment Float     @default(10000)
-  
+  priceAdmin      Float @default(840)
+  priceManager    Float @default(600)
+  priceInstructor Float @default(240)
+  priceDataclerc  Float @default(120)
+  priceAgentMonth Float @default(0.20)
+  priceTraining   Float @default(250)
+  priceDeployment Float @default(10000)
+
   // Payment Info (JSON)
-  bankDetails     String?   // JSON: {iban, swift, bankName, accountNumber}
-  mobileMoney     String?   // JSON: {mpesa, airtel, orange}
-  
-  updatedAt       DateTime  @default(now()) @updatedAt
+  bankDetails String? // JSON: {iban, swift, bankName, accountNumber}
+  mobileMoney String? // JSON: {mpesa, airtel, orange}
+
+  updatedAt DateTime @default(now()) @updatedAt
 }
 
 model Agent {
-  id         String     @id @default(cuid())
-  matricule  String     @unique
+  id         String    @id @default(cuid())
+  matricule  String    @unique
   firstName  String
   lastName   String
   function   String
   department String
-  gender     String     // M, F
-  status     String     @default("ACTIVE") // ACTIVE, INACTIVE, TERMINATED
+  gender     String // M, F
+  status     String    @default("ACTIVE") // ACTIVE, INACTIVE, TERMINATED
   hireDate   DateTime?
   email      String?
   phone      String?
-  
+
+  // Authentication Link (optional - not all agents have login account)
+  user User? // One-to-one relation
+
   // Line Management (Reports to)
-  managerId  String?
-  manager    Agent?     @relation("LineManagement", fields: [managerId], references: [id])
-  directReports Agent[]  @relation("LineManagement")
-  
+  managerId     String?
+  manager       Agent?  @relation("LineManagement", fields: [managerId], references: [id])
+  directReports Agent[] @relation("LineManagement")
+
   // Job Role Assignment
-  jobRoleId  String?
-  jobRole    JobRole?   @relation(fields: [jobRoleId], references: [id])
-  
-  company    Company    @relation(fields: [companyId], references: [id], onDelete: Cascade)
-  companyId  String
-  team       Team?      @relation(fields: [teamId], references: [id])
-  teamId     String?
-  incidents  Incident[] @relation("ReportedBy")
-  activityLogs      ActivityLog[]
+  jobRoleId String?
+  jobRole   JobRole? @relation(fields: [jobRoleId], references: [id])
+
+  company             Company            @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  companyId           String
+  team                Team?              @relation(fields: [teamId], references: [id])
+  teamId              String?
+  incidents           Incident[]         @relation("ReportedBy")
+  activityLogs        ActivityLog[]
   escalationsReported EscalationTicket[] @relation("Reporter")
   escalationsAssigned EscalationTicket[] @relation("Assignee")
-  
+
   // Capacity Planner & Skills Matrix
   trainingPlans TrainingPlan[]
-  
+
   // Trainer link (if agent is a trainer)
-  trainerProfile    Trainer?
-  
-  createdAt  DateTime   @default(now())
-  updatedAt  DateTime   @updatedAt
+  trainerProfile Trainer?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   @@index([matricule])
   @@index([companyId])
@@ -294,48 +394,48 @@ model Agent {
 }
 
 model Trainer {
-  id             String            @id @default(cuid())
-  matricule      String?
-  firstName      String
-  lastName       String
-  certification  String
-  type           String            // INTERNE, EXTERNE
-  organization   String
+  id              String   @id @default(cuid())
+  matricule       String?
+  firstName       String
+  lastName        String
+  certification   String
+  type            String // INTERNE, EXTERNE
+  organization    String
   specializations String[]
-  status         String            @default("ACTIVE")
-  maxHoursPerWeek Int              @default(40)  // Capacity for Skills Matrix
-  
+  status          String   @default("ACTIVE")
+  maxHoursPerWeek Int      @default(40) // Capacity for Skills Matrix
+
   // Link to Agent (if internal trainer)
-  agentId        String?           @unique
-  agent          Agent?            @relation(fields: [agentId], references: [id])
-  
-  company        Company           @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  agentId String? @unique
+  agent   Agent?  @relation(fields: [agentId], references: [id])
+
+  company        Company                @relation(fields: [companyId], references: [id], onDelete: Cascade)
   companyId      String
   sessions       TrainingSession[]
   qualifications TrainerQualification[]
-  createdAt      DateTime          @default(now())
-  updatedAt      DateTime          @updatedAt
+  createdAt      DateTime               @default(now())
+  updatedAt      DateTime               @updatedAt
 }
 
 model TrainingModule {
-  id            String            @id @default(cuid())
-  code          String            @unique
-  title         String
-  category      String            // ONBOARDING, HSE, VME, TECHNICAL, COMPUTER, DEVELOPMENT
-  durationHours Int
+  id             String            @id @default(cuid())
+  code           String            @unique
+  title          String
+  category       String // ONBOARDING, HSE, VME, TECHNICAL, COMPUTER, DEVELOPMENT
+  durationHours  Int
   validityMonths Int
-  costPerSession Float            @default(0)
-  maxCapacity   Int               @default(20)  // Max learners per session
-  description   String?
-  sessions      TrainingSession[]
-  
+  costPerSession Float             @default(0)
+  maxCapacity    Int               @default(20) // Max learners per session
+  description    String?
+  sessions       TrainingSession[]
+
   // Capacity Planner & Skills Matrix
-  roleRequirements   RoleSkillRequirement[]
-  planItems          TrainingPlanItem[]
-  qualifiedTrainers  TrainerQualification[]
-  
-  createdAt     DateTime          @default(now())
-  updatedAt     DateTime          @updatedAt
+  roleRequirements  RoleSkillRequirement[]
+  planItems         TrainingPlanItem[]
+  qualifiedTrainers TrainerQualification[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 }
 
 model TrainingSession {
@@ -357,21 +457,21 @@ model TrainingSession {
 }
 
 model Incident {
-  id          String   @id @default(cuid())
+  id          String    @id @default(cuid())
   title       String
   description String
-  severity    String   // LOW, MEDIUM, HIGH, CRITICAL
+  severity    String // LOW, MEDIUM, HIGH, CRITICAL
   category    String
   location    String
-  status      String   @default("OPEN") // OPEN, INVESTIGATING, RESOLVED, CLOSED
-  reportedBy  Agent    @relation("ReportedBy", fields: [reporterId], references: [id], onDelete: Cascade)
+  status      String    @default("OPEN") // OPEN, INVESTIGATING, RESOLVED, CLOSED
+  reportedBy  Agent     @relation("ReportedBy", fields: [reporterId], references: [id], onDelete: Cascade)
   reporterId  String
-  company     Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  company     Company   @relation(fields: [companyId], references: [id], onDelete: Cascade)
   companyId   String
-  reportedAt  DateTime @default(now())
+  reportedAt  DateTime  @default(now())
   resolvedAt  DateTime?
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
 }
 
 // ═══════════════════════════════════════════════════════════════
@@ -379,36 +479,36 @@ model Incident {
 // ═══════════════════════════════════════════════════════════════
 
 model Attendance {
-  id              String            @id @default(cuid())
-  team            Team              @relation(fields: [teamId], references: [id], onDelete: Cascade)
-  teamId          String
-  shiftDate       DateTime
-  shiftType       String            // "A", "B", "C"
-  supervisorName  String            // Nom superviseur qui remplit
-  supervisorId    String?           // ID si agent enregistré
-  totalPresent    Int               @default(0)
-  totalAbsent     Int               @default(0)
-  status          String            @default("PENDING") // PENDING, VALIDATED, REJECTED
-  validatedBy     String?           // Coordinateur qui valide
-  validatedAt     DateTime?
-  notes           String?
-  entries         AttendanceEntry[]
-  createdAt       DateTime          @default(now())
-  updatedAt       DateTime          @updatedAt
+  id             String            @id @default(cuid())
+  team           Team              @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  teamId         String
+  shiftDate      DateTime
+  shiftType      String // "A", "B", "C"
+  supervisorName String // Nom superviseur qui remplit
+  supervisorId   String? // ID si agent enregistré
+  totalPresent   Int               @default(0)
+  totalAbsent    Int               @default(0)
+  status         String            @default("PENDING") // PENDING, VALIDATED, REJECTED
+  validatedBy    String? // Coordinateur qui valide
+  validatedAt    DateTime?
+  notes          String?
+  entries        AttendanceEntry[]
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
 }
 
 model AttendanceEntry {
-  id           String     @id @default(cuid())
-  attendance   Attendance @relation(fields: [attendanceId], references: [id], onDelete: Cascade)
-  attendanceId String
-  agentName    String     // Nom de l'agent
-  agentMatricule String?  // Matricule si disponible
-  isPresent    Boolean    @default(false)
-  arrivalTime  DateTime?
-  departureTime DateTime?
-  absenceReason String?   // Congé, Maladie, Injustifié, Repos
-  notes        String?
-  createdAt    DateTime   @default(now())
+  id             String     @id @default(cuid())
+  attendance     Attendance @relation(fields: [attendanceId], references: [id], onDelete: Cascade)
+  attendanceId   String
+  agentName      String // Nom de l'agent
+  agentMatricule String? // Matricule si disponible
+  isPresent      Boolean    @default(false)
+  arrivalTime    DateTime?
+  departureTime  DateTime?
+  absenceReason  String? // Congé, Maladie, Injustifié, Repos
+  notes          String?
+  createdAt      DateTime   @default(now())
 }
 
 // ═══════════════════════════════════════════════════════════════
@@ -416,22 +516,22 @@ model AttendanceEntry {
 // ═══════════════════════════════════════════════════════════════
 
 model HandoverDispute {
-  id              String   @id @default(cuid())
-  handover        Handover @relation(fields: [handoverId], references: [id], onDelete: Cascade)
-  handoverId      String
-  raisedBy        String   // Superviseur entrant (nom)
+  id                String    @id @default(cuid())
+  handover          Handover  @relation(fields: [handoverId], references: [id], onDelete: Cascade)
+  handoverId        String
+  raisedBy          String // Superviseur entrant (nom)
   raisedByMatricule String?
-  contestedKpi    String   // Nom du KPI contesté
-  originalValue   Float    // Valeur déclarée par sortant
-  contestedValue  Float    // Valeur observée par entrant
-  reason          String   // Justification de contestation
-  severity        String   @default("MINOR") // MINOR, MAJOR, CRITICAL
-  resolution      String?  // APPROVED_INCOMING, MAINTAINED_OUTGOING, SPLIT
-  resolvedBy      String?  // Coordinateur qui tranche
-  resolvedAt      DateTime?
-  resolutionNotes String?
-  createdAt       DateTime @default(now())
-  updatedAt       DateTime @updatedAt
+  contestedKpi      String // Nom du KPI contesté
+  originalValue     Float // Valeur déclarée par sortant
+  contestedValue    Float // Valeur observée par entrant
+  reason            String // Justification de contestation
+  severity          String    @default("MINOR") // MINOR, MAJOR, CRITICAL
+  resolution        String? // APPROVED_INCOMING, MAINTAINED_OUTGOING, SPLIT
+  resolvedBy        String? // Coordinateur qui tranche
+  resolvedAt        DateTime?
+  resolutionNotes   String?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
 }
 
 // ═══════════════════════════════════════════════════════════════
@@ -442,10 +542,10 @@ model ActivityLog {
   id        String   @id @default(cuid())
   userId    String
   user      Agent    @relation(fields: [userId], references: [id], onDelete: Cascade)
-  action    String   // LOGIN, CREATE, UPDATE, DELETE, APPROVE, REJECT
-  target    String   // Table/Entity affected
-  targetId  String?  // ID of affected record
-  details   String?  // JSON details
+  action    String // LOGIN, CREATE, UPDATE, DELETE, APPROVE, REJECT
+  target    String // Table/Entity affected
+  targetId  String? // ID of affected record
+  details   String? // JSON details
   ipAddress String?
   createdAt DateTime @default(now())
 
@@ -462,7 +562,7 @@ model EscalationTicket {
   ticketNumber String    @unique @default(cuid()) // ESC-2024-0001
   subject      String
   description  String
-  category     String    // SAFETY, EQUIPMENT, HR, PRODUCTION, QUALITY
+  category     String // SAFETY, EQUIPMENT, HR, PRODUCTION, QUALITY
   priority     String    @default("MEDIUM") // LOW, MEDIUM, HIGH, CRITICAL
   status       String    @default("OPEN") // OPEN, IN_PROGRESS, ESCALATED, RESOLVED, CLOSED
   reporterId   String
@@ -490,28 +590,28 @@ model EscalationTicket {
 // ═══════════════════════════════════════════════════════════════
 
 model ChecklistTemplate {
-  id          String               @id @default(cuid())
-  code        String               @unique // e.g. "HSE-PRE-SHIFT", "VEHICLE-DAILY"
-  title       String               // "Pre-Shift Safety Checklist"
-  category    String               // SAFETY, EQUIPMENT, ENVIRONMENT, QUALITY
+  id          String                @id @default(cuid())
+  code        String                @unique // e.g. "HSE-PRE-SHIFT", "VEHICLE-DAILY"
+  title       String // "Pre-Shift Safety Checklist"
+  category    String // SAFETY, EQUIPMENT, ENVIRONMENT, QUALITY
   description String?
   items       ChecklistItem[]
   submissions ChecklistSubmission[]
-  isActive    Boolean              @default(true)
-  createdAt   DateTime             @default(now())
-  updatedAt   DateTime             @updatedAt
+  isActive    Boolean               @default(true)
+  createdAt   DateTime              @default(now())
+  updatedAt   DateTime              @updatedAt
 }
 
 model ChecklistItem {
-  id          String            @id @default(cuid())
-  template    ChecklistTemplate @relation(fields: [templateId], references: [id], onDelete: Cascade)
-  templateId  String
-  order       Int               // Display order
-  question    String            // "Are all PPE items available?"
-  type        String            // BOOLEAN, TEXT, NUMBER, SELECT
-  options     String?           // JSON array for SELECT type
-  isRequired  Boolean           @default(true)
-  createdAt   DateTime          @default(now())
+  id         String            @id @default(cuid())
+  template   ChecklistTemplate @relation(fields: [templateId], references: [id], onDelete: Cascade)
+  templateId String
+  order      Int // Display order
+  question   String // "Are all PPE items available?"
+  type       String // BOOLEAN, TEXT, NUMBER, SELECT
+  options    String? // JSON array for SELECT type
+  isRequired Boolean           @default(true)
+  createdAt  DateTime          @default(now())
 
   @@index([templateId])
 }
@@ -520,17 +620,17 @@ model ChecklistSubmission {
   id            String              @id @default(cuid())
   template      ChecklistTemplate   @relation(fields: [templateId], references: [id], onDelete: Cascade)
   templateId    String
-  submittedBy   String              // Agent matricule
+  submittedBy   String // Agent matricule
   submitterName String
   company       Company             @relation(fields: [companyId], references: [id], onDelete: Cascade)
   companyId     String
-  location      String?             // Zone/Area where checklist was completed
-  shift         String?             // DAY, NIGHT
+  location      String? // Zone/Area where checklist was completed
+  shift         String? // DAY, NIGHT
   status        String              @default("PENDING") // PENDING, APPROVED, REJECTED
-  score         Float?              // Compliance percentage
+  score         Float? // Compliance percentage
   responses     ChecklistResponse[]
   notes         String?
-  approvedBy    String?             // Supervisor who approved
+  approvedBy    String? // Supervisor who approved
   approvedAt    DateTime?
   submittedAt   DateTime            @default(now())
   createdAt     DateTime            @default(now())
@@ -545,10 +645,10 @@ model ChecklistResponse {
   id           String              @id @default(cuid())
   submission   ChecklistSubmission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
   submissionId String
-  itemId       String              // Reference to ChecklistItem
-  question     String              // Snapshot of question at submission time
-  response     String              // The actual answer
-  isCompliant  Boolean?            // For BOOLEAN items
+  itemId       String // Reference to ChecklistItem
+  question     String // Snapshot of question at submission time
+  response     String // The actual answer
+  isCompliant  Boolean? // For BOOLEAN items
   createdAt    DateTime            @default(now())
 
   @@index([submissionId])
@@ -559,60 +659,60 @@ model ChecklistResponse {
 // ═══════════════════════════════════════════════════════════════
 
 model VMEEquipment {
-  id                String          @id @default(cuid())
-  plateNumber       String          @unique  // Plaque immatriculation
-  type              String          // TRUCK, LOADER, EXCAVATOR, GRADER, BUS, UTILITY, FORKLIFT
+  id                String  @id @default(cuid())
+  plateNumber       String  @unique // Plaque immatriculation
+  type              String // TRUCK, LOADER, EXCAVATOR, GRADER, BUS, UTILITY, FORKLIFT
   brand             String
   model             String
   yearOfManufacture Int?
-  department        String          // Département propriétaire
-  currentDriver     String?         // Matricule du conducteur assigné
-  status            String          @default("ACTIVE") // ACTIVE, SUSPENDED, DECOMMISSIONED
-  
+  department        String // Département propriétaire
+  currentDriver     String? // Matricule du conducteur assigné
+  status            String  @default("ACTIVE") // ACTIVE, SUSPENDED, DECOMMISSIONED
+
   // Inspection & Conformité
-  lastInspectionDate    DateTime?
-  nextInspectionDue     DateTime
-  inspectionStatus      String      @default("PENDING") // VALID, PENDING, DUE_SOON, OVERDUE
-  
+  lastInspectionDate DateTime?
+  nextInspectionDue  DateTime
+  inspectionStatus   String    @default("PENDING") // VALID, PENDING, DUE_SOON, OVERDUE
+
   // Relations
-  company           Company         @relation(fields: [companyId], references: [id], onDelete: Cascade)
-  companyId         String
-  inspections       VMEInspection[]
-  
-  createdAt         DateTime        @default(now())
-  updatedAt         DateTime        @updatedAt
-  
+  company     Company         @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  companyId   String
+  inspections VMEInspection[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
   @@index([companyId])
   @@index([inspectionStatus])
   @@index([nextInspectionDue])
 }
 
 model VMEInspection {
-  id              String        @id @default(cuid())
-  equipment       VMEEquipment  @relation(fields: [equipmentId], references: [id], onDelete: Cascade)
-  equipmentId     String
-  
-  inspectionDate  DateTime
-  expiryDate      DateTime      // Date d'expiration (1 an après inspection)
-  inspector       String        // Nom de l'inspecteur
-  inspectorOrg    String?       // Organisation de l'inspecteur
-  
+  id          String       @id @default(cuid())
+  equipment   VMEEquipment @relation(fields: [equipmentId], references: [id], onDelete: Cascade)
+  equipmentId String
+
+  inspectionDate DateTime
+  expiryDate     DateTime // Date d'expiration (1 an après inspection)
+  inspector      String // Nom de l'inspecteur
+  inspectorOrg   String? // Organisation de l'inspecteur
+
   // Résultats
-  result          String        // PASSED, FAILED, CONDITIONAL
-  score           Float?        // Score de conformité (0-100)
-  findings        String?       // Observations / problèmes détectés
-  
+  result   String // PASSED, FAILED, CONDITIONAL
+  score    Float? // Score de conformité (0-100)
+  findings String? // Observations / problèmes détectés
+
   // Documents
-  certificateNumber String?     // Numéro du certificat
-  
+  certificateNumber String? // Numéro du certificat
+
   // Actions correctives (si CONDITIONAL ou FAILED)
-  correctiveActions String?
+  correctiveActions  String?
   correctiveDeadline DateTime?
-  correctionVerified Boolean    @default(false)
-  
-  createdAt       DateTime      @default(now())
-  updatedAt       DateTime      @updatedAt
-  
+  correctionVerified Boolean   @default(false)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
   @@index([equipmentId])
   @@index([inspectionDate])
 }
@@ -623,42 +723,42 @@ model VMEInspection {
 
 // Configuration de la capacité de formation par Tenant
 model TenantCapacityConfig {
-  id                String   @id @default(cuid())
-  company           Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
-  companyId         String   @unique
-  
+  id        String  @id @default(cuid())
+  company   Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  companyId String  @unique
+
   // Variables de capacité (formule: trainers × hours × days × months)
-  internalTrainers  Int      @default(2)     // Nombre de formateurs internes
-  hoursPerDay       Int      @default(8)     // Heures de formation par jour
-  daysPerMonth      Int      @default(22)    // Jours ouvrés par mois
-  monthsPerYear     Int      @default(10)    // Mois de travail effectif par an
-  externalHourlyRate Float   @default(12.5)  // Taux horaire externe ($/h/personne)
-  
+  internalTrainers   Int   @default(2) // Nombre de formateurs internes
+  hoursPerDay        Int   @default(8) // Heures de formation par jour
+  daysPerMonth       Int   @default(22) // Jours ouvrés par mois
+  monthsPerYear      Int   @default(10) // Mois de travail effectif par an
+  externalHourlyRate Float @default(12.5) // Taux horaire externe ($/h/personne)
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 }
 
 // Définition des Job Roles avec leurs compétences requises
 model JobRole {
-  id           String   @id @default(cuid())
-  code         String   // "PAN_FILTER_OP", "SUPERVISOR", "COBALT_RECOVER_OP"
-  name         String   // "Pan Filter Operator", "Supervisor"
-  department   String   // "COBALT PROCESS PLANT", "RGA PROCESS PLANT"
-  section      String?  // Sous-section optionnelle
-  
+  id         String  @id @default(cuid())
+  code       String // "PAN_FILTER_OP", "SUPERVISOR", "COBALT_RECOVER_OP"
+  name       String // "Pan Filter Operator", "Supervisor"
+  department String // "COBALT PROCESS PLANT", "RGA PROCESS PLANT"
+  section    String? // Sous-section optionnelle
+
   // Responsibility & Permission Levels
-  responsibilityLevel String @default("TEAM")   // TEAM, DEPARTMENT, COMPANY, EXECUTIVE
-  approvalLevel       Int    @default(0)        // 0-5 (who can approve what)
-  validationActions   String[] @default([])     // ["APPROVE_TRAINING", "APPROVE_PERMIT", "VALIDATE_HANDOVER"]
-  
-  company      Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  responsibilityLevel String   @default("TEAM") // TEAM, DEPARTMENT, COMPANY, EXECUTIVE
+  approvalLevel       Int      @default(0) // 0-5 (who can approve what)
+  validationActions   String[] @default([]) // ["APPROVE_TRAINING", "APPROVE_PERMIT", "VALIDATE_HANDOVER"]
+
+  company      Company                @relation(fields: [companyId], references: [id], onDelete: Cascade)
   companyId    String
   requirements RoleSkillRequirement[]
-  agents       Agent[]  // Agents with this role
-  
+  agents       Agent[] // Agents with this role
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
-  
+
   @@unique([code, companyId])
   @@index([companyId])
   @@index([department])
@@ -667,17 +767,17 @@ model JobRole {
 
 // Junction: Quelles formations sont requises pour quel rôle
 model RoleSkillRequirement {
-  id              String         @id @default(cuid())
-  jobRole         JobRole        @relation(fields: [jobRoleId], references: [id], onDelete: Cascade)
-  jobRoleId       String
-  trainingModule  TrainingModule @relation(fields: [moduleId], references: [id], onDelete: Cascade)
-  moduleId        String
-  
-  isMandatory     Boolean        @default(false) // Obligatoire pour CE rôle spécifique
-  isUniversal     Boolean        @default(false) // Obligatoire pour TOUS (onboarding)
-  
+  id             String         @id @default(cuid())
+  jobRole        JobRole        @relation(fields: [jobRoleId], references: [id], onDelete: Cascade)
+  jobRoleId      String
+  trainingModule TrainingModule @relation(fields: [moduleId], references: [id], onDelete: Cascade)
+  moduleId       String
+
+  isMandatory Boolean @default(false) // Obligatoire pour CE rôle spécifique
+  isUniversal Boolean @default(false) // Obligatoire pour TOUS (onboarding)
+
   createdAt DateTime @default(now())
-  
+
   @@unique([jobRoleId, moduleId])
   @@index([jobRoleId])
   @@index([moduleId])
@@ -685,22 +785,22 @@ model RoleSkillRequirement {
 
 // Plan de formation annuel par Agent
 model TrainingPlan {
-  id           String   @id @default(cuid())
-  year         Int      // 2024, 2025, 2026...
-  agent        Agent    @relation(fields: [agentId], references: [id], onDelete: Cascade)
-  agentId      String
-  trainings    TrainingPlanItem[]
-  
+  id        String             @id @default(cuid())
+  year      Int // 2024, 2025, 2026...
+  agent     Agent              @relation(fields: [agentId], references: [id], onDelete: Cascade)
+  agentId   String
+  trainings TrainingPlanItem[]
+
   // Métadonnées du plan
-  status       String   @default("DRAFT")  // DRAFT, SUBMITTED, APPROVED, LOCKED
-  submittedBy  String?  // Manager qui a soumis
-  approvedBy   String?  // Responsable qui a approuvé
-  submittedAt  DateTime?
-  approvedAt   DateTime?
-  
+  status      String    @default("DRAFT") // DRAFT, SUBMITTED, APPROVED, LOCKED
+  submittedBy String? // Manager qui a soumis
+  approvedBy  String? // Responsable qui a approuvé
+  submittedAt DateTime?
+  approvedAt  DateTime?
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
-  
+
   @@unique([agentId, year])
   @@index([agentId])
   @@index([year])
@@ -713,17 +813,17 @@ model TrainingPlanItem {
   planId         String
   trainingModule TrainingModule @relation(fields: [moduleId], references: [id])
   moduleId       String
-  
+
   // Statut de la formation pour cet agent
-  status         String         @default("PLANNED") // PLANNED, SCHEDULED, COMPLETED, SKIPPED, GAP
-  plannedDate    DateTime?      // Date prévue
-  completedDate  DateTime?      // Date de réalisation effective
-  result         String?        // COMPETENT, NOT_YET_COMPETENT
-  notes          String?        // Commentaires
-  
+  status        String    @default("PLANNED") // PLANNED, SCHEDULED, COMPLETED, SKIPPED, GAP
+  plannedDate   DateTime? // Date prévue
+  completedDate DateTime? // Date de réalisation effective
+  result        String? // COMPETENT, NOT_YET_COMPETENT
+  notes         String? // Commentaires
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
-  
+
   @@unique([planId, moduleId])
   @@index([planId])
   @@index([moduleId])
@@ -740,13 +840,13 @@ model TrainerQualification {
   trainerId      String
   trainingModule TrainingModule @relation(fields: [moduleId], references: [id], onDelete: Cascade)
   moduleId       String
-  
-  certifiedDate  DateTime       @default(now())
-  expiryDate     DateTime?      // If certification expires
-  certificate    String?        // Certificate number/reference
-  
+
+  certifiedDate DateTime  @default(now())
+  expiryDate    DateTime? // If certification expires
+  certificate   String? // Certificate number/reference
+
   createdAt DateTime @default(now())
-  
+
   @@unique([trainerId, moduleId])
   @@index([trainerId])
   @@index([moduleId])
@@ -757,21 +857,21 @@ model TrainerQualification {
 // ═══════════════════════════════════════════════════════════════
 
 model PolicyRule {
-  id          String    @id @default(cuid())
-  code        String    @unique  // "ROUTINE_HSE", "VALIDITY_OVERRIDE", "BUDGET_ALERT"
-  name        String    // "HSE Routine Training"
+  id          String  @id @default(cuid())
+  code        String  @unique // "ROUTINE_HSE", "VALIDITY_OVERRIDE", "BUDGET_ALERT"
+  name        String // "HSE Routine Training"
   description String?
-  type        String    // ROUTINE, VALIDITY, NOTIFICATION, BUDGET
-  
+  type        String // ROUTINE, VALIDITY, NOTIFICATION, BUDGET
+
   // Configuration (JSON)
-  config      String    // JSON: { "frequency": "ANNUAL", "modules": ["HSE-001"], "threshold": 80 }
-  
-  isActive    Boolean   @default(true)
-  priority    Int       @default(0)  // Higher = more important
-  
+  config String // JSON: { "frequency": "ANNUAL", "modules": ["HSE-001"], "threshold": 80 }
+
+  isActive Boolean @default(true)
+  priority Int     @default(0) // Higher = more important
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
-  
+
   @@index([type])
   @@index([isActive])
 }
@@ -781,27 +881,27 @@ model PolicyRule {
 // ═══════════════════════════════════════════════════════════════
 
 model SystemAuditLog {
-  id          String    @id @default(cuid())
-  entityType  String    // AGENT, TRAINING, PERMIT, INCIDENT, etc.
-  entityId    String    // ID of affected record
-  action      String    // CREATE, UPDATE, DELETE, ARCHIVE, RESTORE
-  
+  id         String @id @default(cuid())
+  entityType String // AGENT, TRAINING, PERMIT, INCIDENT, etc.
+  entityId   String // ID of affected record
+  action     String // CREATE, UPDATE, DELETE, ARCHIVE, RESTORE
+
   // Who made the change
-  userId      String?
-  userName    String?
-  userRole    String?
-  
+  userId   String?
+  userName String?
+  userRole String?
+
   // What changed
-  previousData String?  // JSON snapshot before change
-  newData      String?  // JSON snapshot after change
-  changeReason String?  // Optional reason for change
-  
+  previousData String? // JSON snapshot before change
+  newData      String? // JSON snapshot after change
+  changeReason String? // Optional reason for change
+
   // Context
-  ipAddress   String?
-  userAgent   String?
-  
+  ipAddress String?
+  userAgent String?
+
   createdAt DateTime @default(now())
-  
+
   @@index([entityType])
   @@index([entityId])
   @@index([action])
