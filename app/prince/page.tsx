@@ -91,6 +91,81 @@ export default function PrinceCockpitPage() {
         loadGraphData();
     }, []);
 
+    // Connect to SSE for live metrics
+    useEffect(() => {
+        const eventSource = new EventSource('/api/prince/metrics/stream');
+
+        eventSource.onmessage = (event) => {
+            const message = JSON.parse(event.data);
+
+            if (message.type === 'connected') {
+                console.log('✅ SSE connected:', message.timestamp);
+            } else if (message.type === 'metrics') {
+                // Update node data with live metrics
+                setNodes((nds) =>
+                    nds.map((node) => {
+                        if (message.data.equipment && node.id === message.data.equipment.id && node.type === 'equipment') {
+                            return {
+                                ...node,
+                                data: {
+                                    ...node.data,
+                                    efficiency: message.data.equipment.efficiency,
+                                    status: message.data.equipment.status,
+                                },
+                            };
+                        }
+                        if (message.data.storage && node.id === message.data.storage.id && node.type === 'storage') {
+                            return {
+                                ...node,
+                                data: {
+                                    ...node.data,
+                                    level: message.data.storage.level,
+                                    current: message.data.storage.current,
+                                },
+                            };
+                        }
+                        if (message.data.external && node.id === message.data.external.id && node.type === 'external') {
+                            return {
+                                ...node,
+                                data: {
+                                    ...node.data,
+                                    trustScore: message.data.external.trustScore,
+                                    lastSync: message.data.external.lastSync,
+                                },
+                            };
+                        }
+                        return node;
+                    })
+                );
+
+                // Update edge labels with flow rate
+                setEdges((eds) =>
+                    eds.map((edge) => {
+                        if (message.data.flowRate && edge.id === 'e1-2') {
+                            return {
+                                ...edge,
+                                label: `${message.data.flowRate} t/h`,
+                            };
+                        }
+                        return edge;
+                    })
+                );
+            }
+        };
+
+        eventSource.onerror = (error) => {
+            console.error('❌ SSE error:', error);
+            eventSource.close();
+        };
+
+        // Cleanup on unmount
+        return () => {
+            eventSource.close();
+            console.log('🔴 SSE connection closed');
+        };
+    }, [setNodes, setEdges]);
+
+
     const loadGraphData = async () => {
         setLoading(true);
         try {
