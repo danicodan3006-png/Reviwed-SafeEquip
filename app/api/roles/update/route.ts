@@ -1,12 +1,29 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { AccessLevel } from '@prisma/client';
+import { requirePermission, getUserIdFromCookie } from '@/lib/permissions/server-permissions';
 
 /**
  * PUT /api/roles/update
  * Update an existing custom role
+ * 
+ * Required permission: 'roles.update'
  */
 export async function PUT(req: NextRequest) {
+    // ========== PERMISSION CHECK ==========
+    const userId = getUserIdFromCookie(req);
+
+    try {
+        await requirePermission(userId, 'roles.update');
+    } catch (error: any) {
+        console.error('[API] Permission denied for roles.update:', userId);
+        return NextResponse.json(
+            { success: false, error: error.message },
+            { status: error.message.includes('Unauthorized') ? 401 : 403 }
+        );
+    }
+
+    // ========== ROUTE LOGIC ==========
     try {
         const body = await req.json();
         const { id, title, description, accessLevel, permissionIds } = body;

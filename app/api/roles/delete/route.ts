@@ -1,11 +1,28 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
+import { requirePermission, getUserIdFromCookie } from '@/lib/permissions/server-permissions';
 
 /**
  * DELETE /api/roles/delete
  * Delete a custom role (only non-default roles can be deleted)
+ * 
+ * Required permission: 'roles.delete'
  */
 export async function DELETE(req: NextRequest) {
+    // ========== PERMISSION CHECK ===========
+    const userId = getUserIdFromCookie(req);
+
+    try {
+        await requirePermission(userId, 'roles.delete');
+    } catch (error: any) {
+        console.error('[API] Permission denied for roles.delete:', userId);
+        return NextResponse.json(
+            { success: false, error: error.message },
+            { status: error.message.includes('Unauthorized') ? 401 : 403 }
+        );
+    }
+
+    // ========== ROUTE LOGIC ==========
     try {
         const body = await req.json();
         const { id } = body;
