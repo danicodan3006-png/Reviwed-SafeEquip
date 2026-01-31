@@ -142,7 +142,8 @@ model Company {
   updatedAt DateTime @updatedAt
 
   // Authentication System
-  users User[]
+  users       User[]
+  customRoles CustomRole[] // NOUVEAU: Multi-tenant authorization
 
   @@index([parentDepartmentId])
 }
@@ -151,6 +152,7 @@ model Company {
 // SYSTÈME D'AUTHENTIFICATION & RÔLES
 // ═══════════════════════════════════════════════════════════════
 
+// LEGACY: Ancien système (sera déprécié)
 enum SystemRole {
   SUPER_ADMIN
   DEPARTMENT_MANAGER
@@ -165,6 +167,80 @@ enum SystemRole {
   OPERATOR
 }
 
+// NOUVEAU: Système de niveaux d'accès hiérarchiques (Multi-tenant)
+enum AccessLevel {
+  LEVEL_1A  // CEO / Directeur Général
+  LEVEL_1B  // Directeur de Site
+  LEVEL_2A  // Directeur Département
+  LEVEL_2B  // Responsable Service
+  LEVEL_3A  // Chef de Section
+  LEVEL_3B  // Coordinateur
+  LEVEL_4A  // Superviseur Senior
+  LEVEL_4B  // Superviseur Junior
+  LEVEL_5A  // Spécialiste/Endorser
+  LEVEL_5B  // Technicien Senior
+  LEVEL_6A  // Opérateur Qualifié
+  LEVEL_6B  // Assistant/Stagiaire
+}
+
+// Permissions granulaires pour actions système
+model Permission {
+  id          String   @id @default(cuid())
+  code        String   @unique // "attendance.create", "handover.approve"
+  name        String   // "Créer pointage", "Approuver handover"
+  category    String   // ATTENDANCE, HANDOVER, TRAINING, HSE, VME
+  description String?
+  
+  // Niveau minimum requis (baseline)
+  minLevel    String   @default("LEVEL_6B")
+  
+  // Relations
+  roles       CustomRole[]
+  
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  
+  @@index([category])
+  @@index([minLevel])
+}
+
+// Rôles personnalisés par entreprise (Multi-tenant)
+model CustomRole {
+  id          String      @id @default(cuid())
+  
+  // Multi-tenant
+  company     Company     @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  companyId   String
+  
+  // Identité du rôle
+  title       String      // "Chef de Quart Process", "Safety Officer"
+  description String?
+  
+  // Hiérarchie
+  accessLevel AccessLevel
+  
+  // Permissions (Many-to-Many)
+  permissions Permission[]
+  
+  // Users assignés
+  users       User[]
+  
+  // Status
+  isActive    Boolean     @default(true)
+  isDefault   Boolean     @default(false) // Roles systèmes (créés au setup)
+  
+  // Metadata
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+  createdBy   String?
+  
+  @@unique([companyId, title])
+  @@index([companyId])
+  @@index([accessLevel])
+  @@index([isDefault])
+}
+
 model User {
   id           String @id @default(cuid())
   email        String @unique
@@ -176,8 +252,12 @@ model User {
   phone     String?
   avatar    String?
 
-  // Multi-Role System
-  roles UserRole[]
+  // ========== NOUVEAU SYSTÈME (CustomRole) ==========
+  customRole   CustomRole? @relation(fields: [customRoleId], references: [id])
+  customRoleId String?
+
+  // ========== ANCIEN SYSTÈME (Backward Compatibility) ==========
+  roles UserRole[] // Garder temporairement
 
   // Link to Agent (si utilisateur opérationnel)
   agentId String? @unique
@@ -200,6 +280,7 @@ model User {
   @@index([companyId])
   @@index([email])
   @@index([agentId])
+  @@index([customRoleId])
 }
 
 // Junction: Multi-Role Support

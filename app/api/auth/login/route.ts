@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
+import bcrypt from 'bcryptjs';
 
 // Super Admin credentials (Zeus - Olympe access)
 const SUPER_ADMIN_EMAIL = 'dank@opticampustech.com';
@@ -31,7 +32,54 @@ export async function POST(request: NextRequest) {
             });
         }
 
-        // Check for prospect with matching temp credentials
+        // NEW: Check for User with CustomRole (new system) OR bcrypt password
+        const user = await prisma.user.findUnique({
+            where: { email },
+            include: {
+                customRole: true,
+                company: true,
+            },
+        });
+
+        if (user) {
+            // Verify password with bcrypt
+            const isValid = await bcrypt.compare(password, user.passwordHash);
+
+            if (!isValid) {
+                return NextResponse.json(
+                    { success: false, error: 'Mot de passe incorrect' },
+                    { status: 401 }
+                );
+            }
+
+            // Check if user is active
+            if (!user.isActive) {
+                return NextResponse.json(
+                    { success: false, error: 'Compte désactivé - Contactez votre administrateur' },
+                    { status: 401 }
+                );
+            }
+
+            // Return user with CustomRole info
+            return NextResponse.json({
+                success: true,
+                user: {
+                    id: user.id,
+                    email: user.email,
+                    name: `${user.firstName} ${user.lastName}`,
+                    companyId: user.companyId,
+                    companyName: user.company.name,
+                    customRole: user.customRole ? {
+                        id: user.customRole.id,
+                        title: user.customRole.title,
+                        accessLevel: user.customRole.accessLevel,
+                    } : null,
+                    setupComplete: true, // Users with CustomRole have completed setup
+                },
+            });
+        }
+
+        // LEGACY: Check for prospect with matching temp credentials
         // Accept ACTIVE or PAYMENT_CONFIRMED status (both mean account is activated)
         console.log('[auth/login] Searching for prospect with:', { email, password: password?.substring(0, 3) + '...' });
 
@@ -118,7 +166,7 @@ export async function POST(request: NextRequest) {
             });
         }
 
-        // No matching prospect found
+        // No matching prospect or user found
         return NextResponse.json(
             { success: false, error: 'Identifiants incorrects' },
             { status: 401 }

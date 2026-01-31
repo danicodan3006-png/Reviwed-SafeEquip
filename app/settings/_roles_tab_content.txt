@@ -1,0 +1,159 @@
+                {/* ═══ TAB: ROLES ═══ */}
+                {activeTab === 'ROLES' && (
+                    <div className="space-y-6">
+                        {/* Header Stats */}
+                        <div className="grid grid-cols-3 gap-4">
+                            <div className={`rounded-3xl border p-4 ${card}`}>
+                                <div className="flex items-center gap-3">
+                                    <Shield className="text-blue-400" size={20} />
+                                    <div>
+                                        <p className={`text-2xl font-black ${text}`}>{roles.length}</p>
+                                        <p className={`text-[10px] font-black uppercase tracking-widest ${muted}`}>Rôles Totaux</p>
+                                    </div>
+                                </div>
+                            </div>
+                            <div className={`rounded-3xl border p-4 ${card}`}>
+                                <div className="flex items-center gap-3">
+                                    <Crown className="text-amber-400" size={20} />
+                                    <div>
+                                        <p className={`text-2xl font-black ${text}`}>
+                                            {roles.filter((r: any) => r.isDefault).length}
+                                        </p>
+                                        <p className={`text-[10px] font-black uppercase tracking-widest ${muted}`}>Rôles par Défaut</p>
+                                    </div>
+                                </div>
+                            </div>
+                            <div className={`rounded-3xl border p-4 ${card}`}>
+                                <div className="flex items-center gap-3">
+                                    <Users className="text-green-400" size={20} />
+                                    <div>
+                                        <p className={`text-2xl font-black ${text}`}>
+                                            {roles.reduce((sum: number, r: any) => sum + (r._count?.users || 0), 0)}
+                                        </p>
+                                        <p className={`text-[10px] font-black uppercase tracking-widest ${muted}`}>Utilisateurs Assignés</p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        {/* Create Button */}
+                        {(hasPermission('roles.create') || hasPermission('roles.update')) && (
+                            <div className="flex justify-end">
+                                <button
+                                    onClick={() => setShowCreateRoleModal(true)}
+                                    className="flex items-center gap-2 px-6 py-3 bg-gradient-to-r from-blue-600 to-indigo-600 text-white rounded-xl hover:shadow-lg hover:shadow-blue-500/50 transition-all duration-200 font-black text-sm"
+                                >
+                                    <Plus size={18} />
+                                    Créer un Rôle
+                                </button>
+                            </div>
+                        )}
+
+                        {/* Roles Grid */}
+                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                            {roles.map((role: any) => (
+                                <RoleCardInline
+                                    key={role.id}
+                                    role={role}
+                                    theme={theme}
+                                    onEdit={() => setEditingRole(role)}
+                                    onDelete={async (roleId: string) => {
+                                        if (!confirm('Êtes-vous sûr de vouloir supprimer ce rôle ?')) return;
+                                        try {
+                                            const response = await fetch('/api/roles/delete', {
+                                                method: 'DELETE',
+                                                headers: { 'Content-Type': 'application/json' },
+                                                body: JSON.stringify({ id: roleId }),
+                                            });
+                                            const data = await response.json();
+                                            if (data.success) {
+                                                // Reload roles
+                                                const rolesResponse = await fetch(`/api/roles/list?companyId=${companyId}`);
+                                                const rolesData = await rolesResponse.json();
+                                                if (rolesData.success) {
+                                                    setRoles(rolesData.roles);
+                                                }
+                                            }
+                                        } catch (error) {
+                                            console.error('Error deleting role:', error);
+                                        }
+                                    }}
+                                />
+                            ))}
+                        </div>
+
+                        {/* Empty State */}
+                        {roles.length === 0 && (
+                            <div className={`text-center py-16 rounded-3xl border ${card}`}>
+                                <Shield className={`mx-auto mb-4 ${muted}`} size={48} />
+                                <h3 className={`text-xl font-black ${text} mb-2`}>Aucun rôle</h3>
+                                <p className={muted}>Créez votre premier rôle pour commencer</p>
+                            </div>
+                        )}
+
+                        {/* Role Modals */}
+                        <RoleModal
+                            isOpen={showCreateRoleModal}
+                            onClose={() => setShowCreateRoleModal(false)}
+                            onSave={async (roleData: any) => {
+                                try {
+                                    const response = await fetch('/api/roles/list', {
+                                        method: 'POST',
+                                        headers: { 'Content-Type': 'application/json' },
+                                        body: JSON.stringify({
+                                            ...roleData,
+                                            companyId,
+                                        }),
+                                    });
+                                    const data = await response.json();
+                                    if (data.success) {
+                                        // Reload roles
+                                        const rolesResponse = await fetch(`/api/roles/list?companyId=${companyId}`);
+                                        const rolesData = await rolesResponse.json();
+                                        if (rolesData.success) {
+                                            setRoles(rolesData.roles);
+                                        }
+                                        setShowCreateRoleModal(false);
+                                    }
+                                } catch (error) {
+                                    console.error('Error creating role:', error);
+                                }
+                            }}
+                            permissions={permissions}
+                            companyId={companyId || ''}
+                        />
+
+                        <RoleModal
+                            isOpen={!!editingRole}
+                            onClose={() => setEditingRole(null)}
+                            onSave={async (roleData: any) => {
+                                if (!editingRole) return;
+                                try {
+                                    const response = await fetch('/api/roles/update', {
+                                        method: 'PUT',
+                                        headers: { 'Content-Type': 'application/json' },
+                                        body: JSON.stringify({
+                                            id: editingRole.id,
+                                            ...roleData,
+                                        }),
+                                    });
+                                    const data = await response.json();
+                                    if (data.success) {
+                                        // Reload roles
+                                        const rolesResponse = await fetch(`/api/roles/list?companyId=${companyId}`);
+                                        const rolesData = await rolesResponse.json();
+                                        if (rolesData.success) {
+                                            setRoles(rolesData.roles);
+                                        }
+                                        setEditingRole(null);
+                                    }
+                                } catch (error) {
+                                    console.error('Error updating role:', error);
+                                }
+                            }}
+                            existingRole={editingRole}
+                            permissions={permissions}
+                            companyId={companyId || ''}
+                        />
+                    </div>
+                )}

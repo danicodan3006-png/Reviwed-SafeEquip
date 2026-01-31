@@ -1,9 +1,8 @@
 import NextAuth from "next-auth";
-import { PrismaAdapter } from "@auth/prisma-adapter";
 import Credentials from "next-auth/providers/credentials";
 import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/prisma";
-import type { User, SystemRole } from "@prisma/client";
+import type { User, SystemRole, AccessLevel } from "@prisma/client";
 
 declare module "next-auth" {
     interface Session {
@@ -11,14 +10,28 @@ declare module "next-auth" {
             id: string;
             email: string;
             name: string;
+            // Legacy system
             roles: SystemRole[];
+            // NEW: Custom role system
+            customRole?: {
+                id: string;
+                title: string;
+                accessLevel: AccessLevel;
+            };
             companyId: string;
             agentId: string | null;
         };
     }
 
     interface User {
+        // Legacy
         roles: SystemRole[];
+        // NEW
+        customRole?: {
+            id: string;
+            title: string;
+            accessLevel: AccessLevel;
+        };
         companyId: string;
         agentId: string | null;
     }
@@ -27,13 +40,17 @@ declare module "next-auth" {
 declare module "@auth/core/jwt" {
     interface JWT {
         roles: SystemRole[];
+        customRole?: {
+            id: string;
+            title: string;
+            accessLevel: AccessLevel;
+        };
         companyId: string;
         agentId: string | null;
     }
 }
 
 export const { handlers, auth, signIn, signOut } = NextAuth({
-    adapter: PrismaAdapter(prisma),
     session: { strategy: "jwt", maxAge: 30 * 24 * 60 * 60 }, // 30 days
     pages: {
         signIn: "/auth/login",
@@ -54,7 +71,8 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
                 const user = await prisma.user.findUnique({
                     where: { email: credentials.email as string },
                     include: {
-                        roles: true,
+                        roles: true, // Legacy system
+                        customRole: true, // NEW system
                         agent: true,
                         company: true,
                     },
@@ -83,11 +101,28 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
                     data: { lastLogin: new Date() },
                 });
 
+                // Determine which system to use
+                let roles: SystemRole[] = [];
+                let customRole = undefined;
+
+                if (user.customRole) {
+                    // NEW SYSTEM: User has CustomRole
+                    customRole = {
+                        id: user.customRole.id,
+                        title: user.customRole.title,
+                        accessLevel: user.customRole.accessLevel,
+                    };
+                } else if (user.roles && user.roles.length > 0) {
+                    // LEGACY SYSTEM: User has UserRole
+                    roles = user.roles.filter(r => r.isActive).map(r => r.role);
+                }
+
                 return {
                     id: user.id,
                     email: user.email,
                     name: `${user.firstName} ${user.lastName}`,
-                    roles: user.roles.filter(r => r.isActive).map(r => r.role),
+                    roles,
+                    customRole,
                     companyId: user.companyId,
                     agentId: user.agentId,
                 };
@@ -98,7 +133,8 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         async jwt({ token, user }) {
             if (user) {
                 token.id = user.id;
-                token.roles = user.roles;
+                token.roles = user.roles || [];
+                token.customRole = user.customRole;
                 token.companyId = user.companyId;
                 token.agentId = user.agentId;
             }
@@ -107,7 +143,8 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         async session({ session, token }) {
             if (session.user) {
                 session.user.id = token.id as string;
-                session.user.roles = token.roles as SystemRole[];
+                session.user.roles = (token.roles as SystemRole[]) || [];
+                session.user.customRole = token.customRole as any;
                 session.user.companyId = token.companyId as string;
                 session.user.agentId = token.agentId as string | null;
             }
@@ -123,3 +160,4 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         },
     },
 });
+

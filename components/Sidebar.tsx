@@ -41,62 +41,63 @@ import {
 import { useAlerts } from '@/lib/useAlerts';
 import { useTenant } from '@/lib/TenantProvider';
 import { LanguageSwitcher } from '@/components/LanguageSwitcher';
+import { usePermissions } from '@/lib/hooks/usePermissions';
 
-// Section definitions avec leurs éléments
+// Section definitions avec leurs éléments et permissions requises
 const sidebarSections = [
     {
         title: 'Dashboard Global',
         items: [
-            { icon: LayoutDashboard, label: 'Dashboard', href: '/dashboard' },
-            { icon: BarChart3, label: 'Rapports & Stats', href: '/reports' },
+            { icon: LayoutDashboard, label: 'Dashboard', href: '/dashboard', permission: null }, // Always visible
+            { icon: BarChart3, label: 'Rapports & Stats', href: '/reports', permission: 'reports.hse' },
         ]
     },
     {
         title: 'Planning & Capacités',
         items: [
-            { icon: Calendar, label: 'Planning', href: '/planning' },
-            { icon: PieChart, label: 'Skills Matrix & Planning', href: '/skills-planning' },
+            { icon: Calendar, label: 'Planning', href: '/planning', permission: 'attendance.view' },
+            { icon: PieChart, label: 'Skills Matrix & Planning', href: '/skills-planning', permission: 'training.view' },
         ]
     },
     {
         title: 'Discipline Opérationnelle',
         items: [
-            { icon: Zap, label: 'AssetForce', href: '/watchtower/assetforce' },
-            { icon: BarChart3, label: 'Teams KPIs', href: '/teams-kpis' },
+            { icon: Zap, label: 'AssetForce', href: '/watchtower/assetforce', permission: 'vme.view' },
+            { icon: BarChart3, label: 'Teams KPIs', href: '/teams-kpis', permission: 'attendance.analytics' },
         ]
     },
     {
         title: 'Opérations Formation',
         items: [
-            { icon: UserCheck, label: 'Mon Espace', href: '/formateur' },
-            { icon: ClipboardCheck, label: 'Registre (Attendance)', href: '/attendance' },
+            { icon: UserCheck, label: 'Mon Espace', href: '/formateur', permission: 'training.view' },
+            { icon: ClipboardCheck, label: 'Registre (Attendance)', href: '/attendance', permission: 'attendance.view' },
         ]
     },
     {
         title: 'Coach HSE',
         items: [
-            { icon: ShieldCheck, label: 'Dashboard HSE', href: '/hse/dashboard' },
-            { icon: Shield, label: 'HSE Officer', href: '/hse-officer' },
-            { icon: Leaf, label: 'EnviroGuard', href: '/environment' },
+            { icon: ShieldCheck, label: 'Dashboard HSE', href: '/hse/dashboard', permission: 'incident.view' },
+            { icon: Shield, label: 'HSE Officer', href: '/hse-officer', permission: 'incident.create' },
+            { icon: Leaf, label: 'EnviroGuard', href: '/environment', permission: 'incident.view' },
         ]
     },
     {
         title: 'Autorisation de Travail',
         items: [
-            { icon: IdCard, label: 'Permit to Work', href: '/permits' },
+            { icon: IdCard, label: 'Permit to Work', href: '/permits', permission: 'permit.view' },
         ]
     },
     {
         title: 'Gestion des Équipements',
         items: [
-            { icon: Truck, label: 'Risque et Conformité', href: '/vme' },
+            { icon: Truck, label: 'Risque et Conformité', href: '/vme', permission: 'vme.view' },
         ]
     },
     {
         title: 'Data & Config',
         items: [
-            { icon: Database, label: 'Resources', href: '/resources' },
-            { icon: Settings, label: 'Settings', href: '/settings' },
+            { icon: Database, label: 'Resources', href: '/resources', permission: 'users.view' },
+            { icon: Settings, label: 'Settings', href: '/settings', permission: 'company.view_settings' },
         ]
     },
 ];
@@ -111,6 +112,17 @@ export default function Sidebar() {
 
     // Tenant context for Company Selector
     const { currentTenant, isSuperAdmin, allTenants, switchTenant } = useTenant();
+
+    // Permissions hook for role-based UI
+    const { hasPermission, userRole, userName, companyName } = usePermissions();
+
+    // Filter sections based on permissions
+    const filteredSections = sidebarSections.map(section => ({
+        ...section,
+        items: section.items.filter(item =>
+            !item.permission || hasPermission(item.permission)
+        )
+    })).filter(section => section.items.length > 0); // Remove empty sections
 
     const toggleSection = (title: string) => {
         setExpandedSections(prev =>
@@ -227,28 +239,31 @@ export default function Sidebar() {
                 </div>
             )}
 
-            {/* 🏢 COMPANY INFO - For Regular Users (Non Super Admin) */}
-            {!isSuperAdmin && currentTenant && (
-                <div className="mb-4 px-2">
-                    <div className="p-3 bg-gradient-to-r from-blue-900/40 to-indigo-900/30 rounded-xl border border-blue-500/30">
-                        <div className="flex items-center gap-3">
-                            <div className="w-10 h-10 bg-blue-500/30 rounded-lg flex items-center justify-center">
-                                <Briefcase className="text-blue-400" size={18} />
-                            </div>
-                            <div className="flex-1">
-                                <p className="text-sm font-bold text-white truncate">{currentTenant.name}</p>
-                                <p className="text-[10px] text-slate-400">Mon Entreprise</p>
-                            </div>
+            {/* 👤 USER PROFILE - Shows for all users */}
+            <div className="mb-4 px-2">
+                <div className="p-3 bg-gradient-to-r from-blue-900/40 to-indigo-900/30 rounded-xl border border-blue-500/30">
+                    {/* User Avatar & Name */}
+                    <div className="flex items-center gap-3 mb-3">
+                        <div className="w-10 h-10 bg-blue-500/30 rounded-full flex items-center justify-center">
+                            <span className="text-sm font-black text-blue-300">
+                                {userName?.split(' ').map(n => n[0]).join('') || 'U'}
+                            </span>
                         </div>
-                        <div className="mt-3 pt-3 border-t border-slate-700/50">
-                            <div className="flex items-center gap-2">
-                                <Crown className="text-amber-400" size={14} />
-                                <span className="text-xs text-amber-300 font-medium">Administrateur</span>
-                            </div>
+                        <div className="flex-1">
+                            <p className="text-sm font-bold text-white truncate">{userName || 'Utilisateur'}</p>
+                            <p className="text-[10px] text-slate-400 truncate">{userRole || 'Rôle'}</p>
+                        </div>
+                    </div>
+
+                    {/* Company */}
+                    <div className="pt-3 border-t border-slate-700/50">
+                        <div className="flex items-center gap-2">
+                            <Briefcase className="text-blue-400" size={12} />
+                            <span className="text-xs text-blue-300 font-medium truncate">{companyName || currentTenant?.name || 'Entreprise'}</span>
                         </div>
                     </div>
                 </div>
-            )}
+            </div>
 
             {/* ALERTS QUICK ACCESS */}
             <div className="mb-4 px-2">
@@ -276,7 +291,7 @@ export default function Sidebar() {
             </div>
 
             <nav className="space-y-1 flex-1">
-                {sidebarSections.map((section) => {
+                {filteredSections.map((section) => {
                     const isExpanded = expandedSections.includes(section.title);
                     const hasActiveItem = section.items.some(item => isActive(item.href));
 

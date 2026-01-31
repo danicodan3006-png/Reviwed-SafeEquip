@@ -5,9 +5,12 @@ import {
     Settings, Palette, Users, Shield, UserPlus, Save, Upload,
     Sun, Moon, Globe, Activity, Clock, AlertTriangle, CheckCircle2,
     Trash2, Edit, Eye, Mail, Key, Building2, FileCheck, History,
-    Bell, Lock, RefreshCw, Download, Zap, X, Loader2
+    Bell, Lock, RefreshCw, Download, Zap, X, Loader2, Plus, Crown, ChevronRight
 } from 'lucide-react';
 import { getAgents } from '@/lib/actions/hr';
+import RoleModal from '@/components/roles/RoleModal';
+import { usePermissions } from '@/lib/hooks/usePermissions';
+import { AccessLevel } from '@prisma/client';
 
 // ═══════════════════════════════════════════════════════════════════════
 // TRANSLATIONS
@@ -111,7 +114,7 @@ const TRANSLATIONS = {
 // ═══════════════════════════════════════════════════════════════════════
 // TYPES
 // ═══════════════════════════════════════════════════════════════════════
-type TabId = 'BRANDING' | 'USERS' | 'LOGS' | 'SYSTEM';
+type TabId = 'BRANDING' | 'USERS' | 'ROLES' | 'LOGS' | 'SYSTEM';
 type UserRole = 'ADMIN' | 'SUPERVISOR' | 'DATACLERK' | 'VIEWER';
 type UserStatus = 'ACTIVE' | 'PENDING' | 'BLOCKED';
 
@@ -173,6 +176,14 @@ export default function SettingsPage() {
     const [showInviteModal, setShowInviteModal] = useState(false);
     const [newInvite, setNewInvite] = useState({ email: '', role: 'VIEWER' as UserRole });
 
+    // Roles management state
+    const [roles, setRoles] = useState<any[]>([]);
+    const [permissions, setPermissions] = useState<any[]>([]);
+    const [showCreateRoleModal, setShowCreateRoleModal] = useState(false);
+    const [editingRole, setEditingRole] = useState<any>(null);
+    const { session, hasPermission } = usePermissions();
+    const companyId = session?.companyId;
+
     // Load settings and users from DB
     useEffect(() => {
         const loadData = async () => {
@@ -206,6 +217,25 @@ export default function SettingsPage() {
                 }
             } catch (error) {
                 console.error('Error loading users:', error);
+            }
+
+            // Load roles for Roles tab
+            if (companyId) {
+                try {
+                    const rolesResponse = await fetch(`/api/roles/list?companyId=${companyId}`);
+                    const rolesData = await rolesResponse.json();
+                    if (rolesData.success) {
+                        setRoles(rolesData.roles);
+                    }
+
+                    const permsResponse = await fetch('/api/permissions/list');
+                    const permsData = await permsResponse.json();
+                    if (permsData.success) {
+                        setPermissions(permsData.permissions);
+                    }
+                } catch (error) {
+                    console.error('Error loading roles:', error);
+                }
             }
 
             setLoading(false);
@@ -258,6 +288,7 @@ export default function SettingsPage() {
     const TABS: { id: TabId; label: string; icon: any }[] = [
         { id: 'BRANDING', label: t.tabs.branding, icon: Palette },
         { id: 'USERS', label: t.tabs.users, icon: Users },
+        { id: 'ROLES', label: 'Rôles', icon: Shield },
         { id: 'LOGS', label: t.tabs.logs, icon: History },
         { id: 'SYSTEM', label: t.tabs.system, icon: Settings },
     ];
@@ -500,6 +531,166 @@ export default function SettingsPage() {
                     </div>
                 )}
 
+                {/* ═══ TAB: ROLES ═══ */}
+                {activeTab === 'ROLES' && (
+                    <div className="space-y-6">
+                        {/* Header Stats */}
+                        <div className="grid grid-cols-3 gap-4">
+                            <div className={`rounded-3xl border p-4 ${card}`}>
+                                <div className="flex items-center gap-3">
+                                    <Shield className="text-blue-400" size={20} />
+                                    <div>
+                                        <p className={`text-2xl font-black ${text}`}>{roles.length}</p>
+                                        <p className={`text-[10px] font-black uppercase tracking-widest ${muted}`}>Rôles Totaux</p>
+                                    </div>
+                                </div>
+                            </div>
+                            <div className={`rounded-3xl border p-4 ${card}`}>
+                                <div className="flex items-center gap-3">
+                                    <Crown className="text-amber-400" size={20} />
+                                    <div>
+                                        <p className={`text-2xl font-black ${text}`}>
+                                            {roles.filter((r: any) => r.isDefault).length}
+                                        </p>
+                                        <p className={`text-[10px] font-black uppercase tracking-widest ${muted}`}>Rôles par Défaut</p>
+                                    </div>
+                                </div>
+                            </div>
+                            <div className={`rounded-3xl border p-4 ${card}`}>
+                                <div className="flex items-center gap-3">
+                                    <Users className="text-green-400" size={20} />
+                                    <div>
+                                        <p className={`text-2xl font-black ${text}`}>
+                                            {roles.reduce((sum: number, r: any) => sum + (r._count?.users || 0), 0)}
+                                        </p>
+                                        <p className={`text-[10px] font-black uppercase tracking-widest ${muted}`}>Utilisateurs Assignés</p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        {/* Create Button */}
+                        {(hasPermission('roles.create') || hasPermission('roles.update')) && (
+                            <div className="flex justify-end">
+                                <button
+                                    onClick={() => setShowCreateRoleModal(true)}
+                                    className="flex items-center gap-2 px-6 py-3 bg-gradient-to-r from-blue-600 to-indigo-600 text-white rounded-xl hover:shadow-lg hover:shadow-blue-500/50 transition-all duration-200 font-black text-sm"
+                                >
+                                    <Plus size={18} />
+                                    Créer un Rôle
+                                </button>
+                            </div>
+                        )}
+
+                        {/* Roles Grid */}
+                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                            {roles.map((role: any) => (
+                                <RoleCardInline
+                                    key={role.id}
+                                    role={role}
+                                    theme={theme}
+                                    onEdit={() => setEditingRole(role)}
+                                    onDelete={async (roleId: string) => {
+                                        if (!confirm('Êtes-vous sûr de vouloir supprimer ce rôle ?')) return;
+                                        try {
+                                            const response = await fetch('/api/roles/delete', {
+                                                method: 'DELETE',
+                                                headers: { 'Content-Type': 'application/json' },
+                                                body: JSON.stringify({ id: roleId }),
+                                            });
+                                            const data = await response.json();
+                                            if (data.success) {
+                                                // Reload roles
+                                                const rolesResponse = await fetch(`/api/roles/list?companyId=${companyId}`);
+                                                const rolesData = await rolesResponse.json();
+                                                if (rolesData.success) {
+                                                    setRoles(rolesData.roles);
+                                                }
+                                            }
+                                        } catch (error) {
+                                            console.error('Error deleting role:', error);
+                                        }
+                                    }}
+                                />
+                            ))}
+                        </div>
+
+                        {/* Empty State */}
+                        {roles.length === 0 && (
+                            <div className={`text-center py-16 rounded-3xl border ${card}`}>
+                                <Shield className={`mx-auto mb-4 ${muted}`} size={48} />
+                                <h3 className={`text-xl font-black ${text} mb-2`}>Aucun rôle</h3>
+                                <p className={muted}>Créez votre premier rôle pour commencer</p>
+                            </div>
+                        )}
+
+                        {/* Role Modals */}
+                        <RoleModal
+                            isOpen={showCreateRoleModal}
+                            onClose={() => setShowCreateRoleModal(false)}
+                            onSave={async (roleData: any) => {
+                                try {
+                                    const response = await fetch('/api/roles/list', {
+                                        method: 'POST',
+                                        headers: { 'Content-Type': 'application/json' },
+                                        body: JSON.stringify({
+                                            ...roleData,
+                                            companyId,
+                                        }),
+                                    });
+                                    const data = await response.json();
+                                    if (data.success) {
+                                        // Reload roles
+                                        const rolesResponse = await fetch(`/api/roles/list?companyId=${companyId}`);
+                                        const rolesData = await rolesResponse.json();
+                                        if (rolesData.success) {
+                                            setRoles(rolesData.roles);
+                                        }
+                                        setShowCreateRoleModal(false);
+                                    }
+                                } catch (error) {
+                                    console.error('Error creating role:', error);
+                                }
+                            }}
+                            permissions={permissions}
+                            companyId={companyId || ''}
+                        />
+
+                        <RoleModal
+                            isOpen={!!editingRole}
+                            onClose={() => setEditingRole(null)}
+                            onSave={async (roleData: any) => {
+                                if (!editingRole) return;
+                                try {
+                                    const response = await fetch('/api/roles/update', {
+                                        method: 'PUT',
+                                        headers: { 'Content-Type': 'application/json' },
+                                        body: JSON.stringify({
+                                            id: editingRole.id,
+                                            ...roleData,
+                                        }),
+                                    });
+                                    const data = await response.json();
+                                    if (data.success) {
+                                        // Reload roles
+                                        const rolesResponse = await fetch(`/api/roles/list?companyId=${companyId}`);
+                                        const rolesData = await rolesResponse.json();
+                                        if (rolesData.success) {
+                                            setRoles(rolesData.roles);
+                                        }
+                                        setEditingRole(null);
+                                    }
+                                } catch (error) {
+                                    console.error('Error updating role:', error);
+                                }
+                            }}
+                            existingRole={editingRole}
+                            permissions={permissions}
+                            companyId={companyId || ''}
+                        />
+                    </div>
+                )}
+
                 {/* ═══ TAB: ACTIVITY LOGS ═══ */}
                 {activeTab === 'LOGS' && (
                     <div className={`rounded-3xl border overflow-hidden ${card}`}>
@@ -651,3 +842,106 @@ export default function SettingsPage() {
         </div>
     );
 }
+
+// RoleCardInline component for settings Roles tab
+function RoleCardInline({
+    role,
+    theme,
+    onEdit,
+    onDelete,
+}: {
+    role: any;
+    theme: 'dark' | 'light';
+    onEdit: () => void;
+    onDelete: (roleId: string) => void;
+}) {
+    const ACCESS_LEVEL_COLORS: Record<string, { color: string; badge: string }> = {
+        LEVEL_1A: { color: 'from-purple-600 to-indigo-600', badge: 'bg-purple-500' },
+        LEVEL_1B: { color: 'from-purple-600 to-indigo-600', badge: 'bg-purple-500' },
+        LEVEL_2A: { color: 'from-blue-600 to-cyan-600', badge: 'bg-blue-500' },
+        LEVEL_2B: { color: 'from-blue-600 to-cyan-600', badge: 'bg-blue-500' },
+        LEVEL_3A: { color: 'from-cyan-600 to-teal-600', badge: 'bg-cyan-500' },
+        LEVEL_3B: { color: 'from-cyan-600 to-teal-600', badge: 'bg-cyan-500' },
+        LEVEL_4A: { color: 'from-teal-600 to-green-600', badge: 'bg-teal-500' },
+        LEVEL_4B: { color: 'from-teal-600 to-green-600', badge: 'bg-teal-500' },
+        LEVEL_5A: { color: 'from-green-600 to-emerald-600', badge: 'bg-green-500' }, LEVEL_5B: { color: 'from-green-600 to-emerald-600', badge: 'bg-green-500' },
+        LEVEL_6A: { color: 'from-yellow-600 to-orange-600', badge: 'bg-yellow-500' },
+        LEVEL_6B: { color: 'from-yellow-600 to-orange-600', badge: 'bg-yellow-500' },
+    };
+
+    const levelInfo = ACCESS_LEVEL_COLORS[role.accessLevel] || ACCESS_LEVEL_COLORS.LEVEL_6B;
+    const canManage = !role.isDefault;
+
+    return (
+        <div className={`rounded-2xl border p-4 transition hover:shadow-lg ${theme === 'dark' ? 'bg-slate-800/50 border-slate-700 hover:border-blue-500/50' : 'bg-white border-slate-200 hover:border-blue-400'
+            }`}>
+            {/* Header */}
+            <div className="flex items-start justify-between mb-3">
+                <div className="flex-1">
+                    <div className="flex items-center gap-2 mb-1">
+                        <h4 className={`text-sm font-black ${theme === 'dark' ? 'text-white' : 'text-slate-800'}`}>
+                            {role.title}
+                        </h4>
+                        {role.isDefault && (
+                            <span className="px-2 py-0.5 bg-amber-500/20 text-amber-400 text-[9px] font-black rounded">
+                                DEFAULT
+                            </span>
+                        )}
+                    </div>
+                    <p className={`text-xs line-clamp-2 ${theme === 'dark' ? 'text-slate-400' : 'text-slate-500'}`}>
+                        {role.description || 'Aucune description'}
+                    </p>
+                </div>
+
+                {/* Actions */}
+                {canManage && (
+                    <div className="flex gap-1">
+                        <button
+                            onClick={onEdit}
+                            className={`p-1.5 rounded-lg transition ${theme === 'dark' ? 'text-blue-400 hover:bg-blue-500/10' : 'text-blue-600 hover:bg-blue-50'
+                                }`}
+                        >
+                            <Edit size={14} />
+                        </button>
+                        <button
+                            onClick={() => onDelete(role.id)}
+                            className={`p-1.5 rounded-lg transition ${theme === 'dark' ? 'text-red-400 hover:bg-red-500/10' : 'text-red-600 hover:bg-red-50'
+                                }`}
+                        >
+                            <Trash2 size={14} />
+                        </button>
+                    </div>
+                )}
+            </div>
+
+            {/* Access Level Badge */}
+            <div className={`bg-gradient-to-r ${levelInfo.color} rounded-lg p-2.5 mb-3`}>
+                <div className="flex items-center justify-between">
+                    <div>
+                        <p className="text-[9px] text-white/70 font-medium">Niveau d'Accès</p>
+                        <p className="text-xs font-black text-white">{role.accessLevel}</p>
+                    </div>
+                    <div className={`${levelInfo.badge} px-2 py-0.5 rounded-full`}>
+                        <p className="text-[9px] font-black text-white">
+                            {role.accessLevel.startsWith('LEVEL_1') ? 'Executive' :
+                                role.accessLevel.startsWith('LEVEL_2') ? 'Management' :
+                                    role.accessLevel.startsWith('LEVEL_3') ? 'Operations' :
+                                        role.accessLevel.startsWith('LEVEL_4') ? 'Supervision' :
+                                            role.accessLevel.startsWith('LEVEL_5') ? 'Technical' : 'Operational'}
+                        </p>
+                    </div>
+                </div>
+            </div>
+
+            {/* Users Count */}
+            <div className={`flex items-center gap-2 pt-3 border-t ${theme === 'dark' ? 'border-slate-700/50' : 'border-slate-200'
+                }`}>
+                <Users className={theme === 'dark' ? 'text-slate-400' : 'text-slate-500'} size={14} />
+                <span className={`text-xs ${theme === 'dark' ? 'text-slate-400' : 'text-slate-600'}`}>
+                    {role._count?.users || 0} utilisateur{(role._count?.users || 0) > 1 ? 's' : ''}
+                </span>
+            </div>
+        </div>
+    );
+}
+
