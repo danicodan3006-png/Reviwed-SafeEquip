@@ -145,6 +145,7 @@ export const ROUTE_PERMISSIONS: RoutePermission[] = [
 export const PUBLIC_ROUTES = [
     '/login',
     '/test-login',
+    '/prince', // Prince of Cockpit - testing access
     '/auth/login',
     '/auth/forgot-password',
     '/auth/reset-password',
