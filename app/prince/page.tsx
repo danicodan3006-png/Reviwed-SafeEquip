@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useState } from 'react';
+import { useCallback, useState, useEffect } from 'react';
 import {
     ReactFlow,
     Controls,
@@ -15,7 +15,7 @@ import {
     Panel,
 } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
-import { Factory, Package, TruckIcon, Plus, Save, Play } from 'lucide-react';
+import { Factory, Package, TruckIcon, Plus, Save, Play, Loader2 } from 'lucide-react';
 
 // Custom node types
 import EquipmentNode from '@/components/prince/nodes/EquipmentNode';
@@ -83,14 +83,100 @@ export default function PrinceCockpitPage() {
     const [nodes, setNodes, onNodesChange] = useNodesState(initialNodes);
     const [edges, setEdges, onEdgesChange] = useEdgesState(initialEdges);
     const [nodeId, setNodeId] = useState(4);
+    const [loading, setLoading] = useState(false);
+    const [saving, setSaving] = useState(false);
+
+    // Load nodes and edges from API on mount
+    useEffect(() => {
+        loadGraphData();
+    }, []);
+
+    const loadGraphData = async () => {
+        setLoading(true);
+        try {
+            // Load nodes
+            const nodesRes = await fetch('/api/prince/nodes');
+            const nodesData = await nodesRes.json();
+
+            // Load edges
+            const edgesRes = await fetch('/api/prince/edges');
+            const edgesData = await edgesRes.json();
+
+            if (nodesData.success && nodesData.nodes.length > 0) {
+                // Convert DB nodes to ReactFlow format
+                const flowNodes: Node[] = nodesData.nodes.map((node: any) => ({
+                    id: node.id,
+                    type: node.type.toLowerCase(),
+                    position: { x: node.positionX, y: node.positionY },
+                    data: {
+                        ...node.config,
+                        label: node.label,
+                        capacity: node.capacity,
+                        unit: node.unit,
+                        ...(node.vendor && {
+                            vendor: node.vendor.name,
+                            trustScore: node.vendor.trustScore,
+                        }),
+                    },
+                }));
+
+                // Convert DB edges to ReactFlow format
+                const flowEdges: Edge[] = edgesData.edges.map((edge: any) => ({
+                    id: edge.id,
+                    source: edge.sourceId,
+                    target: edge.targetId,
+                    type: edge.type,
+                    animated: edge.animated,
+                    label: edge.expectedFlow ? `${edge.expectedFlow} t/h` : undefined,
+                    style: { stroke: '#10b981', strokeWidth: 2 },
+                }));
+
+                setNodes(flowNodes);
+                setEdges(flowEdges);
+
+                const maxId = Math.max(...flowNodes.map((n: Node) => parseInt(n.id) || 0), 0);
+                setNodeId(maxId + 1);
+
+                console.log('✅ Loaded graph from database:', flowNodes.length, 'nodes,', flowEdges.length, 'edges');
+            } else {
+                console.log('ℹ️ No graph data in database, using demo data');
+            }
+        } catch (error) {
+            console.error('Error loading graph:', error);
+        } finally {
+            setLoading(false);
+        }
+    };
 
     const onConnect = useCallback(
-        (params: Connection) => setEdges((eds) => addEdge(params, eds)),
+        async (params: Connection) => {
+            setEdges((eds) => addEdge(params, eds));
+
+            // Save edge to database
+            try {
+                const res = await fetch('/api/prince/edges', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        sourceId: params.source,
+                        targetId: params.target,
+                        type: 'smoothstep',
+                        animated: true,
+                    }),
+                });
+                const data = await res.json();
+                if (data.success) {
+                    console.log('✅ Connection saved to database');
+                }
+            } catch (error) {
+                console.error('Error saving connection:', error);
+            }
+        },
         [setEdges]
     );
 
     // Add new node
-    const addNode = (type: 'equipment' | 'storage' | 'external') => {
+    const addNode = async (type: 'equipment' | 'storage' | 'external') => {
         const newNode: Node = {
             id: `${nodeId}`,
             type,
@@ -105,6 +191,59 @@ export default function PrinceCockpitPage() {
 
         setNodes((nds) => [...nds, newNode]);
         setNodeId((id) => id + 1);
+
+        // Save to database
+        try {
+            const res = await fetch('/api/prince/nodes', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    label: newNode.data.label,
+                    type: type.toUpperCase(),
+                    positionX: newNode.position.x,
+                    positionY: newNode.position.y,
+                    config: newNode.data,
+                    capacity: newNode.data.capacity,
+                    unit: newNode.data.unit,
+                }),
+            });
+            const data = await res.json();
+            if (data.success) {
+                console.log('✅ Node saved to database:', data.node.id);
+                // Update node ID with database ID
+                setNodes((nds) =>
+                    nds.map((n) => (n.id === newNode.id ? { ...n, id: data.node.id } : n))
+                );
+            }
+        } catch (error) {
+            console.error('Error saving node:', error);
+        }
+    };
+
+    // Save layout (update positions)
+    const saveLayout = async () => {
+        setSaving(true);
+        try {
+            const updates = nodes.map((node) =>
+                fetch(`/api/prince/nodes/${node.id}`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        positionX: node.position.x,
+                        positionY: node.position.y,
+                    }),
+                })
+            );
+
+            await Promise.all(updates);
+            console.log('✅ Layout saved successfully');
+            alert('Layout saved! ✅');
+        } catch (error) {
+            console.error('Error saving layout:', error);
+            alert('Error saving layout ❌');
+        } finally {
+            setSaving(false);
+        }
     };
 
     return (
@@ -118,14 +257,19 @@ export default function PrinceCockpitPage() {
                                 <Factory className="w-6 h-6 text-white" />
                             </div>
                             Prince of Cockpit
+                            {loading && <Loader2 className="w-5 h-5 text-blue-400 animate-spin" />}
                         </h1>
                         <p className="text-gray-400 text-sm mt-1">Industrial Process Digital Twin</p>
                     </div>
 
                     <div className="flex items-center gap-3">
-                        <button className="px-4 py-2 bg-gray-700 text-white rounded-lg hover:bg-gray-600 flex items-center gap-2">
-                            <Save className="w-4 h-4" />
-                            Save Layout
+                        <button
+                            onClick={saveLayout}
+                            disabled={saving}
+                            className="px-4 py-2 bg-gray-700 text-white rounded-lg hover:bg-gray-600 flex items-center gap-2 disabled:opacity-50"
+                        >
+                            {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
+                            {saving ? 'Saving...' : 'Save Layout'}
                         </button>
                         <button className="px-4 py-2 bg-gradient-to-r from-green-600 to-emerald-600 text-white rounded-lg hover:from-green-700 hover:to-emerald-700 flex items-center gap-2">
                             <Play className="w-4 h-4" />
