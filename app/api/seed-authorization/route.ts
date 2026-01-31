@@ -1,12 +1,20 @@
 import { NextResponse } from 'next/server';
 import { seedDefaultPermissions } from '@/lib/seed/seed-default-permissions';
 import { seedDefaultRolesForAllCompanies } from '@/lib/seed/seed-default-roles';
+import { requireDevelopmentMode } from '@/lib/permissions/seed-protection';
 
 /**
  * POST /api/seed-authorization
  * Seed permissions et rôles pour le système d'autorisation
+ * 
+ * PROTECTED: Development mode only
  */
 export async function POST(request: Request) {
+    // ========== DEVELOPMENT MODE CHECK ==========
+    const modeCheck = requireDevelopmentMode();
+    if (modeCheck) return modeCheck;
+
+    // ========== ROUTE LOGIC ==========
     try {
         const body = await request.json();
         const { action } = body;
@@ -54,8 +62,15 @@ export async function POST(request: Request) {
 /**
  * GET /api/seed-authorization
  * Vérifier l'état du seed authorization
+ * 
+ * PROTECTED: Development mode only
  */
 export async function GET() {
+    // ========== DEVELOPMENT MODE CHECK ==========
+    const modeCheck = requireDevelopmentMode();
+    if (modeCheck) return modeCheck;
+
+    // ========== ROUTE LOGIC ==========
     try {
         const prisma = (await import('@/lib/prisma')).default;
 

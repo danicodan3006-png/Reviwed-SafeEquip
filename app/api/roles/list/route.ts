@@ -1,12 +1,29 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { AccessLevel } from '@prisma/client';
+import { requirePermission, getUserIdFromCookie } from '@/lib/permissions/server-permissions';
 
 /**
  * GET /api/roles/list?companyId=xxx
  * List all roles for a company
+ * 
+ * Required permission: 'roles.view'
  */
 export async function GET(req: NextRequest) {
+    // ========== PERMISSION CHECK ==========
+    const userId = getUserIdFromCookie(req);
+
+    try {
+        await requirePermission(userId, 'roles.view');
+    } catch (error: any) {
+        console.error('[API] Permission denied for roles.view:', userId);
+        return NextResponse.json(
+            { success: false, error: error.message },
+            { status: error.message.includes('Unauthorized') ? 401 : 403 }
+        );
+    }
+
+    // ========== ROUTE LOGIC ==========
     try {
         const { searchParams } = new URL(req.url);
         const companyId = searchParams.get('companyId');
@@ -56,8 +73,24 @@ export async function GET(req: NextRequest) {
 /**
  * POST /api/roles/list
  * Create a new custom role
+ * 
+ * Required permission: 'roles.create'
  */
 export async function POST(req: NextRequest) {
+    // ========== PERMISSION CHECK ==========
+    const userId = getUserIdFromCookie(req);
+
+    try {
+        await requirePermission(userId, 'roles.create');
+    } catch (error: any) {
+        console.error('[API] Permission denied for roles.create:', userId);
+        return NextResponse.json(
+            { success: false, error: error.message },
+            { status: error.message.includes('Unauthorized') ? 401 : 403 }
+        );
+    }
+
+    // ========== ROUTE LOGIC ==========
     try {
         const body = await req.json();
         const { title, description, accessLevel, permissionIds, companyId } = body;

@@ -1,20 +1,41 @@
 import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { AccessLevel } from '@prisma/client';
+import { requirePermission, getUserIdFromCookie } from '@/lib/permissions/server-permissions';
 
 /**
  * GET /api/roles/[id]
  * Obtenir un rôle spécifique
+ * 
+ * Required permission: 'roles.view'
  */
 export async function GET(
     request: Request,
     { params }: { params: { id: string } }
 ) {
+    // ========== PERMISSION CHECK ==========
+    const userId = getUserIdFromCookie(request);
+
+    try {
+        await requirePermission(userId, 'roles.view');
+    } catch (error: any) {
+        console.error('[API] Permission denied for roles.view:', userId);
+        return NextResponse.json(
+            { success: false, error: error.message },
+            { status: error.message.includes('Unauthorized') ? 401 : 403 }
+        );
+    }
+
+    // ========== ROUTE LOGIC ==========
     try {
         const role = await prisma.customRole.findUnique({
             where: { id: params.id },
             include: {
-                permissions: true,
+                rolePermissions: {
+                    include: {
+                        permission: true,
+                    },
+                },
                 company: {
                     select: {
                         id: true,
@@ -55,11 +76,27 @@ export async function GET(
 /**
  * PUT /api/roles/[id]
  * Mettre à jour un rôle
+ * 
+ * Required permission: 'roles.update'
  */
 export async function PUT(
     request: Request,
     { params }: { params: { id: string } }
 ) {
+    // ========== PERMISSION CHECK ==========
+    const userId = getUserIdFromCookie(request);
+
+    try {
+        await requirePermission(userId, 'roles.update');
+    } catch (error: any) {
+        console.error('[API] Permission denied for roles.update:', userId);
+        return NextResponse.json(
+            { success: false, error: error.message },
+            { status: error.message.includes('Unauthorized') ? 401 : 403 }
+        );
+    }
+
+    // ========== ROUTE LOGIC ==========
     try {
         const body = await request.json();
         const { title, description, accessLevel, permissionIds } = body;
@@ -119,11 +156,27 @@ export async function PUT(
 /**
  * DELETE /api/roles/[id]
  * Supprimer un rôle (si aucun user n'est assigné)
+ * 
+ * Required permission: 'roles.delete'
  */
 export async function DELETE(
     request: Request,
     { params }: { params: { id: string } }
 ) {
+    // ========== PERMISSION CHECK ==========
+    const userId = getUserIdFromCookie(request);
+
+    try {
+        await requirePermission(userId, 'roles.delete');
+    } catch (error: any) {
+        console.error('[API] Permission denied for roles.delete:', userId);
+        return NextResponse.json(
+            { success: false, error: error.message },
+            { status: error.message.includes('Unauthorized') ? 401 : 403 }
+        );
+    }
+
+    // ========== ROUTE LOGIC ==========
     try {
         // Check if role exists and has users
         const role = await prisma.customRole.findUnique({
