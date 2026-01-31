@@ -1,0 +1,63 @@
+// ═══════════════════════════════════════════════════════════════
+// AUTORISATION MULTI-TENANT SYSTEM
+// ═══════════════════════════════════════════════════════════════
+
+// 12-level hierarchical access system
+enum AccessLevel {
+  LEVEL_1A
+  LEVEL_1B
+  LEVEL_2A
+  LEVEL_2B
+  LEVEL_3A
+  LEVEL_3B
+  LEVEL_4A
+  LEVEL_4B
+  LEVEL_5A
+  LEVEL_5B
+  LEVEL_6A
+  LEVEL_6B
+}
+
+// System permissions (43 total)
+model Permission {
+  id              String           @id @default(cuid())
+  code            String           @unique // e.g., "users.create", "permit.approve"
+  title           String           // Human-readable title
+  description     String?          // Description of what this permission does
+  category        String           // e.g., "users", "permit", "incident", "training"
+  rolePermissions RolePermission[]
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+}
+
+// Custom roles per company
+model CustomRole {
+  id              String           @id @default(cuid())
+  title           String           // e.g., "Site Manager", "Safety Officer"
+  description     String?
+  accessLevel     AccessLevel      // Hierarchical level (LEVEL_1A to LEVEL_6B)
+  isDefault       Boolean          @default(false) // True for system-generated defaults
+  companyId       String
+  company         Company          @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  users           User[]           @relation("UserCustomRole")
+  rolePermissions RolePermission[]
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+
+  @@index([companyId])
+  @@index([accessLevel])
+}
+
+// Junction table: CustomRole ↔ Permission
+model RolePermission {
+  id           String     @id @default(cuid())
+  customRoleId String
+  permissionId String
+  customRole   CustomRole @relation(fields: [customRoleId], references: [id], onDelete: Cascade)
+  permission   Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+  createdAt    DateTime   @default(now())
+
+  @@unique([customRoleId, permissionId])
+  @@index([customRoleId])
+  @@index([permissionId])
+}

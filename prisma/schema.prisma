@@ -185,17 +185,18 @@ enum AccessLevel {
 
 // Permissions granulaires pour actions système
 model Permission {
-  id          String   @id @default(cuid())
-  code        String   @unique // "attendance.create", "handover.approve"
-  name        String   // "Créer pointage", "Approuver handover"
-  category    String   // ATTENDANCE, HANDOVER, TRAINING, HSE, VME
+  id          String           @id @default(cuid())
+  code        String           @unique // "attendance.create", "handover.approve"
+  name        String           // "Créer pointage", "Approuver handover"
+  title       String?          // Alternative title field for compatibility
+  category    String           // ATTENDANCE, HANDOVER, TRAINING, HSE, VME
   description String?
   
   // Niveau minimum requis (baseline)
   minLevel    String   @default("LEVEL_6B")
   
-  // Relations
-  roles       CustomRole[]
+  // Relations - EXPLICIT junction table
+  rolePermissions RolePermission[]
   
   isActive    Boolean  @default(true)
   createdAt   DateTime @default(now())
@@ -220,11 +221,11 @@ model CustomRole {
   // Hiérarchie
   accessLevel AccessLevel
   
-  // Permissions (Many-to-Many)
-  permissions Permission[]
+  // Permissions (Explicit Many-to-Many via RolePermission)
+  rolePermissions RolePermission[]
   
   // Users assignés
-  users       User[]
+  users       User[]      @relation("UserCustomRole")
   
   // Status
   isActive    Boolean     @default(true)
@@ -241,6 +242,21 @@ model CustomRole {
   @@index([isDefault])
 }
 
+// Explicit Junction Table: CustomRole ↔ Permission
+model RolePermission {
+  id           String     @id @default(cuid())
+  customRoleId String
+  permissionId String
+  customRole   CustomRole @relation(fields: [customRoleId], references: [id], onDelete: Cascade)
+  permission   Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+  createdAt    DateTime   @default(now())
+
+  @@unique([customRoleId, permissionId])
+  @@index([customRoleId])
+  @@index([permissionId])
+}
+
+
 model User {
   id           String @id @default(cuid())
   email        String @unique
@@ -253,7 +269,7 @@ model User {
   avatar    String?
 
   // ========== NOUVEAU SYSTÈME (CustomRole) ==========
-  customRole   CustomRole? @relation(fields: [customRoleId], references: [id])
+  customRole   CustomRole? @relation("UserCustomRole", fields: [customRoleId], references: [id])
   customRoleId String?
 
   // ========== ANCIEN SYSTÈME (Backward Compatibility) ==========
