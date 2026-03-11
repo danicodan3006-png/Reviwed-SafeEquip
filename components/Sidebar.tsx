@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import {
     LayoutDashboard,
     Calendar,
@@ -123,6 +123,18 @@ export default function Sidebar() {
             !item.permission || hasPermission(item.permission)
         )
     })).filter(section => section.items.length > 0); // Remove empty sections
+
+    // Auto-expand section that contains the active route
+    useEffect(() => {
+        if (pathname) {
+            const activeSection = sidebarSections.find(section => 
+                section.items.some(item => isActive(item.href))
+            );
+            if (activeSection && !expandedSections.includes(activeSection.title)) {
+                setExpandedSections(prev => [...prev, activeSection.title]);
+            }
+        }
+    }, [pathname]);
 
     const toggleSection = (title: string) => {
         setExpandedSections(prev =>

@@ -149,6 +149,10 @@ export function usePermissions(): PermissionHook {
     }, []);
 
     const getUserAccessLevel = (): AccessLevel | null => {
+        // Super Admin (Zeus) always has LEVEL_1A
+        if (session?.email === 'dank@opticampustech.com' || (session as any)?.isSuperAdmin) {
+            return 'LEVEL_1A';
+        }
         return session?.customRole?.accessLevel || session?.accessLevel || null;
     };
 
