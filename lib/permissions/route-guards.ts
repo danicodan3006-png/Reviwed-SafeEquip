@@ -143,7 +143,10 @@ export const ROUTE_PERMISSIONS: RoutePermission[] = [
  * Public routes that don't require authentication
  */
 export const PUBLIC_ROUTES = [
+    '/',
     '/login',
+    '/register',
+    '/setup',
     '/test-login',
     '/prince', // Prince of Cockpit - testing access
     '/auth/login',

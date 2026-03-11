@@ -28,10 +28,10 @@ export async function middleware(req: NextRequest) {
     const authCookie = req.cookies.get('safeequip_session');
 
     // If no auth and not public, redirect to login
-    if (!authCookie && !pathname.startsWith('/test-login')) {
-        console.log(`[middleware] ❌ No auth, redirecting to /test-login`);
+    if (!authCookie && !pathname.startsWith('/login')) {
+        console.log(`[middleware] ❌ No auth, redirecting to /login`);
         const callbackUrl = encodeURIComponent(pathname);
-        return NextResponse.redirect(new URL(`/test-login?callbackUrl=${callbackUrl}`, req.url));
+        return NextResponse.redirect(new URL(`/login?callbackUrl=${callbackUrl}`, req.url));
     }
 
     // ========== PERMISSION CHECK ==========
