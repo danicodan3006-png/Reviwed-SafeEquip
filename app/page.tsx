@@ -350,12 +350,13 @@ export default function LandingPage() {
 
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 max-w-7xl mx-auto mb-12">
               {[
-                { r: "Super Admin", p: "1,200", m: "100", d: "Contrôle Master Data, sécurité et accès globaux.", i: Crown, c: "amber" },
-                { r: "Manager", p: "600", m: "50", d: "Pilotage dashboard, validation et KPIs stratégiques.", i: BarChart3, c: "blue" },
-                { r: "Supervisor / HSE", p: "360", m: "30", d: "Gestion terrain, quiz, audits et recyclages ciblés.", i: ShieldCheck, c: "cyan" },
-                { r: "Data Clerk", p: "120", m: "10", d: "Saisie de données, archivage et support opérationnel.", i: ClipboardCheck, c: "indigo" }
+                { r: "Super Admin", p: "100", m: "8.33", d: "Contrôle Master Data, sécurité et accès globaux.", i: Crown, c: "amber" },
+                { r: "Manager", p: "50", m: "4.16", d: "Direction, Chefs de département. Validation stratégique.", i: BarChart3, c: "blue" },
+                { r: "Superviseur / HSE", p: "30", m: "2.50", d: "Formateurs & HSE. Gestion terrain, quiz et audits.", i: ShieldCheck, c: "cyan" },
+                { r: "Data Clerk", p: "10", m: "0.83", d: "Saisie de données, archivage et support opérationnel.", i: ClipboardCheck, c: "indigo" }
               ].map((item, i) => (
-                <div key={i} className="bg-white/5 border border-white/10 rounded-[32px] p-8 hover:bg-white/[0.07] transition-all group">
+                <div key={i} className="bg-white/5 border border-white/10 rounded-[32px] p-8 hover:bg-white/[0.07] transition-all group relative overflow-hidden">
+                  <div className={`absolute -top-24 -right-24 w-48 h-48 bg-${item.c}-500/5 rounded-full blur-[60px] group-hover:bg-${item.c}-500/10 transition-all`}></div>
                   <div className={`w-14 h-14 rounded-2xl bg-${item.c}-500/10 flex items-center justify-center mb-6 group-hover:scale-110 transition-transform text-${item.c}-400`}>
                     <item.i size={28} />
                   </div>
@@ -375,19 +376,19 @@ export default function LandingPage() {
             </div>
 
             {/* Agent License - Special Quarterly Rate */}
-            <div className="max-w-3xl mx-auto bg-gradient-to-r from-cyan-500/10 to-blue-500/10 border border-cyan-500/20 rounded-[40px] p-8 md:p-12 relative overflow-hidden group">
-              <div className="absolute top-0 right-0 w-64 h-64 bg-cyan-500/10 rounded-full blur-[80px] group-hover:bg-cyan-500/20 transition-all"></div>
+            <div className="max-w-3xl mx-auto bg-gradient-to-r from-purple-500/10 to-pink-500/10 border border-purple-500/20 rounded-[40px] p-8 md:p-12 relative overflow-hidden group">
+              <div className="absolute top-0 right-0 w-64 h-64 bg-purple-500/10 rounded-full blur-[80px] group-hover:bg-purple-500/20 transition-all"></div>
               <div className="flex flex-col md:flex-row items-center justify-between gap-8 relative z-10">
                 <div className="text-center md:text-left">
                   <h4 className="text-2xl font-black text-white mb-2">Licence AGENT (Field)</h4>
-                  <p className="text-slate-400 text-sm max-w-md">Indispensable pour chaque travailleur sur le terrain. Accès PWA, quiz, et Digital Signature.</p>
+                  <p className="text-slate-400 text-sm max-w-md">Travailleurs, Opérateurs, Conducteurs. Accès PWA, quiz, et signatures digitales certifiées.</p>
                 </div>
                 <div className="text-center md:text-right shrink-0">
                   <div className="mb-1">
-                    <span className="text-4xl font-black text-white">$2.40</span>
-                    <span className="text-slate-500 text-sm">/an</span>
+                    <span className="text-4xl font-black text-white">$0.20</span>
+                    <span className="text-slate-500 text-sm">/mois</span>
                   </div>
-                  <p className="text-[10px] text-cyan-400 font-black uppercase tracking-[0.2em] animate-pulse">Facturation Trimestrielle ($0.20/mois)</p>
+                  <p className="text-[10px] text-purple-400 font-black uppercase tracking-[0.2em] animate-pulse">Payable par trimestre — $0.60 / 3 mois</p>
                 </div>
               </div>
             </div>
@@ -577,20 +578,22 @@ const BudgetSimulator = () => {
   });
 
   // Pricing
-  const ADMIN_ANNUAL = 840;         // $70/month
-  const MANAGER_ANNUAL = 600;       // $50/month
-  const INSTRUCTOR_ANNUAL = 240;    // $20/month
-  const DATACLERC_ANNUAL = 120;     // $10/month
-  const AGENT_MONTHLY = 0.20;
+  const ADMIN_ANNUAL = 100;          // $100/an
+  const MANAGER_ANNUAL = 50;         // $50/an
+  const INSTRUCTOR_ANNUAL = 30;      // $30/an
+  const DATACLERC_ANNUAL = 10;       // $10/an
+  const AGENT_MONTHLY = 0.20;        // $0.20/mois
+  const AGENT_QUARTERLY = 0.60;      // $0.60/trimestre (3 × $0.20)
+  const AGENT_ANNUAL = 2.40;         // $2.40/an (4 × $0.60)
   const TRAINING_FEE_PER_USER = 250; // One-time training fee per user (not agents)
 
   // Calculate totals
   const totalLicensedUsers = admins + managers + instructors + dataclercs;
   const monthlyLicenses = (admins * ADMIN_ANNUAL / 12) + (managers * MANAGER_ANNUAL / 12) + (instructors * INSTRUCTOR_ANNUAL / 12) + (dataclercs * DATACLERC_ANNUAL / 12);
-  const monthlyAgents = agents * AGENT_MONTHLY;
+  const monthlyAgents = agents * AGENT_MONTHLY;  // $0.20/mois par agent
   const totalMonthly = monthlyLicenses + monthlyAgents;
   const trainingFeesTotal = totalLicensedUsers * TRAINING_FEE_PER_USER;
-  const totalAnnual = (admins * ADMIN_ANNUAL) + (managers * MANAGER_ANNUAL) + (instructors * INSTRUCTOR_ANNUAL) + (dataclercs * DATACLERC_ANNUAL) + (agents * AGENT_MONTHLY * 12);
+  const totalAnnual = (admins * ADMIN_ANNUAL) + (managers * MANAGER_ANNUAL) + (instructors * INSTRUCTOR_ANNUAL) + (dataclercs * DATACLERC_ANNUAL) + (agents * AGENT_ANNUAL);
   const grandTotalFirstYear = totalAnnual + trainingFeesTotal;
 
   const isFormValid = contactInfo.fullName && contactInfo.company && contactInfo.email && contactInfo.phone;
@@ -691,12 +694,12 @@ const BudgetSimulator = () => {
                   </tr>
                 </thead>
                 <tbody className="text-white/90">
-                  <tr><td className="py-1.5">Admin</td><td>$70/mois</td><td className="text-cyan-300">$840/an</td></tr>
-                  <tr><td className="py-1.5">Manager</td><td>$50/mois</td><td className="text-cyan-300">$600/an</td></tr>
-                  <tr><td className="py-1.5">Instructeur</td><td>$20/mois</td><td className="text-cyan-300">$240/an</td></tr>
-                  <tr><td className="py-1.5">Assistant-Admin</td><td>$10/mois</td><td className="text-cyan-300">$120/an</td></tr>
-                  <tr><td className="py-1.5">Agent</td><td>$0.20/mois</td><td className="text-white/50">-</td></tr>
-                  <tr className="border-t border-white/10"><td className="py-1.5">Formation</td><td>$250/personne (unique)</td><td className="text-white/50">-</td></tr>
+                  <tr><td className="py-1.5 font-bold">Super Admin</td><td>$8.33/mois</td><td className="text-cyan-300">$100/an</td></tr>
+                  <tr><td className="py-1.5 font-bold">Manager</td><td>$4.16/mois</td><td className="text-cyan-300">$50/an</td></tr>
+                  <tr><td className="py-1.5 font-bold">Superviseur/HSE</td><td>$2.50/mois</td><td className="text-cyan-300">$30/an</td></tr>
+                  <tr><td className="py-1.5 font-bold">Data Clerk</td><td>$0.83/mois</td><td className="text-cyan-300">$10/an</td></tr>
+                  <tr><td className="py-1.5 font-bold">Agent (Terrain)</td><td>$0.20/mois · payable/3m</td><td className="text-cyan-300">$2.40/an</td></tr>
+                  <tr className="border-t border-white/10"><td className="py-1.5">Formation</td><td>$250/u (unique)</td><td className="text-white/50">-</td></tr>
                   <tr><td className="py-1.5">Déploiement</td><td>$10,000 (unique)</td><td className="text-white/50">-</td></tr>
                 </tbody>
               </table>
@@ -721,12 +724,12 @@ const BudgetSimulator = () => {
               {/* Sliders */}
               <div className="space-y-3">
                 {/* Admin Slider */}
-                <div className="bg-white/10 rounded-xl p-3">
+                <div className="bg-white/10 rounded-xl p-3 border border-amber-500/20">
                   <div className="flex justify-between items-center mb-1">
                     <span className="text-xs font-bold flex items-center gap-2">
-                      <Crown size={12} className="text-amber-400" /> Admins
+                      <Crown size={12} className="text-amber-400" /> Super Admin
                     </span>
-                    <span className="text-xs font-black">{admins} × $70/m</span>
+                    <span className="text-xs font-black">{admins} × $100/an</span>
                   </div>
                   <input
                     type="range" min="1" max="10" value={admins}
@@ -736,12 +739,12 @@ const BudgetSimulator = () => {
                 </div>
 
                 {/* Manager Slider */}
-                <div className="bg-white/10 rounded-xl p-3">
+                <div className="bg-white/10 rounded-xl p-3 border border-blue-500/20">
                   <div className="flex justify-between items-center mb-1">
                     <span className="text-xs font-bold flex items-center gap-2">
                       <BarChart3 size={12} className="text-blue-300" /> Managers
                     </span>
-                    <span className="text-xs font-black">{managers} × $50/m</span>
+                    <span className="text-xs font-black">{managers} × $50/an</span>
                   </div>
                   <input
                     type="range" min="0" max="20" value={managers}
@@ -751,49 +754,49 @@ const BudgetSimulator = () => {
                 </div>
 
                 {/* Instructor Slider */}
-                <div className="bg-white/10 rounded-xl p-3">
+                <div className="bg-white/10 rounded-xl p-3 border border-cyan-500/20">
                   <div className="flex justify-between items-center mb-1">
                     <span className="text-xs font-bold flex items-center gap-2">
-                      <BookOpen size={12} className="text-green-400" /> Instructeurs
+                      <BookOpen size={12} className="text-cyan-400" /> Superviseurs / HSE
                     </span>
-                    <span className="text-xs font-black">{instructors} × $20/m</span>
+                    <span className="text-xs font-black">{instructors} × $30/an</span>
                   </div>
                   <input
                     type="range" min="0" max="30" value={instructors}
                     onChange={(e) => setInstructors(Number(e.target.value))}
-                    className="w-full h-2 bg-white/20 rounded-full appearance-none cursor-pointer [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:w-4 [&::-webkit-slider-thumb]:h-4 [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-green-400"
+                    className="w-full h-2 bg-white/20 rounded-full appearance-none cursor-pointer [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:w-4 [&::-webkit-slider-thumb]:h-4 [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-cyan-400"
                   />
                 </div>
 
-                {/* Assistant-Admin Slider */}
-                <div className="bg-white/10 rounded-xl p-3">
+                {/* Data Clerk Slider */}
+                <div className="bg-white/10 rounded-xl p-3 border border-indigo-500/20">
                   <div className="flex justify-between items-center mb-1">
                     <span className="text-xs font-bold flex items-center gap-2">
-                      <Users size={12} className="text-violet-400" /> Assistant-Admin
+                      <Users size={12} className="text-indigo-400" /> Data Clerks
                     </span>
-                    <span className="text-xs font-black">{dataclercs} × $10/m</span>
+                    <span className="text-xs font-black">{dataclercs} × $10/an</span>
                   </div>
                   <input
                     type="range" min="0" max="20" value={dataclercs}
                     onChange={(e) => setDataclercs(Number(e.target.value))}
-                    className="w-full h-2 bg-white/20 rounded-full appearance-none cursor-pointer [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:w-4 [&::-webkit-slider-thumb]:h-4 [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-violet-400"
+                    className="w-full h-2 bg-white/20 rounded-full appearance-none cursor-pointer [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:w-4 [&::-webkit-slider-thumb]:h-4 [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-indigo-400"
                   />
                 </div>
 
-                {/* Agents Slider - Extended to 20000 */}
-                <div className="bg-white/10 rounded-xl p-3">
+                {/* Agents Slider */}
+                <div className="bg-white/10 rounded-xl p-3 border border-purple-500/20">
                   <div className="flex justify-between items-center mb-1">
                     <span className="text-xs font-bold flex items-center gap-2">
                       <Users size={12} className="text-purple-300" /> Capital Humain (Agents)
                     </span>
-                    <span className="text-xs font-black">{agents.toLocaleString()} × $0.20/m</span>
+                    <span className="text-xs font-black">{agents.toLocaleString()} × $0.20/3m</span>
                   </div>
                   <input
                     type="range" min="10" max="20000" step="10" value={agents}
                     onChange={(e) => setAgents(Number(e.target.value))}
                     className="w-full h-2 bg-white/20 rounded-full appearance-none cursor-pointer [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:w-4 [&::-webkit-slider-thumb]:h-4 [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-purple-400"
                   />
-                  <p className="text-[9px] text-white/40 mt-1">Facturation trimestrielle selon effectif réel</p>
+                  <p className="text-[9px] text-white/40 mt-1">Renouvelable - 3 mois</p>
                 </div>
               </div>
 

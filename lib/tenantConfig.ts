@@ -19,9 +19,9 @@ export const LICENSE_PRICING: Record<LicenseType, {
     popular?: boolean;
 }> = {
     ADMIN: {
-        name: 'Licence ADMIN',
-        pricePerYear: 840,
-        pricePerMonth: 70,
+        name: 'Licence Super Admin',
+        pricePerYear: 100,
+        pricePerMonth: 8.33,
         icon: '👑',
         description: 'Idéal pour le contrôle Master Data & accès sécurisés. Gestion des utilisateurs et configuration système.',
         features: [
@@ -32,11 +32,11 @@ export const LICENSE_PRICING: Record<LicenseType, {
         ],
     },
     MANAGER: {
-        name: 'Licence MANAGER',
-        pricePerYear: 600,
-        pricePerMonth: 50,
+        name: 'Licence Manager',
+        pricePerYear: 50,
+        pricePerMonth: 4.16,
         icon: '📊',
-        description: 'Idéal pour le pilotage via Cockpit HSE & Matrice. Suivi des KPIs et tableaux de bord.',
+        description: 'Direction, Chefs de département. Suivi des KPIs et tableaux de bord stratégiques.',
         features: [
             'Dashboard & KPIs temps réel',
             'Coach HSE & Heatmap',
@@ -46,11 +46,11 @@ export const LICENSE_PRICING: Record<LicenseType, {
         popular: true,
     },
     INSTRUCTEUR: {
-        name: 'Licence INSTRUCTEUR',
-        pricePerYear: 240,
-        pricePerMonth: 20,
-        icon: '🎓',
-        description: 'Idéal pour le Registre d\'appel & Planning terrain. Formation et évaluation des agents.',
+        name: 'Licence Superviseur / HSE',
+        pricePerYear: 30,
+        pricePerMonth: 2.5,
+        icon: '🛡️',
+        description: 'Superviseur / Formateur / Agent HSE / Sécurité. Registre d\'appel & Planning terrain.',
         features: [
             'Registre d\'appel digital',
             'Planning des sessions',
@@ -59,17 +59,16 @@ export const LICENSE_PRICING: Record<LicenseType, {
         ],
     },
     DATA_CLERK: {
-        name: 'Licence DATA CLERK',
-        pricePerYear: 120,
-        pricePerMonth: 10,
+        name: 'Licence Data Clerk',
+        pricePerYear: 10,
+        pricePerMonth: 0.83,
         icon: '📝',
-        description: 'Saisie des réservations et préparation des vols. Paiement annuel obligatoire.',
+        description: 'Saisie de données et préparation des dossiers opérationnels.',
         features: [
             'Saisie des réservations',
             'Préparation des vols',
             'Consultation planning',
         ],
-        // Garantie non remboursable de $10,000 à consommer obligatoirement
     },
 };
 
@@ -79,9 +78,11 @@ export const LICENSE_PRICING: Record<LicenseType, {
 
 export const ADDITIONAL_FEES = {
     // Frais de gestion Capital Humain
-    agentFeePerMonth: 0.20, // $0.20 par agent actif par mois
-    agentFeeBilling: 'QUARTERLY', // Facturation trimestrielle
-    agentFeeDescription: 'Couvre le stockage sécurisé, les certifications et le suivi de validité',
+    agentFeePerMonth: 0.20,      // $0.20 par agent actif par mois
+    agentFeePerQuarter: 0.60,    // $0.60 / trimestre (3 mois × $0.20) — facturation trimestrielle
+    agentFeePerYear: 2.40,       // $2.40 / an (4 trimestres)
+    agentFeeBilling: 'QUARTERLY',
+    agentFeeDescription: 'Travailleurs, Opérateurs, Conducteurs. Tarif $0.20/mois payable par trimestre ($0.60/3 mois).',
 
     // Déploiement Clé-en-Main
     deploymentFee: 10000, // $10,000 paiement unique
