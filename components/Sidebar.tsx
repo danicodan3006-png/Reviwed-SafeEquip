@@ -53,13 +53,6 @@ const sidebarSections = [
         ]
     },
     {
-        title: 'Planning & Capacités',
-        items: [
-            { icon: Calendar, label: 'Planning', href: '/planning', permission: 'attendance.view' },
-            { icon: PieChart, label: 'Skills Matrix & Planning', href: '/skills-planning', permission: 'training.view' },
-        ]
-    },
-    {
         title: 'Discipline Opérationnelle',
         items: [
             { icon: Zap, label: 'AssetForce', href: '/watchtower/assetforce', permission: 'vme.view' },
@@ -71,6 +64,8 @@ const sidebarSections = [
         items: [
             { icon: UserCheck, label: 'Mon Espace', href: '/formateur', permission: 'training.view' },
             { icon: ClipboardCheck, label: 'Registre (Attendance)', href: '/attendance', permission: 'attendance.view' },
+            { icon: Calendar, label: 'Planning', href: '/planning', permission: 'attendance.view' },
+            { icon: PieChart, label: 'Skills Matrix & Planning', href: '/skills-planning', permission: 'training.view' },
         ]
     },
     {

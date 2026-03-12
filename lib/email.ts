@@ -512,3 +512,57 @@ export async function sendAccountActivatedEmail(data: {
     return { success: false, error };
   }
 }
+
+export async function sendEmail({ to, subject, html }: { to: string; subject: string; html: string }) {
+  try {
+    const result = await resend.emails.send({
+      from: FROM_EMAIL,
+      to,
+      subject,
+      html,
+    });
+    return { success: true, id: result.data?.id };
+  } catch (error) {
+    console.error('Error sending email:', error);
+    return { success: false, error };
+  }
+}
+
+export function getPasswordResetEmailTemplate(resetUrl: string, firstName: string = 'Utilisateur') {
+  return `
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <style>
+    body { font-family: 'Segoe UI', Tahoma, sans-serif; line-height: 1.6; color: #1e293b; }
+    .container { max-width: 600px; margin: 0 auto; padding: 20px; }
+    .header { background: #0f172a; color: white; padding: 30px; border-radius: 12px 12px 0 0; text-align: center; }
+    .content { background: #f8fafc; padding: 30px; border: 1px solid #e2e8f0; }
+    .cta-button { display: inline-block; background: #2563eb; color: white; padding: 14px 32px; border-radius: 10px; text-decoration: none; font-weight: bold; margin: 20px 0; }
+    .footer { padding: 20px; text-align: center; font-size: 12px; color: #64748b; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <h1 style="margin: 0;">🛡️ SafeEquip</h1>
+    </div>
+    <div class="content">
+      <p>Bonjour <strong>${firstName}</strong>,</p>
+      <p>Vous avez demandé la réinitialisation de votre mot de passe SafeEquip.</p>
+      <p>Cliquez sur le bouton ci-dessous pour choisir un nouveau mot de passe. Ce lien est valable pendant 24 heures.</p>
+      <p style="text-align: center;">
+        <a href="${resetUrl}" class="cta-button">Réinitialiser mon mot de passe</a>
+      </p>
+      <p>Si vous n'avez pas demandé cette modification, vous pouvez ignorer cet email en toute sécurité.</p>
+      <p>Cordialement,<br>L'équipe SafeEquip</p>
+    </div>
+    <div class="footer">
+      <p>© 2026 SafeEquip Industrial OS. Tous droits réservés.</p>
+    </div>
+  </div>
+</body>
+</html>
+  `;
+}
