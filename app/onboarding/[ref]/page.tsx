@@ -476,7 +476,11 @@ export default function OnboardingWaitingPage() {
 
     const getCurrentStepIndex = () => {
         if (!prospect) return 0;
-        return STATUS_ORDER.indexOf(prospect.status);
+        // ACTIVE is an alias for PAYMENT_CONFIRMED at the UI level — both map to last step
+        const status = prospect.status === 'ACTIVE' ? 'PAYMENT_CONFIRMED' : prospect.status;
+        const idx = STATUS_ORDER.indexOf(status);
+        // Cap at last step index (STEPS.length - 1 = 4)
+        return Math.min(idx, STEPS.length - 1);
     };
 
     const getStatusColor = (status: string) => {

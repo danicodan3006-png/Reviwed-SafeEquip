@@ -1,6 +1,7 @@
 'use server';
 
 import prisma from '@/lib/prisma';
+import bcrypt from 'bcryptjs';
 import {
     sendQuotationEmail,
     sendAdminNotification,
@@ -81,9 +82,39 @@ export async function submitQuoteRequest(data: {
         });
         console.log('[submitQuoteRequest] Prospect created:', prospect.id);
 
-        // NOTE: Emails désactivés - gérer manuellement depuis Watchtower > Gestion Prospects
-        // Les emails (quotation + admin notification) peuvent être envoyés depuis l'interface admin
-        console.log('[submitQuoteRequest] ✅ Prospect saved. Skipping emails (manual mode).');
+        // BUG 4 FIX: Re-enable emails — send quotation confirmation + admin notification
+        const baseUrl = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000';
+        try {
+            await sendQuotationEmail({
+                to: data.email,
+                fullName: data.fullName,
+                companyName: data.companyName,
+                reference,
+                totalAmount: data.totalFirstYear,
+                waitingPageUrl: `${baseUrl}/onboarding/${reference}`,
+                tempEmail,
+                tempPassword,
+            });
+            console.log('[submitQuoteRequest] ✅ Quotation email sent to:', data.email);
+        } catch (emailErr) {
+            // Non-fatal: log the error but don't fail the request
+            console.warn('[submitQuoteRequest] ⚠️ Quotation email failed (non-fatal):', emailErr);
+        }
+
+        try {
+            await sendAdminNotification({
+                reference,
+                fullName: data.fullName,
+                companyName: data.companyName,
+                email: data.email,
+                phone: data.phone || 'Non renseigné',
+                totalAmount: data.totalFirstYear,
+                adminUrl: `${baseUrl}/watchtower/prospects`,
+            });
+            console.log('[submitQuoteRequest] ✅ Admin notification sent');
+        } catch (emailErr) {
+            console.warn('[submitQuoteRequest] ⚠️ Admin notification failed (non-fatal):', emailErr);
+        }
 
         return {
             success: true,
@@ -172,11 +203,15 @@ export async function uploadPaymentProof(reference: string, proofUrl: string) {
 
         // Send confirmation email to client
         if (prospectData) {
-            await sendPaymentReceivedEmail({
-                to: prospectData.email,
-                fullName: prospectData.fullName,
-                reference,
-            });
+            try {
+                await sendPaymentReceivedEmail({
+                    to: prospectData.email,
+                    fullName: prospectData.fullName,
+                    reference,
+                });
+            } catch (emailErr) {
+                console.warn('[uploadPaymentProof] Email failed (non-fatal):', emailErr);
+            }
         }
 
         return { success: true, prospect };
@@ -226,14 +261,18 @@ export async function approveQuotation(reference: string, adminId: string) {
 
         // Send invoice email to client
         if (prospectData) {
-            await sendInvoiceEmail({
-                to: prospectData.email,
-                fullName: prospectData.fullName,
-                reference,
-                totalAmount: prospectData.totalFirstYear || 0,
-                invoiceUrl: '', // Will be filled when PDF generation is implemented
-                waitingPageUrl: `${baseUrl}/onboarding/${reference}`,
-            });
+            try {
+                await sendInvoiceEmail({
+                    to: prospectData.email,
+                    fullName: prospectData.fullName,
+                    reference,
+                    totalAmount: prospectData.totalFirstYear || 0,
+                    invoiceUrl: '',
+                    waitingPageUrl: `${baseUrl}/onboarding/${reference}`,
+                });
+            } catch (emailErr) {
+                console.warn('[approveQuotation] Invoice email failed (non-fatal):', emailErr);
+            }
         }
 
         return { success: true, prospect };
@@ -243,19 +282,40 @@ export async function approveQuotation(reference: string, adminId: string) {
     }
 }
 
-// Send invoice
+// Send invoice — BUG 5 FIX: now actually sends email
 export async function sendInvoice(reference: string, invoiceUrl: string) {
     try {
+        const prospectData = await prisma.prospect.findUnique({
+            where: { reference },
+            select: { fullName: true, email: true, totalFirstYear: true }
+        });
+
         const prospect = await prisma.prospect.update({
             where: { reference },
             data: {
-                invoicePdfUrl: invoiceUrl,
+                invoicePdfUrl: invoiceUrl || null,
                 invoiceSentAt: new Date(),
                 status: 'INVOICE_SENT',
             },
         });
 
-        // TODO: Send invoice email to client
+        const baseUrl = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000';
+
+        // BUG 5 FIX: Send invoice email to client
+        if (prospectData) {
+            try {
+                await sendInvoiceEmail({
+                    to: prospectData.email,
+                    fullName: prospectData.fullName,
+                    reference,
+                    totalAmount: prospectData.totalFirstYear || 0,
+                    invoiceUrl: invoiceUrl || '',
+                    waitingPageUrl: `${baseUrl}/onboarding/${reference}`,
+                });
+            } catch (emailErr) {
+                console.warn('[sendInvoice] Email failed (non-fatal):', emailErr);
+            }
+        }
 
         return { success: true, prospect };
     } catch (error) {
@@ -264,7 +324,7 @@ export async function sendInvoice(reference: string, invoiceUrl: string) {
     }
 }
 
-// Confirm payment and activate account
+// Confirm payment and activate account — BUG 1 FIX: creates User record
 export async function confirmPayment(reference: string, adminId: string) {
     try {
         // Update prospect status
@@ -288,6 +348,29 @@ export async function confirmPayment(reference: string, adminId: string) {
             },
         });
 
+        // BUG 1 FIX: Create actual User record with hashed password so bcrypt login works
+        const tempPassword = prospect.tempPasswordHash || '';
+        const hashedPassword = await bcrypt.hash(tempPassword, 12);
+
+        const nameParts = prospect.fullName.trim().split(' ');
+        const firstName = nameParts[0];
+        const lastName = nameParts.slice(1).join(' ') || nameParts[0];
+
+        await prisma.user.create({
+            data: {
+                email: prospect.tempEmail || `admin@${prospect.companyName.toLowerCase().replace(/\s+/g, '')}.safeequip.io`,
+                passwordHash: hashedPassword,
+                firstName,
+                lastName,
+                companyId: company.id,
+                isActive: true,
+                isSuperAdmin: false,
+                activatedAt: new Date(),
+                prospectRef: reference,
+                createdBy: adminId,
+            },
+        });
+
         // Update prospect with created company ID
         await prisma.prospect.update({
             where: { reference },
@@ -300,15 +383,19 @@ export async function confirmPayment(reference: string, adminId: string) {
 
         // Send account activation email with credentials
         const baseUrl = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000';
-        await sendAccountActivatedEmail({
-            to: prospect.email,
-            fullName: prospect.fullName,
-            companyName: prospect.companyName,
-            loginUrl: `${baseUrl}/login`,
-            setupUrl: `${baseUrl}/setup`,
-            tempEmail: prospect.tempEmail || '',
-            tempPassword: prospect.tempPasswordHash || '',
-        });
+        try {
+            await sendAccountActivatedEmail({
+                to: prospect.email,
+                fullName: prospect.fullName,
+                companyName: prospect.companyName,
+                loginUrl: `${baseUrl}/login`,
+                setupUrl: `${baseUrl}/setup`,
+                tempEmail: prospect.tempEmail || '',
+                tempPassword: tempPassword,
+            });
+        } catch (emailErr) {
+            console.warn('[confirmPayment] Activation email failed (non-fatal):', emailErr);
+        }
 
         return { success: true, prospect, companyId: company.id };
     } catch (error) {
@@ -317,9 +404,14 @@ export async function confirmPayment(reference: string, adminId: string) {
     }
 }
 
-// Reject prospect
+// Reject prospect — BUG 6 FIX: sends rejection email
 export async function rejectProspect(reference: string, reason?: string) {
     try {
+        const prospectData = await prisma.prospect.findUnique({
+            where: { reference },
+            select: { fullName: true, email: true, companyName: true }
+        });
+
         const prospect = await prisma.prospect.update({
             where: { reference },
             data: {
@@ -327,7 +419,39 @@ export async function rejectProspect(reference: string, reason?: string) {
             },
         });
 
-        // TODO: Send rejection email with reason
+        // BUG 6 FIX: Send rejection email
+        if (prospectData) {
+            try {
+                // Use sendPaymentReceivedEmail signature adapted for rejection,
+                // or send a generic email — actual rejection template in lib/email.ts
+                const { Resend } = await import('resend');
+                const resend = new Resend(process.env.RESEND_API_KEY);
+                const fromEmail = process.env.FROM_EMAIL || 'SafeEquip <noreply@safeequip.io>';
+
+                await resend.emails.send({
+                    from: fromEmail,
+                    to: prospectData.email,
+                    subject: `Mise à jour sur votre demande SafeEquip — ${reference}`,
+                    html: `
+<!DOCTYPE html><html><body style="font-family:sans-serif;color:#1e293b;">
+<div style="max-width:600px;margin:0 auto;padding:20px;">
+  <div style="background:#ef4444;color:white;padding:24px;border-radius:12px 12px 0 0;text-align:center;">
+    <h1 style="margin:0;font-size:22px;">🛡️ SafeEquip — Mise à jour dossier</h1>
+  </div>
+  <div style="background:#f8fafc;padding:24px;border:1px solid #e2e8f0;">
+    <p>Bonjour <strong>${prospectData.fullName}</strong>,</p>
+    <p>Après examen de votre demande de cotation (<strong>${reference}</strong>) pour <strong>${prospectData.companyName}</strong>, nous ne sommes malheureusement pas en mesure d'y donner suite pour le moment.</p>
+    ${reason ? `<p><strong>Motif :</strong> ${reason}</p>` : ''}
+    <p>Si vous souhaitez discuter de votre dossier ou soumettre une nouvelle demande, n'hésitez pas à nous contacter à <a href="mailto:support@safeequip.io">support@safeequip.io</a>.</p>
+    <p>Cordialement,<br><strong>L'équipe SafeEquip</strong></p>
+  </div>
+</div>
+</body></html>`,
+                });
+            } catch (emailErr) {
+                console.warn('[rejectProspect] Rejection email failed (non-fatal):', emailErr);
+            }
+        }
 
         return { success: true, prospect };
     } catch (error) {
