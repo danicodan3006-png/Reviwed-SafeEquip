@@ -24,40 +24,7 @@ export default function LoginPage() {
         e.preventDefault();
         setError('');
 
-        // First, check registered users from localStorage
-        const usersJson = localStorage.getItem('safeequip_users');
-        const users = usersJson ? JSON.parse(usersJson) : [];
-
-        // Find user with matching email in localStorage
-        const localUser = users.find((u: any) => u.email.toLowerCase() === email.toLowerCase());
-
-        if (localUser) {
-            // User found in localStorage - check password
-            if (localUser.password !== password) {
-                setError('Mot de passe incorrect.');
-                return;
-            }
-
-            // Remember email if checkbox is checked
-            if (rememberMe) {
-                localStorage.setItem('safeequip_remembered_email', email);
-            } else {
-                localStorage.removeItem('safeequip_remembered_email');
-            }
-
-            // Save current session
-            localStorage.setItem('safeequip_session', JSON.stringify({
-                email: localUser.email,
-                name: localUser.name,
-                companyId: localUser.companyId,
-                companyName: localUser.companyName || 'Société',
-                loggedInAt: new Date().toISOString()
-            }));
-
-            // Redirect to dashboard
-            window.location.href = '/dashboard';
-            return;
-        }
+        // Removed legacy localStorage check to ensure database authentication is always used
 
         // Not found in localStorage - check database for temp credentials
         try {
